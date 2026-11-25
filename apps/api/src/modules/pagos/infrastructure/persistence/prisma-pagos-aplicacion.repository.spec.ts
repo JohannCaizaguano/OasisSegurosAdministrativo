@@ -98,7 +98,7 @@ describe('PrismaPagosRepository.validarYCrearRecibo: aplicación a cuotas (HU-36
     await repo.validarYCrearRecibo(DATOS);
 
     const [plantilla, ...valores] = tx.$queryRaw.mock.calls[0] as [TemplateStringsArray, unknown];
-    expect(plantilla.join('?')).toMatch(/FROM "Cuota"[\s\S]*FOR UPDATE/);
+    expect(plantilla.join('?')).toMatch(/FROM "cuota"[\s\S]*FOR UPDATE/);
     expect(valores).toContain(POLIZA_ID);
   });
 
@@ -113,8 +113,8 @@ describe('PrismaPagosRepository.validarYCrearRecibo: aplicación a cuotas (HU-36
 
     expect(tx.aplicacionPago.createMany).toHaveBeenCalledWith({
       data: [
-        { pagoId: PAGO_ID, cuotaId: 'cuota-1', monto: '33.33' },
-        { pagoId: PAGO_ID, cuotaId: 'cuota-2', monto: '16.67' },
+        { pagoId: PAGO_ID, polizaId: POLIZA_ID, cuotaId: 'cuota-1', monto: '33.33' },
+        { pagoId: PAGO_ID, polizaId: POLIZA_ID, cuotaId: 'cuota-2', monto: '16.67' },
       ],
     });
     expect(tx.cuota.update).toHaveBeenCalledWith({

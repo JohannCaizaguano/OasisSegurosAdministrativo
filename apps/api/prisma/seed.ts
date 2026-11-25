@@ -402,6 +402,7 @@ async function sembrarCliente(datos: ClienteSemilla) {
     where: { identificacion: datos.identificacion },
     update: campos,
     create: {
+      tipoPersona: datos.razonSocial ? 'JURIDICA' : 'NATURAL',
       tipoIdentificacion: datos.tipoIdentificacion,
       identificacion: datos.identificacion,
       ...campos,
@@ -463,7 +464,7 @@ async function aplicarPago(
 
   const resultado = aplicarPagoACuotas(aplicables, monto, HOY);
   await tx.aplicacionPago.createMany({
-    data: resultado.aplicaciones.map((aplicacion) => ({ pagoId, ...aplicacion })),
+    data: resultado.aplicaciones.map((aplicacion) => ({ pagoId, polizaId, ...aplicacion })),
   });
   for (const cuota of resultado.cuotas) {
     await tx.cuota.update({

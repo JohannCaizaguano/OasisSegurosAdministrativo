@@ -408,7 +408,7 @@ describe('PrismaPolizasRepository', () => {
     ).rejects.toMatchObject({ codigo: 'CONFLICTO', detalles: { motivo: 'POLIZA_MODIFICADA' } });
 
     const [plantilla, ...valores] = tx.$queryRaw.mock.calls[0] as [TemplateStringsArray, unknown];
-    expect(plantilla.join('?')).toMatch(/FROM "Cuota"[\s\S]*FOR UPDATE/);
+    expect(plantilla.join('?')).toMatch(/FROM "cuota"[\s\S]*FOR UPDATE/);
     expect(valores).toContain('1');
     expect(tx.$queryRaw.mock.invocationCallOrder[0]).toBeLessThan(
       tx.pago.count.mock.invocationCallOrder[0],
@@ -433,7 +433,7 @@ describe('PrismaPolizasRepository', () => {
     ).rejects.toMatchObject({ codigo: 'CONFLICTO', detalles: { motivo: 'POLIZA_MODIFICADA' } });
 
     const [plantilla] = tx.$queryRaw.mock.calls[0] as [TemplateStringsArray];
-    expect(plantilla.join('?')).toMatch(/FROM "Cuota"[\s\S]*FOR UPDATE/);
+    expect(plantilla.join('?')).toMatch(/FROM "cuota"[\s\S]*FOR UPDATE/);
     expect(tx.$queryRaw.mock.invocationCallOrder[0]).toBeLessThan(
       tx.pago.count.mock.invocationCallOrder[1],
     );

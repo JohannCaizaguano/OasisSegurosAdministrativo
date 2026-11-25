@@ -171,6 +171,11 @@ leyendo varios archivos.
   salvo `TransaccionPagoLinea` (ADR-014), que HU-48 habría agregado (HU-48 se retiró del alcance); no tiene borrados en cascada
   (RN-09). `Usuario.nombre` es una columna con el nombre visible de cada cuenta (S2), que auth lee
   directamente.
+- Nombres físicos (ADR-032): tablas, columnas y restricciones en snake_case (`@@map`/`@map`); el SQL
+  crudo usa esos nombres (`"cuota"`, `"poliza_id"`). Los `CHECK` de dominio (montos, estado del pago,
+  especialización de cliente, rol CLIENTE, formato del anclaje) viven solo en la migración
+  `20261124000000_integridad_mere` y se listan en los comentarios `///` de cada modelo.
+  `aplicacion_pago` exige `polizaId` (FK compuestas: pago y cuota de la misma póliza).
 - `@oasis/shared` se consume compilado: el build emite CommonJS en `dist/` (condición `default`,
   para el API y Node) y ESM en `dist/esm/` (condición `module`, que solo leen los bundlers), para
   que la SPA haga tree-shaking de zod (ADR-029). Tras cambiar `packages/shared/src`, ejecuta

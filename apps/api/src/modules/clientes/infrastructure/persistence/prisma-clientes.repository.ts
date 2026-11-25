@@ -38,6 +38,9 @@ export class PrismaClientesRepository implements ClientesRepositoryPort {
     try {
       const fila = await this.prisma.cliente.create({
         data: {
+          // Discriminante de la especialización (ADR-032): el formulario exige razón social a
+          // la persona jurídica y nombres y apellidos a la natural (@oasis/shared).
+          tipoPersona: datos.razonSocial ? 'JURIDICA' : 'NATURAL',
           tipoIdentificacion: datos.tipoIdentificacion,
           identificacion: datos.identificacion,
           nombres: datos.nombres,
@@ -100,7 +103,9 @@ export class PrismaClientesRepository implements ClientesRepositoryPort {
     try {
       const fila = await this.prisma.cliente.update({
         where: { id },
-        data: datos,
+        // Con razón social el cliente pasa a persona jurídica (ADR-032); sin ella se conserva
+        // el discriminante y ck_cliente_especializacion rechaza una combinación incoherente.
+        data: datos.razonSocial ? { ...datos, tipoPersona: 'JURIDICA' } : datos,
         include: INCLUIR_POLIZAS,
       });
       return this.mapear(fila);

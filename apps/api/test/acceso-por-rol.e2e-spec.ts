@@ -141,6 +141,7 @@ describe('Acceso por rol (e2e)', () => {
 
     const otroCliente = await prisma.cliente.create({
       data: {
+        tipoPersona: 'NATURAL',
         tipoIdentificacion: 'CEDULA',
         identificacion: cedulaValida(sufijo + 3030),
         nombres: 'Otro',

@@ -55,4 +55,44 @@ describe('PrismaClientesRepository', () => {
       detalles: { campo: 'identificacion', motivo: 'IDENTIFICACION_DUPLICADA' },
     });
   });
+
+  it('guarda el discriminante tipoPersona según la razón social (ADR-032)', async () => {
+    const fila = {
+      id: 'c1',
+      tipoPersona: 'JURIDICA',
+      tipoIdentificacion: 'RUC',
+      identificacion: '1792345678001',
+      nombres: null,
+      apellidos: null,
+      razonSocial: 'Andes S.A.',
+      email: 'andes@example.com',
+      telefono: null,
+      activo: true,
+      createdAt: new Date(),
+      updatedAt: new Date(),
+    };
+    const create = jest.fn().mockResolvedValue(fila);
+    const repositorio = new PrismaClientesRepository({
+      cliente: { create },
+    } as unknown as PrismaService);
+
+    await repositorio.crear({
+      tipoIdentificacion: 'RUC',
+      identificacion: '1792345678001',
+      razonSocial: 'Andes S.A.',
+      email: 'andes@example.com',
+    });
+    await repositorio
+      .crear({
+        tipoIdentificacion: 'CEDULA',
+        identificacion: '1710034065',
+        nombres: 'Ana',
+        apellidos: 'Pérez',
+        email: 'ana@example.com',
+      })
+      .catch(() => undefined);
+
+    expect(create.mock.calls[0][0].data.tipoPersona).toBe('JURIDICA');
+    expect(create.mock.calls[1][0].data.tipoPersona).toBe('NATURAL');
+  });
 });

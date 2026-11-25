@@ -245,8 +245,9 @@ export class PrismaPagosRepository implements PagosRepositoryPort {
     hoy: string,
   ): Promise<void> {
     const filas = await tx.$queryRaw<FilaCuotaBloqueada[]>`
-      SELECT "id", "numero", "valor", "valorPagado", "fechaVencimiento", "estado"
-      FROM "Cuota" WHERE "polizaId" = ${polizaId}::uuid FOR UPDATE`;
+      SELECT "id", "numero", "valor", "valor_pagado" AS "valorPagado",
+             "fecha_vencimiento" AS "fechaVencimiento", "estado"
+      FROM "cuota" WHERE "poliza_id" = ${polizaId}::uuid FOR UPDATE`;
     const cuotas = filas.map((fila) => ({
       id: fila.id,
       numero: fila.numero,
@@ -265,7 +266,7 @@ export class PrismaPagosRepository implements PagosRepositoryPort {
 
     const resultado = aplicarPagoACuotas(cuotas, monto, hoy);
     await tx.aplicacionPago.createMany({
-      data: resultado.aplicaciones.map((aplicacion) => ({ pagoId, ...aplicacion })),
+      data: resultado.aplicaciones.map((aplicacion) => ({ pagoId, polizaId, ...aplicacion })),
     });
     for (const cuota of resultado.cuotas) {
       await tx.cuota.update({

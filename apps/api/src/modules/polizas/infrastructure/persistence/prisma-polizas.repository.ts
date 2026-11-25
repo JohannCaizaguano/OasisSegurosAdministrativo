@@ -305,7 +305,7 @@ export class PrismaPolizasRepository implements PolizasRepositoryPort {
    */
   private async bloquearCuotas(tx: Prisma.TransactionClient, polizaId: string): Promise<void> {
     await tx.$queryRaw`
-      SELECT "id" FROM "Cuota" WHERE "polizaId" = ${polizaId}::uuid FOR UPDATE`;
+      SELECT "id" FROM "cuota" WHERE "poliza_id" = ${polizaId}::uuid FOR UPDATE`;
   }
 
   private contarPagosValidados(tx: Prisma.TransactionClient, polizaId: string): Promise<number> {

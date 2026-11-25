@@ -7,7 +7,7 @@
 -- `desde` es el inicio de la repetición (calentamiento incluido): los recibos se crean al validar.
 \pset format csv
 \pset tuples_only on
-SELECT r.id, :rep AS repeticion, r.estado, r."creadoEn", r."ancladoEn"
-FROM "Recibo" r
-WHERE r."creadoEn" >= (:desde)::timestamptz - interval '1 minute'
-ORDER BY r."creadoEn";
+SELECT r.id, :rep AS repeticion, r.estado, r.creado_en AS "creadoEn", r.anclado_en AS "ancladoEn"
+FROM recibo r
+WHERE r.creado_en >= (:desde)::timestamptz - interval '1 minute'
+ORDER BY r.creado_en;
