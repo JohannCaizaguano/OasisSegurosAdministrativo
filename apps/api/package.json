@@ -17,6 +17,7 @@
     "prisma:migrate": "prisma migrate dev",
     "prisma:deploy": "prisma migrate deploy",
     "seed": "prisma db seed",
+    "seed:cartera": "tsx prisma/seed-cartera.ts",
     "deps:check": "depcruise src --config .dependency-cruiser.cjs"
   },
   "jest": {

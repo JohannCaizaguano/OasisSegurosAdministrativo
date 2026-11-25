@@ -26,7 +26,7 @@ if (!connectionString) {
   throw new Error('Falta DATABASE_URL para ejecutar el seed');
 }
 
-const prisma = new PrismaClient({ adapter: new PrismaPg({ connectionString }) });
+export const prisma = new PrismaClient({ adapter: new PrismaPg({ connectionString }) });
 
 const NODE_ENV = process.env.NODE_ENV ?? 'development';
 
@@ -48,7 +48,7 @@ const CLAVES_POR_DEFECTO = {
  * Devuelve la contraseña de seed y se niega a sembrar en producción con la
  * contraseña por defecto (o sin definirla).
  */
-function claveDeSeed(variable: keyof typeof CLAVES_POR_DEFECTO): string {
+export function claveDeSeed(variable: keyof typeof CLAVES_POR_DEFECTO): string {
   const valor = leerTexto(variable);
   const porDefecto: string = CLAVES_POR_DEFECTO[variable];
   if (NODE_ENV === 'production' && (valor === undefined || valor === porDefecto)) {
@@ -85,13 +85,13 @@ const hasher = new ViemHasherRecibosAdapter();
 const CHAIN_ID = Number(leerTexto('CHAIN_ID') ?? '31337');
 const CONTRACT_ADDRESS = leerTexto('CONTRACT_ADDRESS');
 
-const HOY = fechaEnGuayaquil(new Date());
+export const HOY = fechaEnGuayaquil(new Date());
 const PRIMER_DIA_DEL_MES = `${HOY.slice(0, 7)}-01`;
 
 const aFecha = (iso: string) => new Date(`${iso}T00:00:00.000Z`);
 
 /** Primer día del mes `mesesAtras` meses atrás, con el día indicado. */
-function mesAtras(mesesAtras: number, dia = 1): string {
+export function mesAtras(mesesAtras: number, dia = 1): string {
   return `${sumarMesesRecortando(PRIMER_DIA_DEL_MES, -mesesAtras).slice(0, 8)}${String(dia).padStart(2, '0')}`;
 }
 
@@ -100,13 +100,13 @@ function haceDias(dias: number): string {
 }
 
 /** Un año de vigencia menos un día, como lo calcula el alta de pólizas. */
-function finDeAnio(inicio: string): string {
+export function finDeAnio(inicio: string): string {
   const fin = aFecha(sumarMesesRecortando(inicio, 12));
   fin.setUTCDate(fin.getUTCDate() - 1);
   return fin.toISOString().slice(0, 10);
 }
 
-interface ClienteSemilla {
+export interface ClienteSemilla {
   tipoIdentificacion: 'CEDULA' | 'RUC';
   identificacion: string;
   nombres?: string;
@@ -158,7 +158,7 @@ const ASEGURADORAS = [
 
 type EstadoPagoSemilla = 'REGISTRADO' | 'VALIDADO' | 'RECHAZADO';
 
-interface PagoSemilla {
+export interface PagoSemilla {
   referencia: string;
   monto: string;
   fechaPago: string;
@@ -170,7 +170,7 @@ interface PagoSemilla {
   reportadoPorCliente?: boolean;
 }
 
-interface PolizaSemilla {
+export interface PolizaSemilla {
   numero: string;
   cliente: string;
   aseguradora: string;
@@ -390,7 +390,7 @@ async function sembrarCatalogo(): Promise<void> {
   }
 }
 
-async function sembrarCliente(datos: ClienteSemilla) {
+export async function sembrarCliente(datos: ClienteSemilla) {
   const campos = {
     nombres: datos.nombres ?? null,
     apellidos: datos.apellidos ?? null,
@@ -410,7 +410,7 @@ async function sembrarCliente(datos: ClienteSemilla) {
   });
 }
 
-async function sembrarPoliza(
+export async function sembrarPoliza(
   datos: PolizaSemilla,
   clienteId: string,
   aseguradoraId: string,
@@ -513,7 +513,7 @@ async function crearRecibo(
   });
 }
 
-async function sembrarPagos(
+export async function sembrarPagos(
   poliza: { id: string; numero: string },
   pagos: PagoSemilla[],
   usuarioOperadorId: string,
@@ -753,11 +753,14 @@ async function main() {
   }
 }
 
-main()
-  .catch((error) => {
-    console.error('Seed falló:', error);
-    process.exitCode = 1;
-  })
-  .finally(async () => {
-    await prisma.$disconnect();
-  });
+// `seed-cartera.ts` importa este módulo: solo se siembra la demo si se ejecuta directamente.
+if (require.main === module) {
+  main()
+    .catch((error) => {
+      console.error('Seed falló:', error);
+      process.exitCode = 1;
+    })
+    .finally(async () => {
+      await prisma.$disconnect();
+    });
+}
