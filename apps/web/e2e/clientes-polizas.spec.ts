@@ -104,7 +104,7 @@ test('el operador gestiona clientes y pólizas de extremo a extremo', async ({ p
   ).toBeVisible();
   await page.getByRole('option', { name: new RegExp(`${nombreCompleto}.*${cedula}`) }).click();
   await dialogoPoliza.getByLabel('Aseguradora').click();
-  await page.getByRole('option', { name: 'Aseguradora del Pacífico C.A.' }).click();
+  await page.getByRole('option', { name: 'Aseguradora del Sur' }).click();
   await dialogoPoliza.getByLabel('Ramo').click();
   await page.getByRole('option', { name: 'Vehículos' }).click();
   await dialogoPoliza.getByLabel('Prima total').fill('250.75');

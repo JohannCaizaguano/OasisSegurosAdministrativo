@@ -176,9 +176,10 @@ leyendo varios archivos.
   especialización de cliente, rol CLIENTE, formato del anclaje) viven solo en la migración
   `20261124000000_integridad_mere` y se listan en los comentarios `///` de cada modelo.
   `aplicacion_pago` exige `polizaId` (FK compuestas: pago y cuota de la misma póliza).
-- `pnpm --filter @oasis/api seed:cartera` (después de `seed`) agrega 20 clientes con cuenta, las seis
-  aseguradoras de Oasis y 25 pólizas con pagos y recibos; idempotente. Los RUC de las aseguradoras
-  son marcadores (`ponytail:` en `prisma/seed-cartera.ts`).
+- Único seed (`prisma/seed.ts`, idempotente): admin, operador, 20 clientes con cuenta (la primera es
+  `cliente@oasis.com`), las seis aseguradoras de Oasis y 26 pólizas con pagos y recibos. Cédulas y RUC
+  son generados con verificador válido; los RUC de las aseguradoras se sustituyen al cargar los datos
+  reales (`ponytail:` en el seed).
 - `@oasis/shared` se consume compilado: el build emite CommonJS en `dist/` (condición `default`,
   para el API y Node) y ESM en `dist/esm/` (condición `module`, que solo leen los bundlers), para
   que la SPA haga tree-shaking de zod (ADR-029). Tras cambiar `packages/shared/src`, ejecuta
