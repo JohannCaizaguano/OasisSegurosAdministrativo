@@ -168,3 +168,22 @@ describe('UsuariosPage', () => {
     expect(screen.queryByText('Restablecer contraseña')).not.toBeInTheDocument();
   });
 });
+
+describe('UsuariosPage · paginación', () => {
+  it('pide 8 filas y muestra el rango que se está viendo', async () => {
+    listar.mockResolvedValue({
+      data: [ADMIN, OPERADOR],
+      meta: { page: 1, pageSize: 8, total: 12, totalPages: 2 },
+    });
+    montar();
+
+    await screen.findByText('Operador Oasis');
+    expect(listar).toHaveBeenCalledWith(1, 8);
+    expect(screen.getByText(/Mostrando/)).toHaveTextContent('Mostrando 1–8 de 12');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Página siguiente' }));
+
+    await waitFor(() => expect(listar).toHaveBeenCalledWith(2, 8));
+    expect(await screen.findByText(/Mostrando/)).toHaveTextContent('Mostrando 9–12 de 12');
+  });
+});

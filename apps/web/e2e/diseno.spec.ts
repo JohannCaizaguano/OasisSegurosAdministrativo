@@ -107,11 +107,7 @@ const PANTALLAS: Pantalla[] = [
     nombre: 'validar pago',
     ruta: rutaConPagoRegistrado,
     rol: 'OPERADOR',
-    preparar: (page) =>
-      page
-        .getByTestId(/^boton-validar-/)
-        .first()
-        .click(),
+    preparar: (page) => accionDePago(page, 'Validar'),
     lista: dialogo('Validar pago'),
     esDialogo: true,
   },
@@ -120,10 +116,7 @@ const PANTALLAS: Pantalla[] = [
     ruta: rutaConPagoRegistrado,
     rol: 'OPERADOR',
     preparar: async (page) => {
-      await page
-        .getByTestId(/^boton-rechazar-/)
-        .first()
-        .click();
+      await accionDePago(page, 'Rechazar');
       await page.getByRole('dialog').getByRole('button', { name: 'Pago duplicado' }).click();
     },
     lista: dialogo('Rechazar pago'),
@@ -153,11 +146,7 @@ const PANTALLAS: Pantalla[] = [
     nombre: 'detalle del pago',
     ruta: rutaConPagoRegistrado,
     rol: 'OPERADOR',
-    preparar: (page) =>
-      page
-        .getByRole('button', { name: /^Ver detalle del pago/ })
-        .first()
-        .click(),
+    preparar: (page) => accionDePago(page, 'Revisar'),
     lista: dialogo('Detalle del pago'),
     esDialogo: true,
   },
@@ -298,6 +287,27 @@ async function rutaDetalleRecibo(request: APIRequestContext, ip: string): Promis
   expect(validado.ok()).toBeTruthy();
   const { recibo } = (await validado.json()) as { recibo: { id: string } };
   return `/recibos/${recibo.id}`;
+}
+
+/**
+ * Abre la acción de una fila de Pagos: en escritorio el botón directo y, bajo 760 px, el menú «⋯»
+ * de la fila (DESIGN.md: las tres acciones no caben en el teléfono).
+ */
+async function accionDePago(page: Page, accion: 'Revisar' | 'Validar' | 'Rechazar'): Promise<void> {
+  const telefono = (page.viewportSize()?.width ?? 1280) < 760;
+  const directo =
+    accion === 'Revisar'
+      ? page.getByRole('button', { name: /^Ver detalle del pago/ })
+      : page.getByTestId(new RegExp(`^boton-${accion.toLowerCase()}-`));
+  if (!telefono) {
+    await directo.first().click();
+    return;
+  }
+  await page
+    .getByTestId(/^menu-acciones-pago-/)
+    .first()
+    .click();
+  await page.getByRole('menuitem', { name: accion, exact: true }).first().click();
 }
 
 async function abrir(page: Page, ruta: string, pantalla: Pantalla): Promise<void> {

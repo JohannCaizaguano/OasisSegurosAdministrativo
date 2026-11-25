@@ -16,7 +16,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { clientesApi } from '@/features/clientes/api';
 import { polizasApi } from '@/features/polizas/api';
 
-import { pagosApi } from '../api';
+import { pagosApi, type FiltrosPagos } from '../api';
 import { PagosPage } from './PagosPage';
 
 vi.mock('../api', () => ({
@@ -53,8 +53,24 @@ const PAGO: Pago = {
 
 const RECIBO_ID = '9b2f6c1d-3e4a-4b5c-8d6e-7f8091a2b3c4';
 
-function paginada<T>(items: T[]): RespuestaPaginada<T> {
-  return { data: items, meta: { page: 1, pageSize: 20, total: items.length, totalPages: 1 } };
+function paginada<T>(
+  items: T[],
+  meta: Partial<RespuestaPaginada<T>['meta']> = {},
+): RespuestaPaginada<T> {
+  return {
+    data: items,
+    meta: { page: 1, pageSize: 8, total: items.length, totalPages: 1, ...meta },
+  };
+}
+
+/** Las cifras cuentan con `pageSize: 1`; la lista visible siempre pide 8. */
+function conteo(total: number): RespuestaPaginada<Pago> {
+  return paginada([], { pageSize: 1, total, totalPages: 0 });
+}
+
+/** Solo las consultas de la lista (`pageSize: 8`), sin las tres cifras de la franja. */
+function llamadasDeLista(): FiltrosPagos[] {
+  return listar.mock.calls.map(([filtros]) => filtros).filter((filtros) => filtros.pageSize === 8);
 }
 
 function Ubicacion() {
@@ -170,8 +186,7 @@ describe('PagosPage (HU-16, HU-18, HU-19)', () => {
     );
     montar();
 
-    const fila = await screen.findByTestId(`fila-pago-${PAGO.id}`);
-    expect(within(fila).getByText('21/10/2026, 10:30')).toBeInTheDocument();
+    expect(await screen.findByText('21/10/2026, 10:30')).toBeInTheDocument();
   });
 
   it('muestra el método con su etiqueta y abre el formulario con «Registrar pago»', async () => {
@@ -187,7 +202,9 @@ describe('PagosPage (HU-16, HU-18, HU-19)', () => {
 
     expect(await screen.findByTestId('filtro-estado-pagos')).toHaveTextContent('Registrados');
     await waitFor(() =>
-      expect(listar).toHaveBeenCalledWith(expect.objectContaining({ estado: 'REGISTRADO' })),
+      expect(listar).toHaveBeenCalledWith(
+        expect.objectContaining({ estado: 'REGISTRADO', pageSize: 8 }),
+      ),
     );
   });
 
@@ -195,8 +212,8 @@ describe('PagosPage (HU-16, HU-18, HU-19)', () => {
     montar('/pagos?estado=OTRO');
 
     expect(await screen.findByTestId('filtro-estado-pagos')).toHaveTextContent('Todos los estados');
-    await waitFor(() => expect(listar).toHaveBeenCalled());
-    expect(listar).not.toHaveBeenCalledWith(expect.objectContaining({ estado: expect.anything() }));
+    await waitFor(() => expect(llamadasDeLista().length).toBeGreaterThan(0));
+    expect(llamadasDeLista().every((filtros) => filtros.estado === undefined)).toBe(true);
   });
 
   it('cambiar el filtro actualiza la URL sin agregar entradas al historial', async () => {
@@ -222,10 +239,97 @@ describe('PagosPage (HU-16, HU-18, HU-19)', () => {
   });
 });
 
+describe('PagosPage — franja de cifras y paginación (D2)', () => {
+  it('la franja muestra los conteos reales y «Por validar» es la tarjeta de noche', async () => {
+    listar.mockImplementation(async (filtros) => {
+      if (filtros.pageSize === 1) {
+        const totales: Record<string, number> = { REGISTRADO: 4, VALIDADO: 9, RECHAZADO: 2 };
+        return conteo(totales[filtros.estado ?? ''] ?? 0);
+      }
+      return paginada([PAGO], { total: 15, totalPages: 2 });
+    });
+    montar();
+
+    const porValidar = await screen.findByRole('button', { name: /Por validar/ });
+    expect(porValidar).toHaveAttribute('data-noche', 'true');
+    await waitFor(() => expect(porValidar).toHaveTextContent('4'));
+    await waitFor(() =>
+      expect(screen.getByRole('button', { name: /Validados/ })).toHaveTextContent('9'),
+    );
+    expect(screen.getByRole('button', { name: /Rechazados/ })).toHaveTextContent('2');
+    await waitFor(() =>
+      expect(listar).toHaveBeenCalledWith(
+        expect.objectContaining({ pageSize: 1, estado: 'REGISTRADO' }),
+      ),
+    );
+    expect(llamadasDeLista().every((filtros) => filtros.pageSize === 8)).toBe(true);
+  });
+
+  it('pulsar una cifra escribe ?estado= con replace y vuelve a la página 1', async () => {
+    listar.mockImplementation(async (filtros) => {
+      if (filtros.pageSize === 1) {
+        return conteo(0);
+      }
+      return {
+        data: [PAGO],
+        meta: {
+          page: filtros.page,
+          pageSize: filtros.pageSize,
+          total: 20,
+          totalPages: 3,
+        },
+      };
+    });
+    montar();
+    await screen.findByText('POL-0001');
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Página 2' }));
+    await waitFor(() =>
+      expect(listar).toHaveBeenCalledWith(expect.objectContaining({ page: 2, pageSize: 8 })),
+    );
+
+    fireEvent.click(screen.getByRole('button', { name: /Validados/ }));
+
+    await waitFor(() =>
+      expect(screen.getByTestId('ubicacion')).toHaveTextContent('/pagos?estado=VALIDADO'),
+    );
+    expect(screen.getByTestId('tipo-navegacion')).toHaveTextContent('REPLACE');
+    await waitFor(() =>
+      expect(listar).toHaveBeenCalledWith(
+        expect.objectContaining({ page: 1, pageSize: 8, estado: 'VALIDADO' }),
+      ),
+    );
+  });
+
+  it('volver a pulsar la cifra activa quita el filtro', async () => {
+    montar('/pagos?estado=REGISTRADO');
+
+    const porValidar = await screen.findByRole('button', { name: /Por validar/ });
+    await waitFor(() => expect(porValidar).toHaveAttribute('aria-pressed', 'true'));
+
+    fireEvent.click(porValidar);
+
+    await waitFor(() => expect(screen.getByTestId('ubicacion')).toHaveTextContent(/^\/pagos$/));
+    expect(screen.getByTestId('filtro-estado-pagos')).toHaveTextContent('Todos los estados');
+  });
+
+  it('la lista pagina de 8 en 8 con «Mostrando a–b de n» y sin la línea «Página X de Y»', async () => {
+    listar.mockResolvedValue(
+      paginada([PAGO], { page: 1, pageSize: 8, total: 128, totalPages: 16 }),
+    );
+    montar();
+
+    expect(await screen.findByText('128 pagos')).toBeInTheDocument();
+    expect(screen.getByText(/Mostrando/)).toHaveTextContent('Mostrando 1–8 de 128');
+    expect(screen.queryByText(/Página 1 de/)).not.toBeInTheDocument();
+    expect(llamadasDeLista()[0]).toMatchObject({ page: 1, pageSize: 8 });
+  });
+});
+
 describe('PagosPage — filtros y detalle (HU-20, HU-36)', () => {
   it('cambiar la fecha «Desde» actualiza la URL y la consulta', async () => {
     montar();
-    await screen.findByTestId(`fila-pago-${PAGO.id}`);
+    await screen.findByText('POL-0001');
 
     fireEvent.change(screen.getByLabelText('Desde'), { target: { value: '2026-10-01' } });
 
@@ -234,7 +338,9 @@ describe('PagosPage — filtros y detalle (HU-20, HU-36)', () => {
     );
     expect(screen.getByTestId('tipo-navegacion')).toHaveTextContent('REPLACE');
     await waitFor(() =>
-      expect(listar).toHaveBeenLastCalledWith(expect.objectContaining({ desde: '2026-10-01' })),
+      expect(listar).toHaveBeenCalledWith(
+        expect.objectContaining({ page: 1, pageSize: 8, desde: '2026-10-01' }),
+      ),
     );
   });
 
@@ -251,6 +357,7 @@ describe('PagosPage — filtros y detalle (HU-20, HU-36)', () => {
           hasta: '2026-10-31',
           clienteId: CLIENTE_ID,
           polizaId: PAGO.polizaId,
+          pageSize: 8,
         }),
       ),
     );
@@ -276,18 +383,11 @@ describe('PagosPage — filtros y detalle (HU-20, HU-36)', () => {
     fireEvent.click(await screen.findByRole('option', { name: /Ana Pérez/ }));
 
     await waitFor(() =>
-      expect(listar).toHaveBeenLastCalledWith(expect.objectContaining({ clienteId: CLIENTE_ID })),
+      expect(listar).toHaveBeenCalledWith(
+        expect.objectContaining({ clienteId: CLIENTE_ID, pageSize: 8 }),
+      ),
     );
     expect(screen.getByTestId('ubicacion')).toHaveTextContent(`clienteId=${CLIENTE_ID}`);
-  });
-
-  it('muestra el total del filtro sobre la tabla', async () => {
-    listar.mockResolvedValue({
-      data: [PAGO],
-      meta: { page: 1, pageSize: 20, total: 128, totalPages: 7 },
-    });
-    montar();
-    expect(await screen.findByText('128 pagos')).toBeInTheDocument();
   });
 
   it('el detalle muestra las aplicaciones por cuota y enlaza el recibo', async () => {
@@ -392,5 +492,46 @@ describe('PagosPage — filtros de póliza y cliente visibles (T20)', () => {
 
     await waitFor(() => expect(screen.getByTestId('ubicacion')).toHaveTextContent(/^\/pagos$/));
     expect(combobox).toHaveValue('Bea');
+  });
+});
+
+describe('PagosPage — acciones y monto en el teléfono (D2)', () => {
+  it('agrupa las tres acciones en un menú bajo 760 px y conserva los botones en escritorio', async () => {
+    montar();
+    const disparador = await screen.findByTestId(`menu-acciones-pago-${PAGO.id}`);
+
+    expect(disparador).toHaveClass('riel:hidden');
+    expect(disparador).toHaveClass('size-control');
+    expect(disparador).toHaveAttribute('aria-label', 'Acciones del pago DB-0009');
+
+    const grupoEscritorio = screen.getByTestId(`boton-validar-${PAGO.id}`)
+      .parentElement as HTMLElement;
+    expect(grupoEscritorio).toHaveClass('hidden');
+    expect(grupoEscritorio).toHaveClass('riel:flex');
+
+    fireEvent.pointerDown(disparador, { button: 0 });
+    fireEvent.click(disparador);
+
+    const items = await screen.findAllByRole('menuitem');
+    expect(items.map((item) => item.textContent)).toEqual(['Revisar', 'Validar', 'Rechazar']);
+
+    fireEvent.click(screen.getByTestId(`menu-validar-${PAGO.id}`));
+
+    expect(await screen.findByRole('dialog', { name: 'Validar pago' })).toBeInTheDocument();
+  });
+
+  it('deja el monto en la identidad cuando su columna se oculta', async () => {
+    montar();
+    const disparador = await screen.findByTestId(`menu-acciones-pago-${PAGO.id}`);
+    const fila = disparador.closest('tr') as HTMLElement;
+    const identidad = fila.children[0] as HTMLElement;
+
+    const encabezadoMonto = screen.getByRole('columnheader', { name: 'Monto' });
+    expect(encabezadoMonto).toHaveClass('hidden');
+    expect(encabezadoMonto).toHaveClass('riel:table-cell');
+
+    // El monto sigue visible en el teléfono, en la segunda línea de la identidad.
+    const montoEnApoyo = within(identidad).getByText(/\$120,50/);
+    expect(montoEnApoyo).toHaveClass('riel:hidden');
   });
 });

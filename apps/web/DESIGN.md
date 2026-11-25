@@ -337,7 +337,7 @@ Esquinas suaves y contenidas: 6px en elementos pequeños (fecha, botón «Mostra
 
 ### Navigation
 
-- **Riel del personal:** noche, 92px, isologo arriba, ítems de 56px con icono de 22px en arena tenue y etiqueta de 12px. El ítem activo usa la noche alta con texto e icono en oro, sin filos laterales. La insignia de pendientes es una píldora dorada. El orden es Inicio, Clientes, Pólizas, Pagos, Cartera, Recibos, Reportes y, para el administrador, Admin.; «Registrar pago» ya no es un destino del riel: vive como bloque de Inicio y como botón de Pagos. El usuario no vive en el riel sino en la cabecera.
+- **Riel del personal:** noche, 92px, isologo arriba, ítems de 56px con icono de 22px en arena tenue y etiqueta de 12px. El ítem activo usa la noche alta con texto e icono en oro, sin filos laterales. La insignia de pendientes es una píldora dorada. El orden es Inicio, Clientes, Pólizas, Pagos, Cartera, Recibos, Reportes y, para el administrador, Admin.; «Registrar pago» ya no es un destino del riel: vive como bloque de Inicio y como botón de Pagos. «Verificar recibo» no es un ítem: el verificador vive arriba de Recibos. Aseguradoras, Usuarios y Bitácora pasan al hub **Admin.**, con pestañas. El usuario no vive en el riel sino en la cabecera.
 - **Barra inferior del teléfono:** papel con un hilo superior, 4 pestañas con icono de 22px y etiqueta de 12px; la activa va en café de enlace y 700.
 - **Migas de pan:** «Pagos / Mesa de validación», con el tramo anterior como enlace.
 

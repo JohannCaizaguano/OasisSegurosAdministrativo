@@ -1,4 +1,4 @@
-import type { Cliente, RespuestaPaginada } from '@oasis/shared';
+import type { Cliente, FiltroEstadoCliente, RespuestaPaginada } from '@oasis/shared';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -7,7 +7,7 @@ import { ApiError } from '@/lib/api-client';
 import { formatearFecha } from '@/lib/format';
 
 import { ClientesPage } from './ClientesPage';
-import { clientesApi } from '../api';
+import { clientesApi, type FiltrosClientes } from '../api';
 
 vi.mock('../api', () => ({
   clientesApi: {
@@ -31,11 +31,26 @@ const CLIENTE: Cliente = {
   nombres: 'Ana',
   apellidos: 'Pérez',
   email: 'ana@example.com',
+  telefono: '0999999999',
   activo: true,
   tienePolizas: false,
   createdAt: '2026-10-01T12:00:00.000Z',
   updatedAt: '2026-10-01T12:00:00.000Z',
 };
+
+const EMPRESA: Cliente = {
+  ...CLIENTE,
+  id: '44444444-4444-4444-4444-444444444444',
+  tipoIdentificacion: 'RUC',
+  identificacion: '1790012345001',
+  nombres: undefined,
+  apellidos: undefined,
+  razonSocial: 'Transportes Ilaló S.A.',
+  email: 'logistica@ilalo.example',
+  telefono: undefined,
+};
+
+const CONTEO: Record<FiltroEstadoCliente, number> = { TODOS: 16, ACTIVOS: 12, INACTIVOS: 4 };
 
 function respuesta(
   items: Cliente[],
@@ -43,8 +58,19 @@ function respuesta(
 ): RespuestaPaginada<Cliente> {
   return {
     data: items,
-    meta: { page: 1, pageSize: 20, total: items.length, totalPages: 1, ...meta },
+    meta: { page: 1, pageSize: 8, total: items.length, totalPages: 1, ...meta },
   };
+}
+
+function conteo(estado: FiltroEstadoCliente = 'TODOS'): RespuestaPaginada<Cliente> {
+  return respuesta([], { pageSize: 1, total: CONTEO[estado], totalPages: CONTEO[estado] });
+}
+
+function ultimaConsultaPrincipal(): FiltrosClientes | undefined {
+  return listar.mock.calls
+    .map(([filtros]) => filtros)
+    .filter((filtros) => filtros?.pageSize === 8)
+    .at(-1);
 }
 
 function montar() {
@@ -75,7 +101,12 @@ function llenarCliente(identificacion: string) {
 
 beforeEach(() => {
   vi.clearAllMocks();
-  listar.mockResolvedValue(respuesta([CLIENTE]));
+  listar.mockImplementation((filtros = {}) => {
+    if (filtros.pageSize === 1) {
+      return Promise.resolve(conteo(filtros.estado));
+    }
+    return Promise.resolve(respuesta([CLIENTE]));
+  });
 });
 
 afterEach(cleanup);
@@ -118,7 +149,7 @@ describe('ClientesPage', () => {
     montar();
     await screen.findByText('Ana Pérez');
 
-    expect(listar).toHaveBeenCalledWith(expect.objectContaining({ estado: 'ACTIVOS', page: 1 }));
+    expect(ultimaConsultaPrincipal()).toMatchObject({ estado: 'ACTIVOS', page: 1, pageSize: 8 });
 
     const selectEstado = screen.getByLabelText('Estado');
     fireEvent.pointerDown(selectEstado, { button: 0, ctrlKey: false });
@@ -126,27 +157,146 @@ describe('ClientesPage', () => {
     fireEvent.click(await screen.findByRole('option', { name: 'Desactivados' }));
 
     await waitFor(() =>
-      expect(listar).toHaveBeenLastCalledWith(
-        expect.objectContaining({ estado: 'INACTIVOS', page: 1 }),
-      ),
+      expect(ultimaConsultaPrincipal()).toMatchObject({ estado: 'INACTIVOS', page: 1 }),
     );
   });
 
   it('la búsqueda con debounce envía q y vuelve a la página 1', async () => {
-    listar.mockResolvedValue(respuesta([CLIENTE], { total: 45, totalPages: 3 }));
+    listar.mockImplementation((filtros = {}) => {
+      if (filtros.pageSize === 1) {
+        return Promise.resolve(conteo(filtros.estado));
+      }
+      return Promise.resolve(
+        respuesta([CLIENTE], { page: filtros.page ?? 1, total: 45, totalPages: 6 }),
+      );
+    });
     montar();
     await screen.findByText('Ana Pérez');
 
     fireEvent.click(screen.getByRole('button', { name: 'Página siguiente' }));
-    await waitFor(() =>
-      expect(listar).toHaveBeenLastCalledWith(expect.objectContaining({ page: 2 })),
-    );
+    await waitFor(() => expect(ultimaConsultaPrincipal()).toMatchObject({ page: 2, pageSize: 8 }));
 
     fireEvent.change(screen.getByLabelText('Buscar clientes'), { target: { value: 'ana' } });
 
-    await waitFor(
-      () => expect(listar).toHaveBeenLastCalledWith(expect.objectContaining({ page: 1, q: 'ana' })),
-      { timeout: 2000 },
+    await waitFor(() => expect(ultimaConsultaPrincipal()).toMatchObject({ page: 1, q: 'ana' }), {
+      timeout: 2000,
+    });
+  });
+
+  it('la franja pinta los conteos reales y filtra por estado', async () => {
+    montar();
+    await screen.findByText('Ana Pérez');
+
+    expect(screen.getByRole('button', { name: 'Total 16' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Activos 12' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Inactivos 4' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Activos 12' })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    );
+
+    fireEvent.click(screen.getByRole('button', { name: 'Inactivos 4' }));
+
+    await waitFor(() =>
+      expect(ultimaConsultaPrincipal()).toMatchObject({ estado: 'INACTIVOS', page: 1 }),
+    );
+    expect(screen.getByRole('button', { name: 'Inactivos 4' })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    );
+    expect(screen.getByRole('button', { name: 'Activos 12' })).toHaveAttribute(
+      'aria-pressed',
+      'false',
+    );
+
+    fireEvent.click(screen.getByRole('button', { name: 'Inactivos 4' }));
+
+    await waitFor(() =>
+      expect(ultimaConsultaPrincipal()).toMatchObject({ estado: 'TODOS', page: 1 }),
+    );
+  });
+
+  it('cambiar de cifra vuelve a la página 1', async () => {
+    listar.mockImplementation((filtros = {}) => {
+      if (filtros.pageSize === 1) {
+        return Promise.resolve(conteo(filtros.estado));
+      }
+      return Promise.resolve(
+        respuesta([CLIENTE], { page: filtros.page ?? 1, total: 16, totalPages: 2 }),
+      );
+    });
+    montar();
+    await screen.findByText('Ana Pérez');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Página siguiente' }));
+    await waitFor(() => expect(ultimaConsultaPrincipal()).toMatchObject({ page: 2 }));
+
+    fireEvent.click(screen.getByRole('button', { name: 'Total 16' }));
+
+    await waitFor(() => expect(ultimaConsultaPrincipal()).toMatchObject({ page: 1 }));
+  });
+
+  it('la paginación muestra el rango de 8 filas por página', async () => {
+    listar.mockImplementation((filtros = {}) => {
+      if (filtros.pageSize === 1) {
+        return Promise.resolve(conteo(filtros.estado));
+      }
+      return Promise.resolve(
+        respuesta([CLIENTE], { page: filtros.page ?? 1, total: 16, totalPages: 2 }),
+      );
+    });
+    montar();
+    await screen.findByText('Ana Pérez');
+
+    expect(screen.getByText(/Mostrando/)).toHaveTextContent('Mostrando 1–8 de 16');
+    expect(ultimaConsultaPrincipal()).toMatchObject({ pageSize: 8 });
+
+    fireEvent.click(screen.getByRole('button', { name: 'Página siguiente' }));
+
+    expect(await screen.findByText(/Mostrando/)).toHaveTextContent('Mostrando 9–16 de 16');
+  });
+
+  it('pinta el avatar círculo o cuadrado y las iniciales del cliente', async () => {
+    listar.mockImplementation((filtros = {}) => {
+      if (filtros.pageSize === 1) {
+        return Promise.resolve(conteo(filtros.estado));
+      }
+      return Promise.resolve(respuesta([CLIENTE, EMPRESA]));
+    });
+    montar();
+
+    expect(await screen.findByText('Ana Pérez')).toBeInTheDocument();
+    expect(screen.getByText('AP')).toHaveClass('rounded-full');
+    expect(screen.getByText('TI')).toHaveClass('rounded-sm');
+  });
+
+  it('oculta contacto a 760 px y el alta a 980 px', async () => {
+    montar();
+    await screen.findByText('Ana Pérez');
+
+    const correo = screen.getByRole('columnheader', { name: 'Correo' });
+    expect(correo).toHaveClass('hidden');
+    expect(correo).toHaveClass('riel:table-cell');
+    expect(screen.getByRole('columnheader', { name: 'Teléfono' })).toHaveClass('riel:table-cell');
+    expect(screen.getByRole('columnheader', { name: 'Registrado' })).toHaveClass(
+      'min-[980px]:table-cell',
+    );
+  });
+
+  it('una lista vacía por el filtro ofrece quitarlo', async () => {
+    listar.mockImplementation((filtros = {}) => {
+      if (filtros.pageSize === 1) {
+        return Promise.resolve(conteo(filtros.estado));
+      }
+      return Promise.resolve(respuesta([]));
+    });
+    montar();
+
+    expect(await screen.findByText('Sin clientes activos')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Quitar filtro' }));
+
+    await waitFor(() =>
+      expect(ultimaConsultaPrincipal()).toMatchObject({ estado: 'TODOS', page: 1 }),
     );
   });
 
@@ -197,5 +347,24 @@ describe('ClientesPage', () => {
       ),
     ).toBeInTheDocument();
     expect(identificacion).toHaveAttribute('aria-invalid', 'true');
+  });
+});
+
+describe('ClientesPage — fila en el teléfono (D2)', () => {
+  it('mantiene la identidad a ancho completo y deja tres celdas', async () => {
+    montar();
+    const nombre = await screen.findByText('Ana Pérez');
+    const fila = nombre.closest('tr') as HTMLElement;
+    const celdas = [...fila.children] as HTMLElement[];
+
+    const visibles = celdas.filter((celda) => !celda.className.includes('hidden'));
+    expect(visibles).toHaveLength(3);
+    expect(visibles[0]).toHaveClass('w-full');
+    expect(visibles[0]).toHaveTextContent('Ana Pérez');
+    expect(visibles[1]).toHaveTextContent('Activo');
+    expect(visibles[2].querySelector('button')).toHaveAttribute(
+      'aria-label',
+      'Acciones de Ana Pérez',
+    );
   });
 });

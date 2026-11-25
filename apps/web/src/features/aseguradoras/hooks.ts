@@ -7,7 +7,7 @@ import { aseguradorasApi } from './api';
 export function useAseguradoras(q: string, pagina: number) {
   return useQuery({
     queryKey: ['aseguradoras', q, pagina],
-    queryFn: () => aseguradorasApi.listar(q, pagina),
+    queryFn: () => aseguradorasApi.listar(q, pagina, 8),
   });
 }
 

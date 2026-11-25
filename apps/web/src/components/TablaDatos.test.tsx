@@ -1,7 +1,7 @@
 import { cleanup, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import { Paginacion, TablaDatos } from './TablaDatos';
+import { TablaDatos } from './TablaDatos';
 
 afterEach(cleanup);
 
@@ -59,29 +59,5 @@ describe('TablaDatos', () => {
     montarTabla();
 
     expect(screen.getByText('Fila')).toBeInTheDocument();
-  });
-});
-
-describe('Paginacion', () => {
-  it('deshabilita Anterior en la primera página', () => {
-    render(<Paginacion pagina={1} totalPaginas={3} alCambiar={vi.fn()} />);
-
-    expect(screen.getByRole('button', { name: 'Página anterior' })).toBeDisabled();
-    expect(screen.getByRole('button', { name: 'Página siguiente' })).toBeEnabled();
-  });
-
-  it('deshabilita Siguiente en la última página', () => {
-    render(<Paginacion pagina={3} totalPaginas={3} alCambiar={vi.fn()} />);
-
-    expect(screen.getByRole('button', { name: 'Página siguiente' })).toBeDisabled();
-  });
-
-  it('muestra la página actual y navega', () => {
-    const alCambiar = vi.fn();
-    render(<Paginacion pagina={2} totalPaginas={5} alCambiar={alCambiar} />);
-
-    expect(screen.getByText('Página 2 de 5')).toBeInTheDocument();
-    screen.getByRole('button', { name: 'Página siguiente' }).click();
-    expect(alCambiar).toHaveBeenCalledWith(3);
   });
 });

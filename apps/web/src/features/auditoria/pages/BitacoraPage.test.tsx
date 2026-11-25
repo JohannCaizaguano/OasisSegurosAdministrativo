@@ -3,8 +3,8 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { BitacoraPage } from './BitacoraPage';
 import { auditoriaApi } from '../api';
+import { BitacoraPage } from './BitacoraPage';
 
 vi.mock('../api', () => ({
   auditoriaApi: {
@@ -34,7 +34,7 @@ function respuesta(
 ): RespuestaPaginada<RegistroBitacora> {
   return {
     data: items,
-    meta: { page: 1, pageSize: 20, total: items.length, totalPages: 1, ...meta },
+    meta: { page: 1, pageSize: 6, total: items.length, totalPages: 1, ...meta },
   };
 }
 
@@ -62,6 +62,7 @@ describe('BitacoraPage', () => {
     expect(await screen.findByText('Inicio de sesión')).toBeInTheDocument();
     expect(screen.getByText('operador@oasis.com')).toBeInTheDocument();
     expect(screen.getByText(/10:30:00/)).toBeInTheDocument();
+    expect(listar).toHaveBeenCalledWith(expect.objectContaining({ page: 1, pageSize: 6 }));
   });
 
   it('traduce la acción de cambio de estado de una póliza', async () => {
@@ -73,12 +74,26 @@ describe('BitacoraPage', () => {
     expect(await screen.findByText('Cambio de estado')).toBeInTheDocument();
   });
 
-  it('al elegir una fecha desde vuelve a la página 1 y filtra', async () => {
-    listar.mockResolvedValue(respuesta([REGISTRO], { total: 45, totalPages: 3 }));
+  it('pagina de 6 en 6 con números y «Mostrando a–b de n»', async () => {
+    listar.mockResolvedValue(respuesta([REGISTRO], { total: 45, totalPages: 8 }));
     montar();
 
     await screen.findByText('Inicio de sesión');
-    fireEvent.click(screen.getByRole('button', { name: 'Siguiente' }));
+    expect(screen.getByText(/Mostrando/)).toHaveTextContent('Mostrando 1–6 de 45');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Página siguiente' }));
+
+    await waitFor(() =>
+      expect(listar).toHaveBeenLastCalledWith(expect.objectContaining({ page: 2, pageSize: 6 })),
+    );
+  });
+
+  it('al elegir una fecha desde vuelve a la página 1 y filtra', async () => {
+    listar.mockResolvedValue(respuesta([REGISTRO], { total: 45, totalPages: 8 }));
+    montar();
+
+    await screen.findByText('Inicio de sesión');
+    fireEvent.click(screen.getByRole('button', { name: 'Página siguiente' }));
     await waitFor(() =>
       expect(listar).toHaveBeenLastCalledWith(expect.objectContaining({ page: 2 })),
     );

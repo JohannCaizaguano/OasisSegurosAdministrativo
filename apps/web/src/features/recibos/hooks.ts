@@ -13,13 +13,19 @@ function enCurso(estado: EstadoRecibo | undefined): boolean {
   return estado === 'PENDIENTE_ANCLAJE' || estado === 'ENVIADO';
 }
 
-export function useRecibos(filtros: { page: number; pageSize: number; estado?: EstadoRecibo }) {
+/** `sondeo` se apaga en las consultas que solo leen `meta.total` (las cifras de la franja). */
+export function useRecibos(
+  filtros: { page: number; pageSize: number; estado?: EstadoRecibo },
+  sondeo = true,
+) {
   return useQuery({
     queryKey: ['recibos', filtros],
     queryFn: () => recibosApi.listar(filtros),
     placeholderData: (anterior) => anterior,
     refetchInterval: (consulta) =>
-      consulta.state.data?.data.some((recibo) => enCurso(recibo.estado)) ? SONDEO_MS : false,
+      sondeo && consulta.state.data?.data.some((recibo) => enCurso(recibo.estado))
+        ? SONDEO_MS
+        : false,
   });
 }
 

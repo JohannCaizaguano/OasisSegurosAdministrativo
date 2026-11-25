@@ -1,14 +1,11 @@
 import type { Rol } from '@oasis/shared';
 import {
-  Building2,
   CalendarClock,
+  Cog,
   FileText,
   LayoutDashboard,
   Receipt,
-  ScanSearch,
-  ScrollText,
   ShieldCheck,
-  UserCog,
   Users,
   type LucideIcon,
 } from 'lucide-react';
@@ -17,52 +14,40 @@ import { Link, useLocation } from 'react-router-dom';
 import isologo from '@/assets/isologo-oasis.png';
 import { usePagosPorValidar } from '@/features/pagos/hooks';
 
-import { MenuUsuario } from './MenuUsuario';
-
 interface Enlace {
   a: string;
   texto: string;
   icono: LucideIcon;
   roles: Rol[];
-  /** Prefijo que este enlace cede a otro más específico (p. ej. /recibos a /recibos/verificar). */
-  excluye?: string;
 }
 
+/**
+ * Orden del riel (DESIGN.md §Navigation): Inicio, Clientes, Pólizas, Pagos, Cartera, Recibos y,
+ * para el administrador, Admin. «Reportes» entra en S8; «Verificar recibo» deja de ser un ítem y
+ * Aseguradoras, Usuarios y Bitácora viven en el hub Admin.
+ */
 const ENLACES: Enlace[] = [
   { a: '/', texto: 'Inicio', icono: LayoutDashboard, roles: ['ADMIN', 'OPERADOR'] },
-  { a: '/pagos', texto: 'Pagos', icono: FileText, roles: ['ADMIN', 'OPERADOR'] },
-  { a: '/cartera', texto: 'Cartera', icono: CalendarClock, roles: ['ADMIN', 'OPERADOR'] },
-  {
-    a: '/recibos',
-    texto: 'Recibos',
-    icono: Receipt,
-    roles: ['ADMIN', 'OPERADOR'],
-    excluye: '/recibos/verificar',
-  },
-  {
-    a: '/recibos/verificar',
-    texto: 'Verificar recibo',
-    icono: ScanSearch,
-    roles: ['ADMIN', 'OPERADOR'],
-  },
   { a: '/clientes', texto: 'Clientes', icono: Users, roles: ['ADMIN', 'OPERADOR'] },
   { a: '/polizas', texto: 'Pólizas', icono: ShieldCheck, roles: ['ADMIN', 'OPERADOR'] },
-  { a: '/aseguradoras', texto: 'Aseguradoras', icono: Building2, roles: ['ADMIN', 'OPERADOR'] },
-  { a: '/usuarios', texto: 'Usuarios', icono: UserCog, roles: ['ADMIN'] },
-  { a: '/bitacora', texto: 'Bitácora', icono: ScrollText, roles: ['ADMIN'] },
+  { a: '/pagos', texto: 'Pagos', icono: FileText, roles: ['ADMIN', 'OPERADOR'] },
+  { a: '/cartera', texto: 'Cartera', icono: CalendarClock, roles: ['ADMIN', 'OPERADOR'] },
+  { a: '/recibos', texto: 'Recibos', icono: Receipt, roles: ['ADMIN', 'OPERADOR'] },
+  // ponytail: la píldora de Admin. cuenta recibos fallidos y saldo bajo; la SPA aún no tiene ese
+  // dato, así que el ítem va sin píldora.
+  { a: '/admin', texto: 'Admin.', icono: Cog, roles: ['ADMIN'] },
 ];
 
-function estaActivo({ a, excluye }: Enlace, ruta: string): boolean {
+function estaActivo({ a }: Enlace, ruta: string): boolean {
   if (a === '/') {
     return ruta === '/';
   }
-  const coincide = ruta === a || ruta.startsWith(`${a}/`);
-  return coincide && !(excluye && ruta.startsWith(excluye));
+  return ruta === a || ruta.startsWith(`${a}/`);
 }
 
 /**
  * Riel de 92 px en la noche del oasis (DESIGN.md §Navigation). Por debajo de 760 px pasa a una
- * barra superior horizontal con desplazamiento.
+ * barra superior horizontal con desplazamiento. La cuenta vive en la cabecera, no aquí.
  */
 export function RielPersonal({ rol }: { rol: Rol }) {
   const { pathname } = useLocation();
@@ -118,9 +103,6 @@ export function RielPersonal({ rol }: { rol: Rol }) {
           );
         })}
       </ul>
-      <div className="ml-auto shrink-0 pl-2 riel:mt-auto riel:ml-0 riel:self-center riel:pl-0">
-        <MenuUsuario />
-      </div>
     </nav>
   );
 }

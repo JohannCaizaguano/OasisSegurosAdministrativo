@@ -65,7 +65,7 @@ function Heroe({ polizas, pagos }: { polizas: Poliza[]; pagos: Pago[] }) {
         </>
       )}
       <div className="mt-2 grid grid-cols-2 gap-2">
-        <Button asChild className="min-h-12 font-bold">
+        <Button asChild variant="dorado" className="min-h-12 font-bold">
           <Link to={enValidacion ? '/#pagos' : '/#polizas'}>
             {enValidacion ? 'Ver mis pagos' : 'Ver mis pólizas'}
           </Link>

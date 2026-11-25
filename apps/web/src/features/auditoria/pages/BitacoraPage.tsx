@@ -3,6 +3,7 @@ import { ACCIONES_AUDITORIA } from '@oasis/shared';
 import { useId, useState } from 'react';
 
 import { AvisoError, EsqueletoTabla } from '@/components/DataState';
+import { Paginacion } from '@/components/Paginacion';
 import { Encabezado } from '@/components/layout/Encabezado';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
@@ -44,6 +45,9 @@ const ETIQUETAS_ACCION: Record<AccionAuditoria, string> = {
   RESTABLECER_CONTRASENA: 'Restablecimiento de contraseña',
 };
 
+/** La bitácora y la conciliación muestran 6 filas por página (DESIGN.md §Densidad). */
+const PAGE_SIZE = 6;
+
 const ETIQUETAS_ENTIDAD: Record<string, string> = { Poliza: 'Póliza' };
 const TODOS = 'TODOS';
 const TODAS = 'TODAS';
@@ -71,7 +75,7 @@ export function BitacoraPage() {
   const usuarios = useUsuariosParaFiltro();
   const consulta = useBitacora({
     page: pagina,
-    pageSize: 20,
+    pageSize: PAGE_SIZE,
     usuarioId: usuarioId === TODOS ? undefined : usuarioId,
     accion: accion === TODAS ? undefined : (accion as AccionAuditoria),
     desde: desde || undefined,
@@ -185,7 +189,7 @@ export function BitacoraPage() {
         </CardHeader>
         <CardContent>
           {consulta.isLoading ? (
-            <EsqueletoTabla />
+            <EsqueletoTabla filas={4} />
           ) : consulta.isError ? (
             <AvisoError error={consulta.error} alReintentar={() => void consulta.refetch()} />
           ) : (
@@ -230,32 +234,15 @@ export function BitacoraPage() {
         </CardContent>
       </Card>
 
-      <nav
-        aria-label="Paginación"
-        className="flex flex-wrap items-center justify-end gap-2 text-muted-foreground"
-      >
-        <Button
-          type="button"
-          variant="secondary"
-          size="sm"
-          disabled={pagina <= 1 || consulta.isFetching}
-          onClick={() => setPagina((valor) => valor - 1)}
-        >
-          Anterior
-        </Button>
-        <span>
-          Página {meta?.page ?? 1} de {meta?.totalPages ?? 1}
-        </span>
-        <Button
-          type="button"
-          variant="secondary"
-          size="sm"
-          disabled={!meta || meta.page >= meta.totalPages || consulta.isFetching}
-          onClick={() => setPagina((valor) => valor + 1)}
-        >
-          Siguiente
-        </Button>
-      </nav>
+      {meta && meta.totalPages > 1 && (
+        <Paginacion
+          pagina={meta.page}
+          pageSize={PAGE_SIZE}
+          total={meta.total}
+          cargando={consulta.isFetching}
+          alCambiar={setPagina}
+        />
+      )}
     </div>
   );
 }

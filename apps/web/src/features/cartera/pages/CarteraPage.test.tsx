@@ -7,7 +7,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { clientesApi } from '@/features/clientes/api';
 import { polizasApi } from '@/features/polizas/api';
 
-import { carteraApi } from '../api';
+import { carteraApi, type FiltrosCartera } from '../api';
 import { CarteraPage } from './CarteraPage';
 
 vi.mock('../api', () => ({ carteraApi: { listar: vi.fn() } }));
@@ -37,8 +37,19 @@ function fila(cambios: Partial<FilaCartera> = {}): FilaCartera {
   };
 }
 
-function paginada(items: FilaCartera[]): RespuestaPaginada<FilaCartera> {
-  return { data: items, meta: { page: 1, pageSize: 20, total: items.length, totalPages: 1 } };
+function paginada(
+  items: FilaCartera[],
+  meta: Partial<RespuestaPaginada<FilaCartera>['meta']> = {},
+): RespuestaPaginada<FilaCartera> {
+  return {
+    data: items,
+    meta: { page: 1, pageSize: 8, total: items.length, totalPages: 1, ...meta },
+  };
+}
+
+/** Solo las consultas de la lista (`pageSize: 8`), sin las tres cifras de la franja. */
+function llamadasDeLista(): FiltrosCartera[] {
+  return listar.mock.calls.map(([filtros]) => filtros).filter((filtros) => filtros.pageSize === 8);
 }
 
 function Ubicacion() {
@@ -82,13 +93,14 @@ describe('CarteraPage (HU-38)', () => {
     expect(filaTabla).toHaveTextContent('Vida');
     expect(filaTabla).toHaveTextContent('$120,00');
     expect(filaTabla).toHaveTextContent('01/10/2026');
+    expect(filaTabla).toHaveTextContent('Venció hace');
     const atraso = within(filaTabla).getByTestId('dias-atraso');
     expect(atraso).toHaveTextContent('24 días');
-    expect(atraso).toHaveAttribute('data-tono', 'aviso');
+    expect(atraso).toHaveAttribute('data-tono', 'error');
     expect(within(filaTabla).getByText('Vencida')).toHaveAttribute('data-estado', 'VENCIDA');
   });
 
-  it('más de 30 días de atraso van en tono de error y una cuota que no vence no cuenta días', async () => {
+  it('una cuota que aún no vence no cuenta días de atraso', async () => {
     listar.mockResolvedValue(
       paginada([
         fila({ diasAtraso: 45 }),
@@ -113,17 +125,49 @@ describe('CarteraPage (HU-38)', () => {
     expect(await screen.findByText(/abonado/)).toHaveTextContent('· abonado $40,00');
   });
 
+  it('la franja cuenta por vista y «Vencidas» es la tarjeta de noche', async () => {
+    listar.mockImplementation(async (filtros) => {
+      if (filtros.pageSize === 1) {
+        const totales = { POR_VENCER: 3, VENCIDAS: 7, TODAS: 10 };
+        return paginada([], {
+          pageSize: 1,
+          total: totales[filtros.vista],
+          totalPages: 0,
+        });
+      }
+      return paginada([fila()], { total: 10, totalPages: 2 });
+    });
+    montar();
+
+    const vencidas = await screen.findByRole('button', { name: /Vencidas/ });
+    expect(vencidas).toHaveAttribute('data-noche', 'true');
+    await waitFor(() => expect(vencidas).toHaveTextContent('7'));
+    expect(screen.getByRole('button', { name: /Por vencer/ })).toHaveTextContent('3');
+    expect(screen.getByRole('button', { name: /Todas/ })).toHaveTextContent('10');
+
+    fireEvent.click(vencidas);
+
+    await waitFor(() =>
+      expect(listar).toHaveBeenCalledWith(
+        expect.objectContaining({ vista: 'VENCIDAS', page: 1, pageSize: 8 }),
+      ),
+    );
+    expect(screen.getByTestId('ubicacion')).toHaveTextContent('/cartera?vista=VENCIDAS');
+  });
+
   it('«Por vencer» filtra la vista en la URL y explica el vacío', async () => {
     montar();
     await screen.findByText('Ana Pérez');
     listar.mockResolvedValue(paginada([]));
 
-    fireEvent.click(screen.getByRole('button', { name: 'Por vencer' }));
+    fireEvent.click(screen.getByRole('button', { name: /Por vencer/ }));
 
     await waitFor(() =>
-      expect(listar).toHaveBeenLastCalledWith(expect.objectContaining({ vista: 'POR_VENCER' })),
+      expect(listar).toHaveBeenCalledWith(
+        expect.objectContaining({ vista: 'POR_VENCER', pageSize: 8 }),
+      ),
     );
-    expect(screen.getByRole('button', { name: 'Por vencer' })).toHaveAttribute(
+    expect(screen.getByRole('button', { name: /Por vencer/ })).toHaveAttribute(
       'aria-pressed',
       'true',
     );
@@ -131,6 +175,16 @@ describe('CarteraPage (HU-38)', () => {
     expect(
       await screen.findByText('No hay cuotas que venzan en los próximos 7 días'),
     ).toBeInTheDocument();
+  });
+
+  it('volver a pulsar la vista activa quita el filtro de la URL', async () => {
+    montar('/cartera?vista=VENCIDAS');
+
+    const vencidas = await screen.findByRole('button', { name: /Vencidas/ });
+    await waitFor(() => expect(vencidas).toHaveAttribute('aria-pressed', 'true'));
+    fireEvent.click(vencidas);
+
+    await waitFor(() => expect(screen.getByTestId('ubicacion')).toHaveTextContent(/^\/cartera$/));
   });
 
   it('al recargar conserva vista, aseguradora y fechas de la URL', async () => {
@@ -144,10 +198,11 @@ describe('CarteraPage (HU-38)', () => {
           aseguradoraId: '44444444-4444-4444-8444-444444444444',
           desde: '2026-09-01',
           hasta: '2026-09-30',
+          pageSize: 8,
         }),
       ),
     );
-    expect(screen.getByRole('button', { name: 'Vencidas' })).toHaveAttribute(
+    expect(screen.getByRole('button', { name: /Vencidas/ })).toHaveAttribute(
       'aria-pressed',
       'true',
     );
@@ -166,8 +221,39 @@ describe('CarteraPage (HU-38)', () => {
     expect(clientesApi.obtener).toHaveBeenCalledWith('11111111-1111-4111-8111-111111111111');
   });
 
+  it('pagina de 8 en 8 y muestra el rango con «Mostrando a–b de n»', async () => {
+    listar.mockResolvedValue(paginada([fila()], { total: 20, totalPages: 3 }));
+    montar();
+
+    expect(await screen.findByText('20 cuotas')).toBeInTheDocument();
+    expect(screen.getByText(/Mostrando/)).toHaveTextContent('Mostrando 1–8 de 20');
+    expect(llamadasDeLista()[0]).toMatchObject({ page: 1, pageSize: 8 });
+  });
+
   it('explica cada estado de cuota con la leyenda', async () => {
     montar();
     expect(await screen.findByTestId('leyenda-estados')).toBeInTheDocument();
+  });
+});
+
+describe('CarteraPage — fila en el teléfono (D2)', () => {
+  it('deja la identidad, el pendiente y el estado; oculta vencimiento y atraso', async () => {
+    montar();
+    const fila = (await screen.findByText('Ana Pérez')).closest('tr') as HTMLElement;
+
+    for (const nombre of ['Vencimiento', 'Atraso']) {
+      const encabezado = screen.getByRole('columnheader', { name: nombre });
+      expect(encabezado).toHaveClass('hidden');
+      expect(encabezado).toHaveClass('riel:table-cell');
+    }
+
+    const celdas = [...fila.children] as HTMLElement[];
+    const visibles = celdas.filter((celda) => !celda.className.includes('hidden'));
+
+    expect(visibles).toHaveLength(3);
+    expect(visibles[0]).toHaveClass('w-full');
+    expect(visibles[0]).toHaveTextContent('Ana Pérez');
+    expect(visibles[1]).toHaveTextContent('$120,00');
+    expect(visibles[2]).toHaveTextContent('Vencida');
   });
 });

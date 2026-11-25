@@ -1,6 +1,6 @@
 # Módulos del API — estructura obligatoria
 
-Cada módulo de negocio replica la **arquitectura hexagonal** de ARQUITECTURA §5.1.
+Cada módulo de negocio replica la **arquitectura hexagonal** de ARQUITECTURA §5.2 (dentro de la capa de lógica de negocio, §5.1).
 Los módulos implementados hoy son la referencia a copiar:
 
 ```text

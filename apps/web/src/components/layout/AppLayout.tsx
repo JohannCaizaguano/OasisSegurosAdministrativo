@@ -6,6 +6,7 @@ import { AvisoInactividad } from '@/features/auth/components/AvisoInactividad';
 import { useAuthStore } from '@/lib/auth-store';
 
 import { BarraInferiorCliente } from './BarraInferiorCliente';
+import { CabeceraPersonal } from './CabeceraPersonal';
 import { MenuUsuario } from './MenuUsuario';
 import { RielPersonal } from './RielPersonal';
 
@@ -79,13 +80,17 @@ export function AppLayout() {
     <div className="min-h-dvh riel:flex">
       <SaltarAlContenido />
       {usuario ? <RielPersonal rol={usuario.rol} /> : null}
-      <main
-        id="contenido"
-        tabIndex={-1}
-        className="min-w-0 flex-1 px-4 pt-[18px] pb-10 outline-none riel:px-[30px] riel:pt-[22px]"
-      >
-        <Vista />
-      </main>
+      {/* La cabecera es sticky: queda dentro del área de trabajo y no tapa el título de la vista. */}
+      <div className="flex min-w-0 flex-1 flex-col">
+        {usuario ? <CabeceraPersonal /> : null}
+        <main
+          id="contenido"
+          tabIndex={-1}
+          className="min-w-0 flex-1 px-4 pt-4 pb-10 outline-none riel:px-[30px] riel:pt-[22px]"
+        >
+          <Vista />
+        </main>
+      </div>
       <AvisoInactividad />
     </div>
   );

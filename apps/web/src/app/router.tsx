@@ -8,6 +8,7 @@ import {
 } from 'react-router-dom';
 
 import { AppLayout } from '@/components/layout/AppLayout';
+import { AdminPage } from '@/features/admin/pages/AdminPage';
 import { AseguradorasPage } from '@/features/aseguradoras/pages/AseguradorasPage';
 import { BitacoraPage } from '@/features/auditoria/pages/BitacoraPage';
 import { CarteraPage } from '@/features/cartera/pages/CarteraPage';
@@ -93,6 +94,9 @@ export const rutas: RouteObject[] = [
           {
             element: <RutaProtegida roles={['ADMIN']} />,
             children: [
+              // D2: el hub reúne Usuarios, Bitácora y Aseguradoras; las rutas viejas siguen vivas
+              // hasta D4.
+              { path: '/admin', element: <AdminPage /> },
               { path: '/bitacora', element: <BitacoraPage /> },
               { path: '/usuarios', element: <UsuariosPage /> },
             ],

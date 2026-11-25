@@ -4,7 +4,8 @@ import { useDeferredValue, useState } from 'react';
 
 import { CampoBusqueda } from '@/components/CampoBusqueda';
 import { Encabezado } from '@/components/layout/Encabezado';
-import { Paginacion, TablaDatos } from '@/components/TablaDatos';
+import { Paginacion } from '@/components/Paginacion';
+import { TablaDatos } from '@/components/TablaDatos';
 import { Button } from '@/components/ui/button';
 import {
   Dialog,
@@ -134,7 +135,8 @@ export function AseguradorasPage() {
       {meta && meta.totalPages > 1 && (
         <Paginacion
           pagina={pagina}
-          totalPaginas={meta.totalPages}
+          pageSize={8}
+          total={meta.total}
           cargando={consulta.isFetching}
           alCambiar={setPagina}
         />

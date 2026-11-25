@@ -10,8 +10,9 @@
 - **Fechas:** 02/11/2026 – 13/11/2026 (tabla 6-1 del backlog). **Cierre del sprint: 12/11/2026.**
 - **Ejecución:** sesión principal con `subagent-driven-development` y los agentes de área de
   `.opencode/agents/`.
-- **Estado:** criterios de aceptación cumplidos; T22 (punto de control visual) pendiente del autor y
-  PR pendiente.
+- **Estado:** criterios de aceptación cumplidos; integrado en `main` (commit `34d7ed4`, 22/11/2026)
+  y aceptado por el Product Owner en la revisión del sprint. T22 (punto de control visual) sigue
+  pendiente del autor.
 
 > Verificación de cierre ejecutada el **22/11/2026**. Todas las cifras de este informe son de esa
 > fecha.
@@ -145,7 +146,7 @@ protección de datos y respuesta a incidentes.
 | `seed` dos veces                          | ✅ Idempotente: 906 clientes, 1067 pólizas, 7 pagos validados, 2 rechazados y 650 recibos.                                                                                                                                                                                                                                               |
 | `backfill-aplicaciones.ts` dos veces      | ✅ 0 y 0 pagos por aplicar.                                                                                                                                                                                                                                                                                                              |
 | `pnpm audit --prod --audit-level=high`    | ✅ **exit 0** tras retirar de `auditConfig` las excepciones de body-parser y multer (D26 d) y fijar con `overrides` las versiones corregidas: body-parser 2.4.0, multer 2.5.0 y effect 3.22.4. Quedan 9 avisos (2 bajas, 5 moderadas, 2 altas); las 2 altas son las excepciones documentadas de mysql2 y deepmerge-ts del CLI de Prisma. |
-| PR y aceptación del Product Owner         | ⏳ Pendientes del autor.                                                                                                                                                                                                                                                                                                                 |
+| PR y aceptación del Product Owner         | ✅ Integrado en `main` (34d7ed4) y aceptado por el Product Owner.                                                                                                                                                                                                                                                                        |
 
 **Nota de proceso.** La suite de la SPA tuvo un falso rojo intermitente de jsdom (las esperas de
 Testing Library de 1 s no alcanzaban bajo carga). Se estabilizó con
@@ -316,8 +317,8 @@ servidor (HU-41, S9) y contadores del límite de tasa en Redis (HT-08, S8).
 
 - [ ] **T22 · Punto de control visual.** Capturas a 1280 y 360 px de las pantallas nuevas; no se
       ejecutaron en este encargo. Es el punto de control pendiente.
-- [ ] Aprobar el punto de control, hacer push y abrir el PR (preparados, no ejecutados).
-- [ ] Aceptación del Product Owner.
+- [x] Push e integración en `main` (commit `34d7ed4`, 22/11/2026).
+- [x] Aceptación del Product Owner en la revisión del sprint.
 - [ ] De S4: crear la billetera fría, ejecutar `transferir-admin` en Amoy para cerrar HT-15.1, hacer
       las pruebas manuales con teclado y lector de pantalla y presentar el sprint al Product Owner.
 - [ ] De HT-16: completar los datos de Oasis, revisar la política v1.0 antes del 16/11 y validar las

@@ -11,12 +11,15 @@ import { Link } from 'react-router-dom';
 import { Campo } from '@/components/Campo';
 import { AvisoError, AvisoVacio, EsqueletoTabla } from '@/components/DataState';
 import { EstadoInsignia } from '@/components/EstadoInsignia';
-import { CLASES_TONO } from '@/components/estados';
+import { FranjaCifras } from '@/components/FranjaCifras';
 import { LeyendaEstados } from '@/components/LeyendaEstados';
-import { Encabezado } from '@/components/layout/Encabezado';
+import { ListaDatos, type ColumnaLista, type FilaLista } from '@/components/ListaDatos';
+import { Paginacion } from '@/components/Paginacion';
+import { Plazo } from '@/components/Plazo';
 import { RamoEtiqueta } from '@/components/RamoEtiqueta';
+import { Encabezado } from '@/components/layout/Encabezado';
 import { Button } from '@/components/ui/button';
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { Card, CardContent, CardHeader } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import {
@@ -26,24 +29,17 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select';
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from '@/components/ui/table';
 import { SelectorCliente } from '@/features/clientes/components/SelectorCliente';
+import { inicialesDe } from '@/features/clientes/nombre-cliente';
 import { useCatalogoAseguradoras } from '@/features/polizas/hooks';
 import { formatearFecha, formatearMoneda } from '@/lib/format';
 import { useFiltrosEnUrl } from '@/lib/use-filtros-url';
-import { cn } from '@/lib/utils';
 
 import { useCartera } from '../hooks';
 
 type ClaveFiltro = 'vista' | 'clienteId' | 'aseguradoraId' | 'desde' | 'hasta';
 
+const PAGE_SIZE = 8;
 const TODAS = 'TODAS';
 const FILTROS = ['clienteId', 'aseguradoraId', 'desde', 'hasta'] as const;
 const ERROR_RANGO = 'La fecha «hasta» no puede ser anterior a «desde»';
@@ -54,7 +50,16 @@ const VISTAS: Record<VistaCartera, { texto: string; vacio: string }> = {
   TODAS: { texto: 'Todas', vacio: 'No hay cuotas por vencer ni vencidas' },
 };
 
-/** Días de atraso: aviso de 1 a 30 y error con más de 30 (DESIGN.md, tonos de estado). */
+const COLUMNAS: ColumnaLista[] = [
+  { clave: 'cuota', encabezado: 'Cuota', oculta: 'angosta' },
+  { clave: 'valor', encabezado: 'Valor', alineacion: 'derecha', oculta: 'medio' },
+  { clave: 'vencimiento', encabezado: 'Vencimiento', oculta: 'escritorio' },
+  { clave: 'pendiente', encabezado: 'Pendiente', alineacion: 'derecha' },
+  { clave: 'atraso', encabezado: 'Atraso', alineacion: 'derecha', oculta: 'escritorio' },
+  { clave: 'estado', encabezado: 'Estado' },
+];
+
+/** Días de atraso en cifra tabular: cualquier atraso va en el tono de error (DESIGN.md). */
 function DiasAtraso({ dias }: { dias: number }) {
   if (dias === 0) {
     return (
@@ -64,15 +69,11 @@ function DiasAtraso({ dias }: { dias: number }) {
       </span>
     );
   }
-  const tono = dias > 30 ? 'error' : 'aviso';
   return (
     <span
       data-testid="dias-atraso"
-      data-tono={tono}
-      className={cn(
-        'cifra inline-flex rounded-full px-2.5 py-0.5 font-semibold whitespace-nowrap',
-        CLASES_TONO[tono],
-      )}
+      data-tono="error"
+      className="cifra font-semibold whitespace-nowrap text-estado-error"
     >
       {dias === 1 ? '1 día' : `${dias} días`}
     </span>
@@ -103,25 +104,82 @@ export function CarteraPage() {
   const hasta = filtros.leer('hasta');
   const rangoInvalido = !!desde && !!hasta && desde > hasta;
   const aseguradoraId = filtros.leer('aseguradoraId');
+  const clienteId = filtros.leer('clienteId');
   const [pagina, setPagina] = useState(1);
   const [generacion, setGeneracion] = useState(0);
 
   const aseguradoras = useCatalogoAseguradoras();
   const consulta = useCartera({
     page: pagina,
-    pageSize: 20,
+    pageSize: PAGE_SIZE,
     vista,
-    clienteId: filtros.leer('clienteId'),
+    clienteId,
     aseguradoraId,
     desde,
     hasta: rangoInvalido ? undefined : hasta,
   });
+
+  // Las cifras cuentan lo mismo que la lista, sin la vista activa (D2).
+  const filtrosConteo = {
+    page: 1,
+    pageSize: 1,
+    clienteId,
+    aseguradoraId,
+    desde,
+    hasta: rangoInvalido ? undefined : hasta,
+  };
+  const porVencer = useCartera({ ...filtrosConteo, vista: 'POR_VENCER' });
+  const vencidas = useCartera({ ...filtrosConteo, vista: 'VENCIDAS' });
+  const todas = useCartera({ ...filtrosConteo, vista: 'TODAS' });
+
   const meta = consulta.data?.meta;
+  const filasCartera = consulta.data?.data ?? [];
   const filtrosActivos = FILTROS.some((clave) => filtros.leer(clave));
+
+  const filas: FilaLista[] = filasCartera.map((fila) => ({
+    id: fila.cuotaId,
+    identidad: {
+      titulo: fila.cliente.nombre,
+      apoyoTexto: `${fila.poliza.numero} · ${fila.poliza.ramo} · ${fila.poliza.aseguradora}`,
+      apoyo: (
+        <>
+          <Link
+            to={`/polizas/${fila.poliza.id}`}
+            className="cifra text-link underline underline-offset-3"
+          >
+            {fila.poliza.numero}
+          </Link>{' '}
+          · <RamoEtiqueta codigo={fila.poliza.ramoCodigo} nombre={fila.poliza.ramo} /> ·{' '}
+          {fila.poliza.aseguradora}
+        </>
+      ),
+      avatar: { texto: inicialesDe(fila.cliente.nombre), forma: 'cuadrado' },
+    },
+    celdas: [
+      <span className="cifra">{fila.numero}</span>,
+      <span className="cifra whitespace-nowrap">{formatearMoneda(fila.valor)}</span>,
+      <div className="flex flex-col gap-0.5">
+        <span className="cifra text-caption whitespace-nowrap">
+          {formatearFecha(fila.fechaVencimiento)}
+        </span>
+        <Plazo fecha={fila.fechaVencimiento} />
+      </div>,
+      <span className="cifra font-semibold whitespace-nowrap">
+        {formatearMoneda(fila.pendiente)}
+      </span>,
+      <DiasAtraso dias={fila.diasAtraso} />,
+      <EstadoCuota fila={fila} />,
+    ],
+  }));
 
   function filtrar(cambios: Partial<Record<ClaveFiltro, string | undefined>>) {
     filtros.cambiar(cambios);
     setPagina(1);
+  }
+
+  function cambiarCifra(clave: string | null) {
+    const siguiente = VISTAS_CARTERA.find((valor) => valor === clave) ?? 'TODAS';
+    filtrar({ vista: siguiente === 'TODAS' ? undefined : siguiente });
   }
 
   function limpiarFiltros() {
@@ -137,27 +195,24 @@ export function CarteraPage() {
         descripcion="Cuotas que vencen en los próximos 7 días y cuotas vencidas, para gestionar el cobro."
       />
 
-      <div role="group" aria-label="Vista de la cartera" className="flex flex-wrap gap-2">
-        {VISTAS_CARTERA.map((opcion) => {
-          const elegida = vista === opcion;
-          return (
-            <button
-              key={opcion}
-              type="button"
-              aria-pressed={elegida}
-              onClick={() => filtrar({ vista: opcion === 'TODAS' ? undefined : opcion })}
-              className={cn(
-                'inline-flex min-h-control items-center rounded-full px-4 text-label font-semibold transition-colors',
-                elegida
-                  ? 'bg-foreground text-background'
-                  : 'bg-card text-foreground shadow-sm hover:bg-secondary',
-              )}
-            >
-              {VISTAS[opcion].texto}
-            </button>
-          );
-        })}
-      </div>
+      <FranjaCifras
+        cifras={[
+          {
+            clave: 'POR_VENCER',
+            etiqueta: VISTAS.POR_VENCER.texto,
+            valor: porVencer.data?.meta.total ?? 0,
+          },
+          {
+            clave: 'VENCIDAS',
+            etiqueta: VISTAS.VENCIDAS.texto,
+            valor: vencidas.data?.meta.total ?? 0,
+            noche: true,
+          },
+          { clave: 'TODAS', etiqueta: VISTAS.TODAS.texto, valor: todas.data?.meta.total ?? 0 },
+        ]}
+        activa={vista}
+        alCambiar={cambiarCifra}
+      />
 
       <LeyendaEstados dominio="cuota" />
 
@@ -167,7 +222,7 @@ export function CarteraPage() {
           <SelectorCliente
             key={`cliente-${generacion}`}
             id="filtro-cliente-cartera"
-            valorInicial={filtros.leer('clienteId')}
+            valorInicial={clienteId}
             onChange={(id) => filtrar({ clienteId: id })}
           />
         </div>
@@ -235,14 +290,18 @@ export function CarteraPage() {
 
       <Card className="min-w-0">
         <CardHeader className="pb-3">
-          <CardTitle>{meta ? `${meta.total} cuotas` : 'Cuotas'}</CardTitle>
+          <p className="text-label font-semibold" data-testid="conteo-cartera">
+            {meta ? `${meta.total} cuotas` : 'Cuotas'}
+          </p>
         </CardHeader>
         <CardContent>
           {consulta.isLoading ? (
-            <EsqueletoTabla />
+            <EsqueletoTabla filas={4} />
           ) : consulta.isError ? (
             <AvisoError error={consulta.error} alReintentar={() => void consulta.refetch()} />
-          ) : consulta.data?.data.length === 0 ? (
+          ) : filas.length > 0 ? (
+            <ListaDatos columnas={COLUMNAS} filas={filas} etiqueta="Cartera" />
+          ) : (
             <AvisoVacio
               descripcion={
                 filtrosActivos
@@ -259,94 +318,19 @@ export function CarteraPage() {
             >
               {VISTAS[vista].vacio}
             </AvisoVacio>
-          ) : (
-            <Table>
-              <TableHeader>
-                <TableRow>
-                  <TableHead>Cliente</TableHead>
-                  <TableHead>Póliza</TableHead>
-                  <TableHead>Cuota</TableHead>
-                  <TableHead className="text-right">Valor</TableHead>
-                  <TableHead className="text-right">Pendiente</TableHead>
-                  <TableHead>Vencimiento</TableHead>
-                  <TableHead>Atraso</TableHead>
-                  <TableHead>Estado</TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {consulta.data?.data.map((fila, indice) => (
-                  <TableRow
-                    key={fila.cuotaId}
-                    style={{ animationDelay: `${indice * 35}ms` }}
-                    className="animate-fila"
-                  >
-                    <TableCell className="font-semibold">{fila.cliente.nombre}</TableCell>
-                    <TableCell>
-                      <span className="grid gap-0.5">
-                        <Link
-                          to={`/polizas/${fila.poliza.id}`}
-                          className="cifra font-semibold whitespace-nowrap text-link underline underline-offset-3"
-                        >
-                          {fila.poliza.numero}
-                        </Link>
-                        <span className="text-caption text-muted-foreground">
-                          <RamoEtiqueta codigo={fila.poliza.ramoCodigo} nombre={fila.poliza.ramo} />{' '}
-                          · {fila.poliza.aseguradora}
-                        </span>
-                      </span>
-                    </TableCell>
-                    <TableCell className="cifra">{fila.numero}</TableCell>
-                    <TableCell className="cifra text-right whitespace-nowrap">
-                      {formatearMoneda(fila.valor)}
-                    </TableCell>
-                    <TableCell className="cifra text-right font-semibold whitespace-nowrap">
-                      {formatearMoneda(fila.pendiente)}
-                    </TableCell>
-                    <TableCell className="cifra whitespace-nowrap">
-                      {formatearFecha(fila.fechaVencimiento)}
-                    </TableCell>
-                    <TableCell>
-                      <DiasAtraso dias={fila.diasAtraso} />
-                    </TableCell>
-                    <TableCell>
-                      <EstadoCuota fila={fila} />
-                    </TableCell>
-                  </TableRow>
-                ))}
-              </TableBody>
-            </Table>
           )}
         </CardContent>
       </Card>
 
-      {meta && meta.totalPages > 1 ? (
-        <nav
-          aria-label="Paginación"
-          className="flex flex-wrap items-center justify-end gap-2 text-muted-foreground"
-        >
-          <Button
-            type="button"
-            variant="secondary"
-            size="sm"
-            disabled={pagina <= 1 || consulta.isFetching}
-            onClick={() => setPagina((valor) => valor - 1)}
-          >
-            Anterior
-          </Button>
-          <span>
-            Página {meta.page} de {meta.totalPages}
-          </span>
-          <Button
-            type="button"
-            variant="secondary"
-            size="sm"
-            disabled={meta.page >= meta.totalPages || consulta.isFetching}
-            onClick={() => setPagina((valor) => valor + 1)}
-          >
-            Siguiente
-          </Button>
-        </nav>
-      ) : null}
+      {meta && meta.totalPages > 1 && (
+        <Paginacion
+          pagina={meta.page}
+          pageSize={PAGE_SIZE}
+          total={meta.total}
+          cargando={consulta.isFetching}
+          alCambiar={setPagina}
+        />
+      )}
     </div>
   );
 }

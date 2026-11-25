@@ -1,15 +1,19 @@
 import type { EstadoPago, Pago } from '@oasis/shared';
 import { ESTADOS_PAGO, ETIQUETAS_METODO_PAGO } from '@oasis/shared';
-import { Plus } from 'lucide-react';
+import { MoreHorizontal, Plus } from 'lucide-react';
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
 
+import { Campo } from '@/components/Campo';
 import { AvisoError, AvisoVacio, EsqueletoTabla } from '@/components/DataState';
 import { EstadoInsignia } from '@/components/EstadoInsignia';
+import { FranjaCifras } from '@/components/FranjaCifras';
 import { LeyendaEstados } from '@/components/LeyendaEstados';
+import { ListaDatos, type ColumnaLista, type FilaLista } from '@/components/ListaDatos';
+import { Paginacion } from '@/components/Paginacion';
 import { Encabezado } from '@/components/layout/Encabezado';
 import { Button } from '@/components/ui/button';
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { Card, CardContent, CardHeader } from '@/components/ui/card';
 import {
   Dialog,
   DialogContent,
@@ -17,10 +21,14 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog';
-import { Campo } from '@/components/Campo';
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { SelectorCliente } from '@/features/clientes/components/SelectorCliente';
 import {
   Select,
   SelectContent,
@@ -28,14 +36,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select';
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from '@/components/ui/table';
+import { SelectorCliente } from '@/features/clientes/components/SelectorCliente';
 import { formatearFecha, formatearMoneda } from '@/lib/format';
 import { useFiltrosEnUrl } from '@/lib/use-filtros-url';
 
@@ -48,11 +49,21 @@ import { usePagos, useRechazarPago, useValidarPago } from '../hooks';
 
 type AccionPago = 'validar' | 'rechazar';
 
+const PAGE_SIZE = 8;
+
 const ESTADOS: Array<{ valor: EstadoPago | 'TODOS'; texto: string }> = [
   { valor: 'TODOS', texto: 'Todos los estados' },
   { valor: 'REGISTRADO', texto: 'Registrados' },
   { valor: 'VALIDADO', texto: 'Validados' },
   { valor: 'RECHAZADO', texto: 'Rechazados' },
+];
+
+const COLUMNAS: ColumnaLista[] = [
+  { clave: 'referencia', encabezado: 'Referencia', oculta: 'medio' },
+  { clave: 'metodo', encabezado: 'Método', oculta: 'angosta' },
+  { clave: 'monto', encabezado: 'Monto', alineacion: 'derecha', oculta: 'escritorio' },
+  { clave: 'estado', encabezado: 'Estado' },
+  { clave: 'acciones', encabezado: 'Acciones', alineacion: 'derecha' },
 ];
 
 type ClaveFiltro = 'estado' | 'desde' | 'hasta' | 'polizaId' | 'clienteId';
@@ -65,6 +76,8 @@ export function PagosPage() {
   const estado: EstadoPago | 'TODOS' = ESTADOS_PAGO.find((e) => e === parametro) ?? 'TODOS';
   const desde = filtros.leer('desde');
   const hasta = filtros.leer('hasta');
+  const polizaId = filtros.leer('polizaId');
+  const clienteId = filtros.leer('clienteId');
   const rangoInvalido = !!desde && !!hasta && desde > hasta;
   const [pagina, setPagina] = useState(1);
   // Los combobox son no controlados: se remontan para vaciarlos al limpiar los filtros.
@@ -78,17 +91,141 @@ export function PagosPage() {
 
   const consulta = usePagos({
     page: pagina,
-    pageSize: 20,
+    pageSize: PAGE_SIZE,
     estado: estado === 'TODOS' ? undefined : estado,
     desde,
     hasta: rangoInvalido ? undefined : hasta,
-    polizaId: filtros.leer('polizaId'),
-    clienteId: filtros.leer('clienteId'),
+    polizaId,
+    clienteId,
   });
 
+  // Las cifras cuentan lo mismo que la lista, sin la cifra de estado activa (D2).
+  const filtrosConteo = {
+    page: 1,
+    pageSize: 1,
+    desde,
+    hasta: rangoInvalido ? undefined : hasta,
+    polizaId,
+    clienteId,
+  };
+  const porValidar = usePagos({ ...filtrosConteo, estado: 'REGISTRADO' });
+  const validados = usePagos({ ...filtrosConteo, estado: 'VALIDADO' });
+  const rechazados = usePagos({ ...filtrosConteo, estado: 'RECHAZADO' });
+
   const enCurso = validar.isPending || rechazar.isPending;
-  const registrados = consulta.data?.data.filter((p) => p.estado === 'REGISTRADO').length ?? 0;
   const meta = consulta.data?.meta;
+  const pagos = consulta.data?.data ?? [];
+
+  const filas: FilaLista[] = pagos.map((pago) => ({
+    id: pago.id,
+    identidad: {
+      // ponytail: `GET /pagos` no devuelve el cliente; la identidad es la póliza y el avatar
+      // con iniciales del cliente espera a que el API lo exponga (fuera de esta frontera).
+      titulo: (
+        <Link
+          to={`/polizas/${pago.polizaId}`}
+          className="cifra text-link underline underline-offset-3"
+        >
+          {pago.numeroPoliza ?? '—'}
+        </Link>
+      ),
+      tituloTexto: pago.numeroPoliza ?? '—',
+      // El monto pierde su columna en el teléfono: va en el apoyo para no perderlo.
+      apoyo: (
+        <>
+          {formatearFecha(pago.fechaPago)}
+          <span className="hidden riel:inline">
+            {' · '}
+            {pago.referencia ?? 'Sin referencia'}
+          </span>
+          <span className="riel:hidden"> · {formatearMoneda(pago.monto)}</span>
+        </>
+      ),
+    },
+    celdas: [
+      pago.referencia ?? '—',
+      ETIQUETAS_METODO_PAGO[pago.metodo],
+      <span className="cifra font-semibold whitespace-nowrap">{formatearMoneda(pago.monto)}</span>,
+      <EstadoInsignia dominio="pago" estado={pago.estado} />,
+      <>
+        <div className="hidden items-center justify-end gap-1.5 whitespace-nowrap riel:flex">
+          <Button
+            type="button"
+            size="sm"
+            variant="quiet"
+            aria-label={`Ver detalle del pago ${pago.referencia ?? formatearFecha(pago.fechaPago)}`}
+            onClick={() => setDetalleDe(pago.id)}
+          >
+            Revisar
+          </Button>
+          {pago.estado === 'REGISTRADO' ? (
+            <>
+              <Button
+                type="button"
+                size="sm"
+                variant="quiet"
+                data-testid={`boton-validar-${pago.id}`}
+                disabled={enCurso}
+                onClick={() => setPendiente({ pago, accion: 'validar' })}
+              >
+                Validar
+              </Button>
+              <Button
+                type="button"
+                size="sm"
+                variant="danger-outline"
+                data-testid={`boton-rechazar-${pago.id}`}
+                disabled={enCurso}
+                onClick={() => setPendiente({ pago, accion: 'rechazar' })}
+              >
+                Rechazar
+              </Button>
+            </>
+          ) : (
+            <span className="text-caption text-muted-foreground">
+              {formatearFecha(pago.validadoEn ?? pago.rechazadoEn)}
+            </span>
+          )}
+        </div>
+        <DropdownMenu>
+          <DropdownMenuTrigger asChild>
+            <Button
+              type="button"
+              size="icon"
+              variant="quiet"
+              className="riel:hidden"
+              aria-label={`Acciones del pago ${pago.referencia ?? formatearFecha(pago.fechaPago)}`}
+              data-testid={`menu-acciones-pago-${pago.id}`}
+            >
+              <MoreHorizontal aria-hidden="true" />
+            </Button>
+          </DropdownMenuTrigger>
+          <DropdownMenuContent align="end">
+            <DropdownMenuItem onSelect={() => setDetalleDe(pago.id)}>Revisar</DropdownMenuItem>
+            {pago.estado === 'REGISTRADO' ? (
+              <>
+                <DropdownMenuItem
+                  disabled={enCurso}
+                  data-testid={`menu-validar-${pago.id}`}
+                  onSelect={() => setPendiente({ pago, accion: 'validar' })}
+                >
+                  Validar
+                </DropdownMenuItem>
+                <DropdownMenuItem
+                  disabled={enCurso}
+                  data-testid={`menu-rechazar-${pago.id}`}
+                  className="text-destructive"
+                  onSelect={() => setPendiente({ pago, accion: 'rechazar' })}
+                >
+                  Rechazar
+                </DropdownMenuItem>
+              </>
+            ) : null}
+          </DropdownMenuContent>
+        </DropdownMenu>
+      </>,
+    ],
+  }));
 
   function filtrar(cambios: Partial<Record<ClaveFiltro, string | undefined>>) {
     filtros.cambiar(cambios);
@@ -97,6 +234,11 @@ export function PagosPage() {
 
   function cambiarEstado(valor: EstadoPago | 'TODOS') {
     filtrar({ estado: valor === 'TODOS' ? undefined : valor });
+  }
+
+  function cambiarCifra(clave: string | null) {
+    const siguiente = ESTADOS_PAGO.find((valor) => valor === clave);
+    filtrar({ estado: siguiente });
   }
 
   function limpiarFiltros() {
@@ -122,6 +264,21 @@ export function PagosPage() {
           Registrar pago
         </Button>
       </Encabezado>
+
+      <FranjaCifras
+        cifras={[
+          {
+            clave: 'REGISTRADO',
+            etiqueta: 'Por validar',
+            valor: porValidar.data?.meta.total ?? 0,
+            noche: true,
+          },
+          { clave: 'VALIDADO', etiqueta: 'Validados', valor: validados.data?.meta.total ?? 0 },
+          { clave: 'RECHAZADO', etiqueta: 'Rechazados', valor: rechazados.data?.meta.total ?? 0 },
+        ]}
+        activa={estado === 'TODOS' ? null : estado}
+        alCambiar={cambiarCifra}
+      />
 
       <div className="flex flex-wrap items-start gap-3">
         <div className="grid w-full gap-2 sm:w-52">
@@ -177,7 +334,7 @@ export function PagosPage() {
             key={`poliza-${generacion}`}
             id="filtro-poliza-pagos"
             soloVigentes={false}
-            valorInicial={filtros.leer('polizaId')}
+            valorInicial={polizaId}
             onChange={(id) => filtrar({ polizaId: id })}
           />
         </div>
@@ -186,7 +343,7 @@ export function PagosPage() {
           <SelectorCliente
             key={`cliente-${generacion}`}
             id="filtro-cliente-pagos"
-            valorInicial={filtros.leer('clienteId')}
+            valorInicial={clienteId}
             onChange={(id) => filtrar({ clienteId: id })}
           />
         </div>
@@ -206,144 +363,45 @@ export function PagosPage() {
 
       <Card className="min-w-0">
         <CardHeader className="pb-3">
-          <CardTitle>{meta ? `${meta.total} pagos` : 'Pagos'}</CardTitle>
+          <p className="text-label font-semibold" data-testid="conteo-pagos">
+            {meta ? `${meta.total} pagos` : 'Pagos'}
+          </p>
         </CardHeader>
         <CardContent>
           {consulta.isLoading ? (
-            <EsqueletoTabla />
+            <EsqueletoTabla filas={4} />
           ) : consulta.isError ? (
             <AvisoError error={consulta.error} alReintentar={() => void consulta.refetch()} />
-          ) : consulta.data?.data.length === 0 ? (
-            !filtros.hayFiltros ? (
-              <AvisoVacio descripcion="Use «Registrar pago» para registrar el primero.">
-                Sin pagos registrados
-              </AvisoVacio>
-            ) : (
-              <AvisoVacio
-                descripcion="Pruebe con otros filtros o quítelos."
-                accion={
-                  <Button type="button" variant="secondary" size="sm" onClick={limpiarFiltros}>
-                    Quitar filtro
-                  </Button>
-                }
-              >
-                No hay pagos con este filtro
-              </AvisoVacio>
-            )
+          ) : filas.length > 0 ? (
+            <ListaDatos columnas={COLUMNAS} filas={filas} etiqueta="Pagos" />
+          ) : !filtros.hayFiltros ? (
+            <AvisoVacio descripcion="Use «Registrar pago» para registrar el primero.">
+              Sin pagos registrados
+            </AvisoVacio>
           ) : (
-            <Table>
-              <TableHeader>
-                <TableRow>
-                  <TableHead>Fecha</TableHead>
-                  <TableHead>Póliza</TableHead>
-                  <TableHead>Referencia</TableHead>
-                  <TableHead>Método</TableHead>
-                  <TableHead className="text-right">Monto</TableHead>
-                  <TableHead>Estado</TableHead>
-                  <TableHead className="text-right">Acciones</TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {consulta.data?.data.map((pago, indice) => (
-                  <TableRow
-                    key={pago.id}
-                    data-testid={`fila-pago-${pago.id}`}
-                    style={{ animationDelay: `${indice * 35}ms` }}
-                    className="animate-fila"
-                  >
-                    <TableCell className="whitespace-nowrap">
-                      {formatearFecha(pago.fechaPago)}
-                    </TableCell>
-                    <TableCell className="cifra font-semibold whitespace-nowrap">
-                      {pago.numeroPoliza ?? '—'}
-                    </TableCell>
-                    <TableCell>{pago.referencia ?? '—'}</TableCell>
-                    <TableCell>{ETIQUETAS_METODO_PAGO[pago.metodo]}</TableCell>
-                    <TableCell className="cifra text-right font-semibold whitespace-nowrap">
-                      {formatearMoneda(pago.monto)}
-                    </TableCell>
-                    <TableCell>
-                      <EstadoInsignia dominio="pago" estado={pago.estado} />
-                    </TableCell>
-                    <TableCell className="text-right">
-                      <div className="flex items-center justify-end gap-2">
-                        <Button
-                          type="button"
-                          size="sm"
-                          variant="quiet"
-                          aria-label={`Ver detalle del pago ${pago.referencia ?? formatearFecha(pago.fechaPago)}`}
-                          onClick={() => setDetalleDe(pago.id)}
-                        >
-                          Detalle
-                        </Button>
-                        {pago.estado === 'REGISTRADO' ? (
-                          <>
-                            <Button
-                              type="button"
-                              size="sm"
-                              variant="quiet"
-                              data-testid={`boton-validar-${pago.id}`}
-                              disabled={enCurso}
-                              onClick={() => setPendiente({ pago, accion: 'validar' })}
-                            >
-                              Validar
-                            </Button>
-                            <Button
-                              type="button"
-                              size="sm"
-                              variant="danger-outline"
-                              data-testid={`boton-rechazar-${pago.id}`}
-                              disabled={enCurso}
-                              onClick={() => setPendiente({ pago, accion: 'rechazar' })}
-                            >
-                              Rechazar
-                            </Button>
-                          </>
-                        ) : (
-                          <span className="text-caption whitespace-nowrap text-muted-foreground">
-                            {formatearFecha(pago.validadoEn ?? pago.rechazadoEn)}
-                          </span>
-                        )}
-                      </div>
-                    </TableCell>
-                  </TableRow>
-                ))}
-              </TableBody>
-            </Table>
+            <AvisoVacio
+              descripcion="Pruebe con otros filtros o quítelos."
+              accion={
+                <Button type="button" variant="secondary" size="sm" onClick={limpiarFiltros}>
+                  Quitar filtro
+                </Button>
+              }
+            >
+              No hay pagos con este filtro
+            </AvisoVacio>
           )}
         </CardContent>
       </Card>
 
-      <nav
-        aria-label="Paginación"
-        className="flex flex-wrap items-center justify-between gap-2 text-muted-foreground"
-      >
-        <span data-testid="contador-registrados">{registrados} validables en esta página</span>
-        <div className="flex items-center gap-2">
-          <Button
-            type="button"
-            variant="secondary"
-            size="sm"
-            disabled={pagina <= 1 || consulta.isFetching}
-            onClick={() => setPagina((valor) => valor - 1)}
-          >
-            Anterior
-          </Button>
-          <span>
-            Página {meta?.page ?? 1} de {meta?.totalPages ?? 1}
-          </span>
-          <Button
-            type="button"
-            variant="secondary"
-            size="sm"
-            // Sin `meta` no se sabe si hay página siguiente.
-            disabled={!meta || meta.page >= meta.totalPages || consulta.isFetching}
-            onClick={() => setPagina((valor) => valor + 1)}
-          >
-            Siguiente
-          </Button>
-        </div>
-      </nav>
+      {meta && meta.totalPages > 1 && (
+        <Paginacion
+          pagina={meta.page}
+          pageSize={PAGE_SIZE}
+          total={meta.total}
+          cargando={consulta.isFetching}
+          alCambiar={setPagina}
+        />
+      )}
 
       <p className="text-muted-foreground">
         ¿Necesita ver un recibo?{' '}

@@ -4,9 +4,12 @@ import { MoreHorizontal, Plus } from 'lucide-react';
 import { useState } from 'react';
 
 import { CampoBusqueda } from '@/components/CampoBusqueda';
+import { AvisoError, AvisoVacio, EsqueletoTabla } from '@/components/DataState';
 import { EstadoInsignia } from '@/components/EstadoInsignia';
+import { FranjaCifras } from '@/components/FranjaCifras';
+import { ListaDatos, type ColumnaLista, type FilaLista } from '@/components/ListaDatos';
+import { Paginacion } from '@/components/Paginacion';
 import { Encabezado } from '@/components/layout/Encabezado';
-import { Paginacion, TablaDatos } from '@/components/TablaDatos';
 import {
   AlertDialog,
   AlertDialogAction,
@@ -18,6 +21,7 @@ import {
   AlertDialogTitle,
 } from '@/components/ui/alert-dialog';
 import { Button } from '@/components/ui/button';
+import { Card, CardContent, CardHeader } from '@/components/ui/card';
 import {
   Dialog,
   DialogContent,
@@ -39,19 +43,11 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select';
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from '@/components/ui/table';
 import { formatearFecha } from '@/lib/format';
 import { useDebounce } from '@/lib/use-debounce';
 
 import { FormularioCliente } from '../components/FormularioCliente';
-import { nombreCliente } from '../nombre-cliente';
+import { avatarCliente, nombreCliente } from '../nombre-cliente';
 import { useClientes, useDesactivarCliente, useReactivarCliente } from '../hooks';
 
 const ETIQUETAS_ESTADO: Record<FiltroEstadoCliente, string> = {
@@ -59,6 +55,14 @@ const ETIQUETAS_ESTADO: Record<FiltroEstadoCliente, string> = {
   INACTIVOS: 'Desactivados',
   TODOS: 'Todos',
 };
+
+const COLUMNAS: ColumnaLista[] = [
+  { clave: 'correo', encabezado: 'Correo', oculta: 'medio' },
+  { clave: 'telefono', encabezado: 'Teléfono', oculta: 'medio' },
+  { clave: 'estado', encabezado: 'Estado' },
+  { clave: 'registrado', encabezado: 'Registrado', oculta: 'angosta' },
+  { clave: 'acciones', encabezado: 'Acciones', alineacion: 'derecha' },
+];
 
 type AccionConfirmada = 'desactivar' | 'reactivar';
 
@@ -91,17 +95,77 @@ export function ClientesPage() {
   } | null>(null);
 
   const qDiferida = useDebounce(q);
-  const consulta = useClientes({ q: qDiferida || undefined, estado, page: pagina });
+  const consulta = useClientes({
+    q: qDiferida || undefined,
+    estado,
+    page: pagina,
+    pageSize: 8,
+  });
+  const totales = useClientes({ q: qDiferida || undefined, estado: 'TODOS', pageSize: 1 });
+  const activos = useClientes({ q: qDiferida || undefined, estado: 'ACTIVOS', pageSize: 1 });
+  const inactivos = useClientes({ q: qDiferida || undefined, estado: 'INACTIVOS', pageSize: 1 });
   const desactivar = useDesactivarCliente();
   const reactivar = useReactivarCliente();
 
   const clientes = consulta.data?.data ?? [];
   const meta = consulta.data?.meta;
   const confirmacionActual = confirmacion ? CONFIRMACIONES[confirmacion.accion] : null;
+  const hayFiltros = q !== '' || estado !== 'TODOS';
+
+  const filas: FilaLista[] = clientes.map((cliente) => ({
+    id: cliente.id,
+    identidad: {
+      titulo: nombreCliente(cliente),
+      apoyo: cliente.identificacion,
+      avatar: avatarCliente(cliente),
+    },
+    celdas: [
+      cliente.email,
+      cliente.telefono ?? '—',
+      <EstadoInsignia dominio="cliente" estado={cliente.activo ? 'ACTIVO' : 'DESACTIVADO'} />,
+      formatearFecha(cliente.createdAt),
+      <DropdownMenu>
+        <DropdownMenuTrigger asChild>
+          <Button
+            variant="quiet"
+            size="icon"
+            aria-label={`Acciones de ${nombreCliente(cliente)}`}
+            data-testid={`menu-cliente-${cliente.id}`}
+          >
+            <MoreHorizontal aria-hidden="true" />
+          </Button>
+        </DropdownMenuTrigger>
+        <DropdownMenuContent align="end">
+          <DropdownMenuItem onSelect={() => abrirFormulario(cliente)}>Editar</DropdownMenuItem>
+          {cliente.activo ? (
+            <DropdownMenuItem onSelect={() => setConfirmacion({ cliente, accion: 'desactivar' })}>
+              Desactivar
+            </DropdownMenuItem>
+          ) : (
+            <DropdownMenuItem onSelect={() => setConfirmacion({ cliente, accion: 'reactivar' })}>
+              Reactivar
+            </DropdownMenuItem>
+          )}
+        </DropdownMenuContent>
+      </DropdownMenu>,
+    ],
+  }));
 
   function abrirFormulario(cliente: Cliente | null) {
     setEnEdicion(cliente);
     setFormularioAbierto(true);
+  }
+
+  function cambiarCifra(clave: string | null) {
+    const siguiente = clave ?? 'TODOS';
+    setEstado(FILTROS_ESTADO_CLIENTE.find((valor) => valor === siguiente) ?? 'TODOS');
+    setPagina(1);
+  }
+
+  function limpiarFiltros() {
+    setQ('');
+    setEstado('TODOS');
+    setPagina(1);
   }
 
   function confirmar() {
@@ -117,6 +181,14 @@ export function ClientesPage() {
     setConfirmacion(null);
   }
 
+  const tituloVacio = q
+    ? 'No hay clientes que coincidan con la búsqueda'
+    : estado === 'ACTIVOS'
+      ? 'Sin clientes activos'
+      : estado === 'INACTIVOS'
+        ? 'Sin clientes desactivados'
+        : 'Sin clientes registrados';
+
   return (
     <div className="grid gap-5">
       <Encabezado titulo="Clientes" descripcion="Cartera de asegurados registrados en el bróker.">
@@ -126,117 +198,88 @@ export function ClientesPage() {
         </Button>
       </Encabezado>
 
-      <div className="flex flex-wrap items-end gap-3">
-        <CampoBusqueda
-          aria-label="Buscar clientes"
-          placeholder="Buscar por nombre o identificación"
-          value={q}
-          onChange={(evento) => {
-            setQ(evento.target.value);
-            setPagina(1);
-          }}
-        />
-        <div className="grid w-full gap-1.5 sm:w-44">
-          <Label htmlFor="filtro-estado-clientes">Estado</Label>
-          <Select
-            value={estado}
-            onValueChange={(valor) => {
-              setEstado(valor as FiltroEstadoCliente);
-              setPagina(1);
-            }}
-          >
-            <SelectTrigger id="filtro-estado-clientes">
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              {FILTROS_ESTADO_CLIENTE.map((valor) => (
-                <SelectItem key={valor} value={valor}>
-                  {ETIQUETAS_ESTADO[valor]}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-        </div>
-      </div>
+      <FranjaCifras
+        cifras={[
+          { clave: 'TODOS', etiqueta: 'Total', valor: totales.data?.meta.total ?? 0 },
+          { clave: 'ACTIVOS', etiqueta: 'Activos', valor: activos.data?.meta.total ?? 0 },
+          { clave: 'INACTIVOS', etiqueta: 'Inactivos', valor: inactivos.data?.meta.total ?? 0 },
+        ]}
+        activa={estado}
+        alCambiar={cambiarCifra}
+      />
 
-      <TablaDatos
-        titulo={meta ? `${meta.total} clientes` : 'Clientes'}
-        cargando={consulta.isLoading}
-        error={consulta.error}
-        alReintentar={() => void consulta.refetch()}
-        vacio={q ? 'No hay clientes que coincidan con la búsqueda' : 'Sin clientes registrados'}
-        hayDatos={clientes.length > 0}
-      >
-        <Table>
-          <TableHeader>
-            <TableRow>
-              <TableHead>Identificación</TableHead>
-              <TableHead>Nombre</TableHead>
-              <TableHead>Correo</TableHead>
-              <TableHead>Teléfono</TableHead>
-              <TableHead>Estado</TableHead>
-              <TableHead>Registrado</TableHead>
-              <TableHead className="text-right">Acciones</TableHead>
-            </TableRow>
-          </TableHeader>
-          <TableBody>
-            {clientes.map((cliente) => (
-              <TableRow key={cliente.id}>
-                <TableCell className="cifra">{cliente.identificacion}</TableCell>
-                <TableCell className="font-semibold">{nombreCliente(cliente)}</TableCell>
-                <TableCell>{cliente.email}</TableCell>
-                <TableCell className="cifra whitespace-nowrap">{cliente.telefono ?? '—'}</TableCell>
-                <TableCell>
-                  <EstadoInsignia
-                    dominio="cliente"
-                    estado={cliente.activo ? 'ACTIVO' : 'DESACTIVADO'}
-                  />
-                </TableCell>
-                <TableCell className="whitespace-nowrap">
-                  {formatearFecha(cliente.createdAt)}
-                </TableCell>
-                <TableCell className="text-right">
-                  <DropdownMenu>
-                    <DropdownMenuTrigger asChild>
-                      <Button
-                        variant="quiet"
-                        size="icon"
-                        aria-label={`Acciones de ${nombreCliente(cliente)}`}
-                        data-testid={`menu-cliente-${cliente.id}`}
-                      >
-                        <MoreHorizontal aria-hidden="true" />
-                      </Button>
-                    </DropdownMenuTrigger>
-                    <DropdownMenuContent align="end">
-                      <DropdownMenuItem onSelect={() => abrirFormulario(cliente)}>
-                        Editar
-                      </DropdownMenuItem>
-                      {cliente.activo ? (
-                        <DropdownMenuItem
-                          onSelect={() => setConfirmacion({ cliente, accion: 'desactivar' })}
-                        >
-                          Desactivar
-                        </DropdownMenuItem>
-                      ) : (
-                        <DropdownMenuItem
-                          onSelect={() => setConfirmacion({ cliente, accion: 'reactivar' })}
-                        >
-                          Reactivar
-                        </DropdownMenuItem>
-                      )}
-                    </DropdownMenuContent>
-                  </DropdownMenu>
-                </TableCell>
-              </TableRow>
-            ))}
-          </TableBody>
-        </Table>
-      </TablaDatos>
+      <Card className="min-w-0">
+        <CardHeader className="pb-3">
+          <div className="flex flex-wrap items-end gap-3">
+            <p className="mr-auto text-label font-semibold" data-testid="conteo-clientes">
+              {meta ? `${meta.total} clientes` : 'Clientes'}
+            </p>
+            <CampoBusqueda
+              aria-label="Buscar clientes"
+              placeholder="Buscar por nombre o identificación"
+              value={q}
+              onChange={(evento) => {
+                setQ(evento.target.value);
+                setPagina(1);
+              }}
+              claseCampo="h-10"
+              className="sm:w-64"
+            />
+            <div className="grid w-full gap-1.5 sm:w-44">
+              <Label htmlFor="filtro-estado-clientes">Estado</Label>
+              <Select
+                value={estado}
+                onValueChange={(valor) => {
+                  cambiarCifra(valor);
+                }}
+              >
+                <SelectTrigger id="filtro-estado-clientes">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  {FILTROS_ESTADO_CLIENTE.map((valor) => (
+                    <SelectItem key={valor} value={valor}>
+                      {ETIQUETAS_ESTADO[valor]}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+          </div>
+        </CardHeader>
+        <CardContent>
+          {consulta.isLoading ? (
+            <EsqueletoTabla filas={4} />
+          ) : consulta.error ? (
+            <AvisoError error={consulta.error} alReintentar={() => void consulta.refetch()} />
+          ) : filas.length > 0 ? (
+            <ListaDatos columnas={COLUMNAS} filas={filas} etiqueta="Clientes" />
+          ) : (
+            <AvisoVacio
+              descripcion={
+                hayFiltros
+                  ? 'Ajuste la búsqueda o quite el filtro para ver toda la cartera.'
+                  : undefined
+              }
+              accion={
+                hayFiltros ? (
+                  <Button type="button" variant="quiet" size="sm" onClick={limpiarFiltros}>
+                    Quitar filtro
+                  </Button>
+                ) : undefined
+              }
+            >
+              {tituloVacio}
+            </AvisoVacio>
+          )}
+        </CardContent>
+      </Card>
 
       {meta && meta.totalPages > 1 && (
         <Paginacion
           pagina={pagina}
-          totalPaginas={meta.totalPages}
+          pageSize={8}
+          total={meta.total}
           cargando={consulta.isFetching}
           alCambiar={setPagina}
         />

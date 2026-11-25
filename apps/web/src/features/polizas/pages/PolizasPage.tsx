@@ -4,12 +4,16 @@ import { ArrowDown, ArrowUp, ArrowUpDown, MoreHorizontal, Plus } from 'lucide-re
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
 
+import { AvisoError, AvisoVacio, EsqueletoTabla } from '@/components/DataState';
 import { EstadoInsignia } from '@/components/EstadoInsignia';
+import { FranjaCifras } from '@/components/FranjaCifras';
 import { LeyendaEstados } from '@/components/LeyendaEstados';
-import { RamoEtiqueta } from '@/components/RamoEtiqueta';
+import { ListaDatos, type ColumnaLista, type FilaLista } from '@/components/ListaDatos';
+import { Paginacion } from '@/components/Paginacion';
+import { Plazo } from '@/components/Plazo';
+import { RamosApilados } from '@/components/RamosApilados';
 import { presentacionDe } from '@/components/estados';
 import { Encabezado } from '@/components/layout/Encabezado';
-import { Paginacion, TablaDatos } from '@/components/TablaDatos';
 import {
   AlertDialog,
   AlertDialogAction,
@@ -21,6 +25,7 @@ import {
   AlertDialogTitle,
 } from '@/components/ui/alert-dialog';
 import { Button } from '@/components/ui/button';
+import { Card, CardContent, CardHeader } from '@/components/ui/card';
 import {
   Dialog,
   DialogContent,
@@ -42,15 +47,8 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select';
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from '@/components/ui/table';
 import { SelectorCliente } from '@/features/clientes/components/SelectorCliente';
+import { inicialesDe } from '@/features/clientes/nombre-cliente';
 import { formatearFecha, formatearMoneda } from '@/lib/format';
 
 import { FormularioPoliza } from '../components/FormularioPoliza';
@@ -82,7 +80,7 @@ export function PolizasPage() {
   const [clienteId, setClienteId] = useState<string | undefined>(undefined);
   const [generacionCliente, setGeneracionCliente] = useState(0);
   const [aseguradoraId, setAseguradoraId] = useState(TODAS);
-  const [estado, setEstado] = useState(TODAS);
+  const [estado, setEstado] = useState<EstadoPoliza | typeof TODAS>(TODAS);
   const [orden, setOrden] = useState<OrdenPoliza>('recientes');
   const [pagina, setPagina] = useState(1);
   const [formularioAbierto, setFormularioAbierto] = useState(false);
@@ -93,13 +91,19 @@ export function PolizasPage() {
     estado: 'VENCIDA' | 'CANCELADA';
   } | null>(null);
 
+  const aseguradoraFiltro = aseguradoraId === TODAS ? undefined : aseguradoraId;
   const consulta = usePolizas({
     clienteId,
-    aseguradoraId: aseguradoraId === TODAS ? undefined : aseguradoraId,
-    estado: estado === TODAS ? undefined : (estado as EstadoPoliza),
+    aseguradoraId: aseguradoraFiltro,
+    estado: estado === TODAS ? undefined : estado,
     orden,
     page: pagina,
+    pageSize: 8,
   });
+  const filtrosConteo = { clienteId, aseguradoraId: aseguradoraFiltro, pageSize: 1 };
+  const vigentes = usePolizas({ ...filtrosConteo, estado: 'VIGENTE' });
+  const vencidas = usePolizas({ ...filtrosConteo, estado: 'VENCIDA' });
+  const canceladas = usePolizas({ ...filtrosConteo, estado: 'CANCELADA' });
   const aseguradoras = useCatalogoAseguradoras();
   const cambiarEstado = useCambiarEstadoPoliza();
 
@@ -109,6 +113,103 @@ export function PolizasPage() {
   const ariaSort =
     orden === 'fechaFinAsc' ? 'ascending' : orden === 'fechaFinDesc' ? 'descending' : 'none';
   const IconoOrden = ICONOS_ORDEN[ariaSort];
+  const hayFiltros = clienteId !== undefined || aseguradoraId !== TODAS || estado !== TODAS;
+
+  const columnas: ColumnaLista[] = [
+    { clave: 'ramo', encabezado: 'Ramo', oculta: 'medio' },
+    { clave: 'aseguradora', encabezado: 'Aseguradora', oculta: 'angosta' },
+    {
+      clave: 'vigencia',
+      oculta: 'escritorio',
+      encabezado: (
+        <button
+          type="button"
+          onClick={alternarOrden}
+          className="-mx-1.5 inline-flex min-h-control items-center gap-1.5 rounded-sm px-1.5 uppercase [font:inherit] hover:text-foreground"
+          data-testid="orden-vigencia"
+        >
+          Vigencia
+          <IconoOrden className="size-3.5" aria-hidden="true" />
+        </button>
+      ),
+      ariaSort,
+    },
+    { clave: 'prima', encabezado: 'Prima', alineacion: 'derecha', oculta: 'medio' },
+    { clave: 'estado', encabezado: 'Estado' },
+    { clave: 'acciones', encabezado: 'Acciones', alineacion: 'derecha' },
+  ];
+
+  const filas: FilaLista[] = polizas.map((poliza) => ({
+    id: poliza.id,
+    identidad: {
+      titulo: (
+        <Link to={`/polizas/${poliza.id}`} className="text-link underline underline-offset-3">
+          {poliza.numero}
+        </Link>
+      ),
+      tituloTexto: poliza.numero,
+      apoyo: poliza.clienteNombre ?? '—',
+      avatar: { texto: inicialesDe(poliza.clienteNombre ?? poliza.numero), forma: 'circulo' },
+    },
+    celdas: [
+      <RamosApilados ramos={[{ codigo: poliza.ramoCodigo, nombre: poliza.ramo }]} />,
+      poliza.aseguradoraNombre ?? '—',
+      <div className="flex flex-col gap-0.5">
+        <span className="text-caption whitespace-nowrap text-muted-foreground">
+          {formatearFecha(poliza.fechaInicio)} – {formatearFecha(poliza.fechaFin)}
+        </span>
+        <Plazo fecha={poliza.fechaFin} />
+      </div>,
+      <span className="cifra font-semibold whitespace-nowrap">
+        {formatearMoneda(poliza.primaTotal)}
+      </span>,
+      <div className="flex flex-col gap-1.5">
+        <div className="flex flex-wrap gap-1.5">
+          <EstadoInsignia dominio="poliza" estado={poliza.estado} />
+          {poliza.enMora ? <EstadoInsignia dominio="poliza" estado="EN_MORA" /> : null}
+        </div>
+        {poliza.estado !== 'VIGENTE' ? (
+          <p className="text-caption whitespace-normal text-muted-foreground">
+            Solo lectura: la póliza ya no está vigente
+          </p>
+        ) : null}
+      </div>,
+      <div className="flex items-center justify-end gap-1.5 whitespace-nowrap">
+        <Button
+          variant="quiet"
+          size="sm"
+          aria-label={`Plan de cuotas de ${poliza.numero}`}
+          data-testid={`boton-cuotas-${poliza.id}`}
+          onClick={() => setPlanDe(poliza)}
+        >
+          Cuotas
+        </Button>
+        {poliza.estado === 'VIGENTE' ? (
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <Button
+                variant="quiet"
+                size="icon"
+                aria-label={`Acciones de ${poliza.numero}`}
+                data-testid={`menu-poliza-${poliza.id}`}
+              >
+                <MoreHorizontal aria-hidden="true" />
+              </Button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end">
+              <DropdownMenuItem onSelect={() => abrirFormulario(poliza)}>Editar</DropdownMenuItem>
+              <DropdownMenuItem onSelect={() => setConfirmacion({ poliza, estado: 'VENCIDA' })}>
+                Marcar vencida
+              </DropdownMenuItem>
+              <DropdownMenuItem onSelect={() => setConfirmacion({ poliza, estado: 'CANCELADA' })}>
+                Cancelar póliza
+              </DropdownMenuItem>
+            </DropdownMenuContent>
+          </DropdownMenu>
+        ) : null}
+      </div>,
+    ],
+  }));
 
   function abrirFormulario(poliza: Poliza | null) {
     setEnEdicion(poliza);
@@ -117,6 +218,12 @@ export function PolizasPage() {
 
   function alternarOrden() {
     setOrden((actual) => (actual === 'fechaFinAsc' ? 'fechaFinDesc' : 'fechaFinAsc'));
+    setPagina(1);
+  }
+
+  function cambiarCifra(clave: string | null) {
+    const siguiente = clave ?? TODAS;
+    setEstado(ESTADOS_POLIZA.find((valor) => valor === siguiente) ?? TODAS);
     setPagina(1);
   }
 
@@ -153,185 +260,114 @@ export function PolizasPage() {
         </Button>
       </Encabezado>
 
-      <div className="flex flex-wrap items-end gap-3">
-        <div className="grid w-full gap-1.5 sm:w-64">
-          <Label htmlFor="filtro-cliente-polizas">Cliente</Label>
-          <SelectorCliente
-            key={`filtro-cliente-${generacionCliente}`}
-            id="filtro-cliente-polizas"
-            onChange={(id) => {
-              setClienteId(id);
-              setPagina(1);
-            }}
-          />
-        </div>
+      {/* ponytail: falta un filtro `enMora` en `GET /polizas`; la tarjeta de noche vuelve cuando el API lo exponga. */}
+      <FranjaCifras
+        cifras={[
+          { clave: 'VIGENTE', etiqueta: 'Vigentes', valor: vigentes.data?.meta.total ?? 0 },
+          { clave: 'VENCIDA', etiqueta: 'Vencidas', valor: vencidas.data?.meta.total ?? 0 },
+          { clave: 'CANCELADA', etiqueta: 'Canceladas', valor: canceladas.data?.meta.total ?? 0 },
+        ]}
+        activa={estado === TODAS ? null : estado}
+        alCambiar={cambiarCifra}
+      />
 
-        <div className="grid w-full gap-1.5 sm:w-56">
-          <Label htmlFor="filtro-aseguradora-polizas">Aseguradora</Label>
-          <Select
-            value={aseguradoraId}
-            onValueChange={(valor) => {
-              setAseguradoraId(valor);
-              setPagina(1);
-            }}
-          >
-            <SelectTrigger id="filtro-aseguradora-polizas">
-              <SelectValue placeholder="Aseguradora" />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value={TODAS}>Todas las aseguradoras</SelectItem>
-              {(aseguradoras.data?.data ?? []).map((aseguradora) => (
-                <SelectItem key={aseguradora.id} value={aseguradora.id}>
-                  {aseguradora.nombre}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-        </div>
+      <Card className="min-w-0">
+        <CardHeader className="pb-3">
+          <div className="flex flex-wrap items-end gap-3">
+            <p className="mr-auto text-label font-semibold" data-testid="conteo-polizas">
+              {meta ? `${meta.total} pólizas` : 'Pólizas'}
+            </p>
 
-        <div className="grid w-full gap-1.5 sm:w-44">
-          <Label htmlFor="filtro-estado-polizas">Estado</Label>
-          <Select
-            value={estado}
-            onValueChange={(valor) => {
-              setEstado(valor);
-              setPagina(1);
-            }}
-          >
-            <SelectTrigger id="filtro-estado-polizas">
-              <SelectValue placeholder="Estado" />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value={TODAS}>Todos los estados</SelectItem>
-              {ESTADOS_POLIZA.map((valor) => (
-                <SelectItem key={valor} value={valor}>
-                  {presentacionDe('poliza', valor).texto}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-        </div>
+            <div className="grid w-full gap-1.5 sm:w-64">
+              <Label htmlFor="filtro-cliente-polizas">Cliente</Label>
+              <SelectorCliente
+                key={`filtro-cliente-${generacionCliente}`}
+                id="filtro-cliente-polizas"
+                onChange={(id) => {
+                  setClienteId(id);
+                  setPagina(1);
+                }}
+              />
+            </div>
 
-        <Button type="button" variant="quiet" className="min-h-input" onClick={limpiarFiltros}>
-          Limpiar filtros
-        </Button>
-      </div>
+            <div className="grid w-full gap-1.5 sm:w-56">
+              <Label htmlFor="filtro-aseguradora-polizas">Aseguradora</Label>
+              <Select
+                value={aseguradoraId}
+                onValueChange={(valor) => {
+                  setAseguradoraId(valor);
+                  setPagina(1);
+                }}
+              >
+                <SelectTrigger id="filtro-aseguradora-polizas">
+                  <SelectValue placeholder="Aseguradora" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value={TODAS}>Todas las aseguradoras</SelectItem>
+                  {(aseguradoras.data?.data ?? []).map((aseguradora) => (
+                    <SelectItem key={aseguradora.id} value={aseguradora.id}>
+                      {aseguradora.nombre}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
 
-      <TablaDatos
-        titulo={meta ? `${meta.total} pólizas` : 'Pólizas'}
-        cargando={consulta.isLoading}
-        error={consulta.error}
-        alReintentar={() => void consulta.refetch()}
-        vacio="Sin pólizas que coincidan con los filtros"
-        hayDatos={polizas.length > 0}
-      >
-        <Table>
-          <TableHeader>
-            <TableRow>
-              <TableHead>Número</TableHead>
-              <TableHead>Cliente</TableHead>
-              <TableHead>Aseguradora</TableHead>
-              <TableHead>Ramo</TableHead>
-              <TableHead className="text-right">Prima</TableHead>
-              <TableHead aria-sort={ariaSort}>
-                <button
-                  type="button"
-                  onClick={alternarOrden}
-                  className="-mx-1.5 inline-flex min-h-control items-center gap-1.5 rounded-sm px-1.5 tracking-[inherit] uppercase hover:text-foreground"
-                  data-testid="orden-vigencia"
-                >
-                  Vigencia
-                  <IconoOrden className="size-3.5" aria-hidden="true" />
-                </button>
-              </TableHead>
-              <TableHead>Estado</TableHead>
-              <TableHead className="text-right">Acciones</TableHead>
-            </TableRow>
-          </TableHeader>
-          <TableBody>
-            {polizas.map((poliza) => (
-              <TableRow key={poliza.id}>
-                <TableCell className="cifra font-semibold whitespace-nowrap">
-                  <Link
-                    to={`/polizas/${poliza.id}`}
-                    className="text-link underline underline-offset-3"
-                  >
-                    {poliza.numero}
-                  </Link>
-                </TableCell>
-                <TableCell>{poliza.clienteNombre ?? '—'}</TableCell>
-                <TableCell>{poliza.aseguradoraNombre ?? '—'}</TableCell>
-                <TableCell>
-                  <RamoEtiqueta codigo={poliza.ramoCodigo} nombre={poliza.ramo} />
-                </TableCell>
-                <TableCell className="cifra text-right font-semibold whitespace-nowrap">
-                  {formatearMoneda(poliza.primaTotal)}
-                </TableCell>
-                <TableCell>
-                  <span className="whitespace-nowrap">{formatearFecha(poliza.fechaInicio)} –</span>{' '}
-                  <span className="whitespace-nowrap">{formatearFecha(poliza.fechaFin)}</span>
-                </TableCell>
-                <TableCell>
-                  <div className="flex flex-wrap gap-1.5">
-                    <EstadoInsignia dominio="poliza" estado={poliza.estado} />
-                    {poliza.enMora && <EstadoInsignia dominio="poliza" estado="EN_MORA" />}
-                  </div>
-                  {poliza.estado !== 'VIGENTE' && (
-                    <p className="mt-1.5 text-caption text-muted-foreground">
-                      Solo lectura: la póliza ya no está vigente
-                    </p>
-                  )}
-                </TableCell>
-                <TableCell className="text-right whitespace-nowrap">
-                  <Button
-                    variant="quiet"
-                    size="sm"
-                    aria-label={`Plan de cuotas de ${poliza.numero}`}
-                    data-testid={`boton-cuotas-${poliza.id}`}
-                    onClick={() => setPlanDe(poliza)}
-                  >
-                    Cuotas
+            <div className="grid w-full gap-1.5 sm:w-44">
+              <Label htmlFor="filtro-estado-polizas">Estado</Label>
+              <Select value={estado} onValueChange={(valor) => cambiarCifra(valor)}>
+                <SelectTrigger id="filtro-estado-polizas">
+                  <SelectValue placeholder="Estado" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value={TODAS}>Todos los estados</SelectItem>
+                  {ESTADOS_POLIZA.map((valor) => (
+                    <SelectItem key={valor} value={valor}>
+                      {presentacionDe('poliza', valor).texto}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+
+            <Button type="button" variant="quiet" onClick={limpiarFiltros}>
+              Limpiar filtros
+            </Button>
+          </div>
+        </CardHeader>
+        <CardContent>
+          {consulta.isLoading ? (
+            <EsqueletoTabla filas={4} />
+          ) : consulta.error ? (
+            <AvisoError error={consulta.error} alReintentar={() => void consulta.refetch()} />
+          ) : filas.length > 0 ? (
+            <ListaDatos columnas={columnas} filas={filas} etiqueta="Pólizas" />
+          ) : (
+            <AvisoVacio
+              descripcion={
+                hayFiltros
+                  ? 'Pruebe con otro cliente, otra aseguradora u otro estado.'
+                  : 'Aún no hay pólizas registradas en el bróker.'
+              }
+              accion={
+                hayFiltros ? (
+                  <Button type="button" variant="quiet" size="sm" onClick={limpiarFiltros}>
+                    Quitar filtros
                   </Button>
-                  {poliza.estado === 'VIGENTE' && (
-                    <DropdownMenu>
-                      <DropdownMenuTrigger asChild>
-                        <Button
-                          variant="quiet"
-                          size="icon"
-                          aria-label={`Acciones de ${poliza.numero}`}
-                          data-testid={`menu-poliza-${poliza.id}`}
-                        >
-                          <MoreHorizontal aria-hidden="true" />
-                        </Button>
-                      </DropdownMenuTrigger>
-                      <DropdownMenuContent align="end">
-                        <DropdownMenuItem onSelect={() => abrirFormulario(poliza)}>
-                          Editar
-                        </DropdownMenuItem>
-                        <DropdownMenuItem
-                          onSelect={() => setConfirmacion({ poliza, estado: 'VENCIDA' })}
-                        >
-                          Marcar vencida
-                        </DropdownMenuItem>
-                        <DropdownMenuItem
-                          onSelect={() => setConfirmacion({ poliza, estado: 'CANCELADA' })}
-                        >
-                          Cancelar póliza
-                        </DropdownMenuItem>
-                      </DropdownMenuContent>
-                    </DropdownMenu>
-                  )}
-                </TableCell>
-              </TableRow>
-            ))}
-          </TableBody>
-        </Table>
-      </TablaDatos>
+                ) : undefined
+              }
+            >
+              {hayFiltros ? 'Sin pólizas que coincidan con los filtros' : 'Sin pólizas registradas'}
+            </AvisoVacio>
+          )}
+        </CardContent>
+      </Card>
 
       {meta && meta.totalPages > 1 && (
         <Paginacion
           pagina={pagina}
-          totalPaginas={meta.totalPages}
+          pageSize={8}
+          total={meta.total}
           cargando={consulta.isFetching}
           alCambiar={setPagina}
         />

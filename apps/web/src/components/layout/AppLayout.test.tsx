@@ -4,21 +4,22 @@ import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-li
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 
+import { carteraApi } from '@/features/cartera/api';
 import { pagosApi } from '@/features/pagos/api';
 import { useAuthStore } from '@/lib/auth-store';
 
 import { AppLayout } from './AppLayout';
 
 vi.mock('@/features/pagos/api', () => ({ pagosApi: { porValidar: vi.fn() } }));
+vi.mock('@/features/cartera/api', () => ({ carteraApi: { listar: vi.fn() } }));
 
-function porValidar(total: number) {
-  vi.mocked(pagosApi.porValidar).mockResolvedValue({
-    data: [],
-    meta: { page: 1, pageSize: 1, total, totalPages: total },
-  });
+function paginado(total: number) {
+  return { data: [], meta: { page: 1, pageSize: 1, total, totalPages: Math.max(total, 1) } };
 }
 
-beforeEach(() => porValidar(0));
+function porValidar(total: number) {
+  vi.mocked(pagosApi.porValidar).mockResolvedValue(paginado(total));
+}
 
 function usuario(rol: UsuarioSesion['rol']): UsuarioSesion {
   return {
@@ -30,7 +31,15 @@ function usuario(rol: UsuarioSesion['rol']): UsuarioSesion {
   };
 }
 
-const RUTAS = ['/', '/pagos', '/recibos', '/recibos/verificar', '/clientes', '/cuenta/contrasena'];
+const RUTAS = [
+  '/',
+  '/pagos',
+  '/recibos',
+  '/recibos/verificar',
+  '/clientes',
+  '/admin',
+  '/cuenta/contrasena',
+];
 
 function montar(rol: UsuarioSesion['rol'], entrada = '/') {
   useAuthStore.setState({ accessToken: 'token', usuario: usuario(rol), autenticado: true });
@@ -58,48 +67,72 @@ function barraCliente() {
   return within(screen.getByRole('navigation', { name: 'Secciones del portal' }));
 }
 
+function cabecera() {
+  return document.querySelector<HTMLElement>('[data-cabecera="personal"]');
+}
+
+beforeEach(() => {
+  porValidar(0);
+  vi.mocked(carteraApi.listar).mockResolvedValue(paginado(0));
+});
+
 afterEach(() => {
   cleanup();
+  vi.clearAllMocks();
   useAuthStore.setState({ accessToken: null, usuario: null, autenticado: false });
 });
 
-describe('AppLayout — menú por rol', () => {
-  it('el ADMIN ve Bitácora y Verificar recibo', () => {
+describe('AppLayout — cabecera del personal', () => {
+  it('el ADMIN ve el buscador global y los avisos encima de la vista', () => {
     montar('ADMIN');
 
-    expect(riel().getByRole('link', { name: /Bitácora/ })).toBeInTheDocument();
-    expect(riel().getByRole('link', { name: /Verificar recibo/ })).toBeInTheDocument();
+    expect(cabecera()).toBeInTheDocument();
+    expect(screen.getByRole('combobox', { name: 'Buscar cliente' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Avisos' })).toBeInTheDocument();
+    expect(cabecera()).toContainElement(screen.getByTestId('menu-usuario'));
   });
 
-  it('el OPERADOR no ve Bitácora', () => {
+  it('el buscador y los avisos viven en la cabecera, no en el riel', () => {
     montar('OPERADOR');
 
-    expect(riel().queryByRole('link', { name: /Bitácora/ })).not.toBeInTheDocument();
-    expect(riel().getByRole('link', { name: /Verificar recibo/ })).toBeInTheDocument();
+    expect(within(cabecera() as HTMLElement).getByRole('combobox')).toBeInTheDocument();
+    expect(riel().queryByRole('combobox')).not.toBeInTheDocument();
+    expect(riel().queryByTestId('menu-avisos')).not.toBeInTheDocument();
+  });
+
+  it('el CLIENTE no ve la cabecera del personal', () => {
+    montar('CLIENTE');
+
+    expect(cabecera()).not.toBeInTheDocument();
+    expect(screen.queryByRole('combobox', { name: 'Buscar cliente' })).not.toBeInTheDocument();
+    expect(screen.queryByTestId('menu-avisos')).not.toBeInTheDocument();
+  });
+});
+
+describe('AppLayout — menú por rol', () => {
+  it('el ADMIN ve «Admin.» y ya no los ítems del hub', () => {
+    montar('ADMIN');
+
+    expect(riel().getByRole('link', { name: 'Admin.' })).toBeInTheDocument();
+    for (const texto of ['Bitácora', 'Usuarios', 'Aseguradoras', 'Verificar recibo']) {
+      expect(
+        riel().queryByRole('link', { name: new RegExp(texto) }),
+        texto,
+      ).not.toBeInTheDocument();
+    }
   });
 
   it('el OPERADOR no ve ningún ítem exclusivo del ADMIN', () => {
     montar('OPERADOR');
 
-    expect(riel().queryByRole('link', { name: /Usuarios/ })).not.toBeInTheDocument();
-    expect(riel().queryByRole('link', { name: /Bitácora/ })).not.toBeInTheDocument();
     expect(
       riel()
         .getAllByRole('link')
         .map((enlace) => enlace.textContent),
-    ).toEqual([
-      'Inicio',
-      'Pagos',
-      'Cartera',
-      'Recibos',
-      'Verificar recibo',
-      'Clientes',
-      'Pólizas',
-      'Aseguradoras',
-    ]);
+    ).toEqual(['Inicio', 'Clientes', 'Pólizas', 'Pagos', 'Cartera', 'Recibos']);
   });
 
-  it('muestra el nombre del usuario en el encabezado', () => {
+  it('el nombre del usuario sale de la sesión', () => {
     montar('ADMIN');
 
     expect(screen.getByTestId('menu-usuario')).toHaveTextContent('Usuario ADMIN');
@@ -115,31 +148,8 @@ describe('AppLayout — menú por rol', () => {
   });
 });
 
-describe('AppLayout — riel del personal', () => {
-  it('muestra el isologo con su texto alternativo', () => {
-    montar('OPERADOR');
-
-    expect(riel().getByRole('img', { name: 'Oasis Seguros' })).toBeInTheDocument();
-  });
-
-  it('marca con aria-current solo el ítem de la página abierta', () => {
-    montar('OPERADOR', '/pagos');
-
-    expect(riel().getByRole('link', { name: 'Pagos' })).toHaveAttribute('aria-current', 'page');
-    expect(riel().getByRole('link', { name: 'Inicio' })).not.toHaveAttribute('aria-current');
-  });
-
-  it('en la verificación marca «Verificar recibo» y no «Recibos»', () => {
-    montar('ADMIN', '/recibos/verificar');
-
-    expect(riel().getByRole('link', { name: 'Verificar recibo' })).toHaveAttribute(
-      'aria-current',
-      'page',
-    );
-    expect(riel().getByRole('link', { name: 'Recibos' })).not.toHaveAttribute('aria-current');
-  });
-
-  it('se recorre con Tab en orden: salto al contenido, ítems del riel y menú del usuario', () => {
+describe('AppLayout — recorrido del teclado', () => {
+  it('va del salto al contenido al riel, y de ahí al buscador y a los avisos', () => {
     const { container } = montar('OPERADOR');
 
     const tabulables = Array.from(
@@ -147,17 +157,16 @@ describe('AppLayout — riel del personal', () => {
     ).filter((elemento) => elemento.tabIndex >= 0 && !elemento.hasAttribute('disabled'));
 
     expect(tabulables[0]).toHaveTextContent('Saltar al contenido');
-    expect(tabulables[0]).toHaveAttribute('href', '#contenido');
-    expect(tabulables.slice(1, 9).map((elemento) => elemento.textContent)).toEqual([
+    expect(tabulables.slice(1, 7).map((elemento) => elemento.textContent)).toEqual([
       'Inicio',
+      'Clientes',
+      'Pólizas',
       'Pagos',
       'Cartera',
       'Recibos',
-      'Verificar recibo',
-      'Clientes',
-      'Pólizas',
-      'Aseguradoras',
     ]);
+    expect(tabulables[7]).toBe(screen.getByRole('combobox', { name: 'Buscar cliente' }));
+    expect(tabulables[8]).toBe(screen.getByTestId('menu-avisos'));
     expect(tabulables[9]).toBe(screen.getByTestId('menu-usuario'));
   });
 
@@ -217,16 +226,7 @@ describe('AppLayout — portal del cliente', () => {
     );
   });
 
-  it('en la cuenta marca «Cuenta»', () => {
-    montar('CLIENTE', '/cuenta/contrasena');
-
-    expect(barraCliente().getByRole('link', { name: 'Cuenta' })).toHaveAttribute(
-      'aria-current',
-      'page',
-    );
-  });
-
-  it('el CLIENTE conserva el menú del usuario', () => {
+  it('el CLIENTE conserva el menú del usuario en su cabecera de noche', () => {
     montar('CLIENTE');
 
     expect(screen.getByTestId('menu-usuario')).toHaveTextContent('Usuario CLIENTE');

@@ -6,6 +6,7 @@ pnpm-lock.yaml
 # Documentos de referencia: se tratan como entrada inmutable y no se reformatean.
 docs/referencia/PRODUCT_BACKLOG.md
 docs/referencia/ARQUITECTURA.md
+docs/referencia/REGLAS_NEGOCIO.md
 docs/referencia/arquitectura_img
 # Prototipo de diseño de un solo archivo: se publica tal cual como artefacto (ADR-019).
 docs/diseno/prototipo

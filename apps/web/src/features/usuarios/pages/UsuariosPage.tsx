@@ -5,7 +5,8 @@ import { toast } from 'sonner';
 
 import { EstadoInsignia } from '@/components/EstadoInsignia';
 import { Encabezado } from '@/components/layout/Encabezado';
-import { Paginacion, TablaDatos } from '@/components/TablaDatos';
+import { Paginacion } from '@/components/Paginacion';
+import { TablaDatos } from '@/components/TablaDatos';
 import {
   AlertDialog,
   AlertDialogAction,
@@ -242,7 +243,8 @@ export function UsuariosPage() {
       {meta && meta.totalPages > 1 && (
         <Paginacion
           pagina={pagina}
-          totalPaginas={meta.totalPages}
+          pageSize={8}
+          total={meta.total}
           cargando={consulta.isFetching}
           alCambiar={setPagina}
         />

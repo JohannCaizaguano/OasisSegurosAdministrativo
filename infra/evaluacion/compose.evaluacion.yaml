@@ -1,0 +1,12 @@
+# Ajustes de la evaluación (HT-10) sobre compose.prod.yaml y compose.monitoring.yaml:
+#   docker compose -f compose.prod.yaml -f compose.monitoring.yaml \
+#     -f infra/evaluacion/compose.evaluacion.yaml up -d
+# Prometheus recolecta cada 1 s y el límite global del API sube a 1 800 solicitudes por minuto
+# (49 % por encima de la tasa de E2). Al terminar se levanta de nuevo sin este archivo.
+services:
+  prometheus:
+    volumes:
+      - ./infra/evaluacion/prometheus.evaluacion.yml:/etc/prometheus/prometheus.yml:ro
+  api:
+    environment:
+      THROTTLE_GLOBAL_LIMIT: '1800'

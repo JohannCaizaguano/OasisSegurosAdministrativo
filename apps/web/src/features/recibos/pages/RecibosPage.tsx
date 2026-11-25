@@ -1,45 +1,145 @@
+import type { EstadoRecibo } from '@oasis/shared';
+import { ESTADOS_RECIBO } from '@oasis/shared';
+import { ShieldCheck } from 'lucide-react';
+import { useState } from 'react';
 import { Link } from 'react-router-dom';
 
 import { AvisoError, AvisoVacio, EsqueletoTabla } from '@/components/DataState';
 import { EstadoInsignia } from '@/components/EstadoInsignia';
+import { FranjaCifras } from '@/components/FranjaCifras';
 import { LeyendaEstados } from '@/components/LeyendaEstados';
+import { ListaDatos, type ColumnaLista, type FilaLista } from '@/components/ListaDatos';
+import { Paginacion } from '@/components/Paginacion';
 import { Encabezado } from '@/components/layout/Encabezado';
 import { Button } from '@/components/ui/button';
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from '@/components/ui/table';
-import { formatearFecha } from '@/lib/format';
+import { Card, CardContent, CardHeader } from '@/components/ui/card';
+import { acortarHash, formatearFecha } from '@/lib/format';
 
 import { useRecibos } from '../hooks';
 
+const PAGE_SIZE = 8;
+const TODOS = 'TODOS';
+
+const COLUMNAS: ColumnaLista[] = [
+  { clave: 'anclado', encabezado: 'Anclado', oculta: 'medio' },
+  { clave: 'registro', encabezado: 'Registro', oculta: 'angosta' },
+  { clave: 'estado', encabezado: 'Estado' },
+  { clave: 'acciones', encabezado: 'Acciones', alineacion: 'derecha' },
+];
+
 export function RecibosPage() {
-  const consulta = useRecibos({ page: 1, pageSize: 50 });
+  const [estado, setEstado] = useState<EstadoRecibo | typeof TODOS>(TODOS);
+  const [pagina, setPagina] = useState(1);
+
+  const consulta = useRecibos({
+    page: pagina,
+    pageSize: PAGE_SIZE,
+    estado: estado === TODOS ? undefined : estado,
+  });
+  // Las cifras solo leen `meta.total`: no sondean, el sondeo es de la lista visible.
+  const anclados = useRecibos({ page: 1, pageSize: 1, estado: 'ANCLADO' }, false);
+  const enProceso = useRecibos({ page: 1, pageSize: 1, estado: 'PENDIENTE_ANCLAJE' }, false);
+  const fallidos = useRecibos({ page: 1, pageSize: 1, estado: 'FALLIDO' }, false);
+  const anulados = useRecibos({ page: 1, pageSize: 1, estado: 'ANULADO' }, false);
+
+  const recibos = consulta.data?.data ?? [];
+  const meta = consulta.data?.meta;
+
+  const filas: FilaLista[] = recibos.map((recibo) => ({
+    id: recibo.id,
+    identidad: {
+      // ponytail: `GET /recibos` no devuelve la póliza, el cliente ni el monto; el apoyo queda
+      // en la fecha de emisión hasta que el API los exponga (fuera de esta frontera).
+      titulo: (
+        <Link
+          to={`/recibos/${recibo.id}`}
+          data-testid={`enlace-recibo-${recibo.codigo}`}
+          className="cifra text-link underline underline-offset-3"
+        >
+          {recibo.codigo}
+        </Link>
+      ),
+      tituloTexto: recibo.codigo,
+      apoyo: `Emitido el ${formatearFecha(recibo.creadoEn)}`,
+    },
+    celdas: [
+      <span className="cifra whitespace-nowrap">{formatearFecha(recibo.ancladoEn)}</span>,
+      <span
+        className="font-mono text-caption text-muted-foreground"
+        title={recibo.txHash ?? undefined}
+      >
+        {acortarHash(recibo.txHash)}
+      </span>,
+      <EstadoInsignia dominio="recibo" estado={recibo.estado} />,
+      <Button asChild size="sm" variant="quiet">
+        <Link to={`/recibos/${recibo.id}`} aria-label={`Ver detalle del recibo ${recibo.codigo}`}>
+          Ver detalle
+        </Link>
+      </Button>,
+    ],
+  }));
+
+  function cambiarCifra(clave: string | null) {
+    setEstado(ESTADOS_RECIBO.find((valor) => valor === clave) ?? TODOS);
+    setPagina(1);
+  }
 
   return (
     <div className="grid gap-5">
       <Encabezado
         titulo="Recibos"
         descripcion="Recibos emitidos y el estado de su registro verificable. La lista se actualiza sola."
+      >
+        {/* ponytail: el verificador incrustado en Recibos llega con la ventana de detalle (D3);
+            hasta entonces el botón lleva a la página que ya existe. */}
+        <Button asChild variant="secondary">
+          <Link to="/recibos/verificar" data-testid="enlace-verificar-recibo">
+            <ShieldCheck aria-hidden="true" />
+            Verificar recibo
+          </Link>
+        </Button>
+      </Encabezado>
+
+      <FranjaCifras
+        cifras={[
+          { clave: 'ANCLADO', etiqueta: 'Anclados', valor: anclados.data?.meta.total ?? 0 },
+          // ponytail: `GET /recibos` filtra por un solo estado; ENVIADO comparte «En proceso» y
+          // aparece al quitar el filtro. La tarjeta con dos estados llega si el API la admite.
+          {
+            clave: 'PENDIENTE_ANCLAJE',
+            etiqueta: 'En proceso',
+            valor: enProceso.data?.meta.total ?? 0,
+          },
+          // La de noche es «Fallidos»: su estado pide atención y solo un administrador puede
+          // reintentar; los pendientes se reanclan solos.
+          {
+            clave: 'FALLIDO',
+            etiqueta: 'Fallidos',
+            valor: fallidos.data?.meta.total ?? 0,
+            noche: true,
+          },
+          { clave: 'ANULADO', etiqueta: 'Anulados', valor: anulados.data?.meta.total ?? 0 },
+        ]}
+        activa={estado === TODOS ? null : estado}
+        alCambiar={cambiarCifra}
       />
 
       <LeyendaEstados dominio="recibo" />
 
       <Card className="min-w-0">
         <CardHeader className="pb-3">
-          <CardTitle>{consulta.data ? `${consulta.data.meta.total} recibos` : 'Recibos'}</CardTitle>
+          <p className="text-label font-semibold" data-testid="conteo-recibos">
+            {meta ? `${meta.total} recibos` : 'Recibos'}
+          </p>
         </CardHeader>
         <CardContent>
           {consulta.isLoading ? (
-            <EsqueletoTabla />
+            <EsqueletoTabla filas={4} />
           ) : consulta.isError ? (
             <AvisoError error={consulta.error} alReintentar={() => void consulta.refetch()} />
-          ) : consulta.data?.data.length === 0 ? (
+          ) : filas.length > 0 ? (
+            <ListaDatos columnas={COLUMNAS} filas={filas} etiqueta="Recibos" />
+          ) : (
             <AvisoVacio
               descripcion="Cada pago validado emite un recibo."
               accion={
@@ -53,57 +153,19 @@ export function RecibosPage() {
             >
               Sin recibos todavía
             </AvisoVacio>
-          ) : (
-            <Table>
-              <TableHeader>
-                <TableRow>
-                  <TableHead>Código</TableHead>
-                  <TableHead>Estado</TableHead>
-                  <TableHead>txHash</TableHead>
-                  <TableHead>Creado</TableHead>
-                  <TableHead>Anclado</TableHead>
-                  <TableHead className="text-right">Acciones</TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {consulta.data?.data.map((recibo) => (
-                  <TableRow key={recibo.id} data-testid={`fila-recibo-${recibo.codigo}`}>
-                    <TableCell className="cifra font-semibold whitespace-nowrap">
-                      {recibo.codigo}
-                    </TableCell>
-                    <TableCell>
-                      <EstadoInsignia dominio="recibo" estado={recibo.estado} />
-                    </TableCell>
-                    <TableCell
-                      className="max-w-[180px] truncate font-mono text-caption text-muted-foreground"
-                      title={recibo.txHash ?? undefined}
-                    >
-                      {recibo.txHash ?? '—'}
-                    </TableCell>
-                    <TableCell className="whitespace-nowrap">
-                      {formatearFecha(recibo.creadoEn)}
-                    </TableCell>
-                    <TableCell className="whitespace-nowrap">
-                      {formatearFecha(recibo.ancladoEn)}
-                    </TableCell>
-                    <TableCell className="text-right">
-                      <Button asChild size="sm" variant="quiet">
-                        <Link
-                          to={`/recibos/${recibo.id}`}
-                          data-testid={`enlace-recibo-${recibo.codigo}`}
-                          aria-label={`Ver detalle del recibo ${recibo.codigo}`}
-                        >
-                          Ver detalle
-                        </Link>
-                      </Button>
-                    </TableCell>
-                  </TableRow>
-                ))}
-              </TableBody>
-            </Table>
           )}
         </CardContent>
       </Card>
+
+      {meta && meta.totalPages > 1 && (
+        <Paginacion
+          pagina={meta.page}
+          pageSize={PAGE_SIZE}
+          total={meta.total}
+          cargando={consulta.isFetching}
+          alCambiar={setPagina}
+        />
+      )}
     </div>
   );
 }

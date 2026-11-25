@@ -20,7 +20,7 @@ function estadosDistintos(dominio: Dominio): Array<[string, Presentacion]> {
 /** Leyenda plegable con `<details>` nativo: sin hover, funciona con teclado y en el celular. */
 export function LeyendaEstados({ dominio }: { dominio: Dominio }) {
   return (
-    <details data-testid="leyenda-estados" className="rounded-md bg-secondary px-4 py-2">
+    <details data-testid="leyenda-estados" className="rounded-md bg-card px-4 py-2 shadow-sm">
       <summary className="list-none [&::-webkit-details-marker]:hidden flex min-h-control justify-between gap-2 cursor-pointer items-center font-semibold text-link underline underline-offset-3">
         ¿Qué significa cada estado?
         <ChevronDown

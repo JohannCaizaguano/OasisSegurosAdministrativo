@@ -238,67 +238,66 @@ pnpm --filter @oasis/api exec tsx prisma/backfill-aplicaciones.ts
 
 ## 7. Día de la evaluación
 
+La evaluación de la HT-10 sigue el capítulo III del trabajo de titulación: escenarios E1 y E2, cinco
+repeticiones de cada uno en orden sorteado y medidas de ISO/IEC 25023:2016. El procedimiento
+completo y los scripts están en `infra/evaluacion/README.md`.
+
 ### 7.1 Preparación
 
 ```bash
-# 1. Stack de monitoreo (se combina con producción).
-#    NO cree la red a mano: compose.prod.yaml ya declara `oasis_internal`.
-docker compose -f compose.prod.yaml -f compose.monitoring.yaml up -d
-
-# 2. Subir los límites por IP: con los de producción, los escenarios medirían
-#    el limitador. Anote en el informe los valores usados; 7.4 los restaura.
-sed -i 's/^THROTTLE_.*=.*/# &/' .env
-cat >> .env <<'LIMITES'
-THROTTLE_GLOBAL_LIMIT=600
-THROTTLE_LOGIN_LIMIT=120
-THROTTLE_REFRESH_LIMIT=120
-LIMITES
-docker compose -f compose.prod.yaml up -d api
+# Stack de monitoreo con los ajustes de la evaluación: Prometheus cada 1 s y límite global del
+# API de 1 800 solicitudes por minuto. NO cree la red a mano: compose.prod.yaml declara
+# `oasis_internal`.
+docker compose -f compose.prod.yaml -f compose.monitoring.yaml \
+  -f infra/evaluacion/compose.evaluacion.yaml up -d
 ```
 
-### 7.2 Escenarios de carga
+Si la medición se hace en el stack de evaluación aparte que prevé el plan del S9 (D2), los mismos
+archivos se levantan con `-p oasis-eval` y el exportador recibe `--proyecto oasis-eval`.
 
-Desde una máquina externa al VPS (el enunciado pide medir desde fuera):
+### 7.2 Repeticiones
+
+Desde una máquina externa al VPS, una vez por repetición y en el orden de
+`python infra/evaluacion/sortear_orden.py`:
 
 ```bash
 export BASE_URL="https://$(grep '^DOMAIN=' /opt/oasis/.env | cut -d= -f2)"
 export EMAIL='operador@oasis.com'
-export PASSWORD='<la del seed>'
+export PASSWORD='<la de los datos de la evaluación>'
 
-k6 run -e BASE_URL -e EMAIL -e PASSWORD infra/k6/login.js
-k6 run -e BASE_URL -e EMAIL -e PASSWORD infra/k6/listar-pagos.js
-k6 run -e BASE_URL -e EMAIL -e PASSWORD infra/k6/verificacion-recibo.js
-k6 run -e BASE_URL -e EMAIL -e PASSWORD infra/k6/validar-pago.js \
-  --out json=resultados-validar-pago.json
+mkdir -p datos/E2/rep1
+k6 run -e ESCENARIO=E2 -e BASE_URL -e EMAIL -e PASSWORD -e SALIDA=datos/E2/rep1 \
+  --out json=datos/E2/rep1/k6.json infra/k6/evaluacion.js
 ```
 
-Cada escenario calcula su cadencia con los límites vigentes. `validar-pago.js` emite recibos
-reales: al terminar quedan en la base varios pagos `VALIDADO` con sus recibos `ANCLADO`.
+`evaluacion.js` emite recibos reales en Amoy (OP4). Antes de exportar, espere a que la cola de
+anclaje quede vacía.
 
 ### 7.3 Exportar métricas
 
 ```bash
-# Grafana está enlazado solo a loopback del host: el túnel apunta al 3001.
-ssh -L 3001:localhost:3001 deploy@<IP_VPS>   # luego http://localhost:3001
-# usuario: admin · contraseña: $GRAFANA_ADMIN_PASSWORD
-
-# O consulta directa a Prometheus (p. ej. p95 del API):
-docker compose -f compose.prod.yaml -f compose.monitoring.yaml exec prometheus \
-  wget -qO- 'http://localhost:9090/api/v1/query?query=histogram_quantile(0.95,sum(rate(http_request_duration_seconds_bucket[5m]))by(le))'
+# En el VPS: Prometheus no publica puertos, así que el exportador corre en la red interna.
+# INICIO es el contenido de datos/E2/rep1/inicio.txt, copiado desde la máquina de carga.
+docker run --rm --network oasis_internal -v "$PWD":/w -w /w python:3.12-slim \
+  python infra/evaluacion/exportar_prometheus.py --prometheus http://prometheus:9090 \
+  --inicio "$INICIO" --carpeta datos/E2/rep1
+# Recibos de la repetición para OP5: infra/evaluacion/recibos.sql (instrucciones en el archivo).
 ```
 
-Métricas clave (ISO/IEC 25023): latencia p50/p95 y RPS del API, CPU/RAM por contenedor
-(cAdvisor), recibos anclados y pendientes, y latencia de anclaje
-(`recibo_anclaje_latencia_segundos`). Las de anclaje las emite el **worker**
-(`worker:9101/metrics`, red interna; Prometheus las etiqueta `app="oasis-worker"`).
+Al terminar las diez repeticiones, `analisis_eficiencia.py` calcula las medidas, el puntaje y el
+contraste de la hipótesis (`infra/evaluacion/README.md`, paso 5). Grafana sigue disponible por
+túnel (`ssh -L 3001:localhost:3001`) para observar la corrida.
 
 ### 7.4 Cerrar
 
 ```bash
-sed -i '/^THROTTLE_/d; s/^# \(THROTTLE_\)/\1/' .env   # vuelven los límites de producción
-docker compose -f compose.prod.yaml up -d api
-docker compose -f compose.prod.yaml -f compose.monitoring.yaml down
+# Vuelven el límite y la recolección de producción.
+docker compose -f compose.prod.yaml -f compose.monitoring.yaml up -d
+docker compose -f compose.prod.yaml -f compose.monitoring.yaml down prometheus grafana cadvisor node-exporter
 ```
+
+Los escenarios `login.js`, `listar-pagos.js`, `verificacion-recibo.js` y `validar-pago.js` quedan
+como pruebas de humo de cada operación; no forman parte de la evaluación.
 
 ## 8. Operación
 

@@ -22,7 +22,8 @@ documentación y las decisiones deben ser trazables y estar justificados.
 (historias, criterios de aceptación, DoD) y `ARQUITECTURA.md` (arc42 + C4). Si algo los
 contradice, gana el documento y la contradicción se reporta. `PRODUCT_BACKLOG.md` no se edita;
 `ARQUITECTURA.md` se actualiza cuando una decisión aceptada la cambia (por ejemplo, la fila de un
-ADR nuevo en la tabla 11-1).
+ADR nuevo en la tabla 11-1). Las reglas de negocio (RN-xx) y la equivalencia de los RF-xx y RNF-xx
+de la ERS retirada están en `REGLAS_NEGOCIO.md`; no se crean identificadores RF ni RNF nuevos.
 
 ## Stack
 
