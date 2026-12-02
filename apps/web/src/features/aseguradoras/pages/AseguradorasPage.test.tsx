@@ -1,6 +1,6 @@
 import type { Aseguradora, RespuestaPaginada } from '@oasis/shared';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { ApiError } from '@/lib/api-client';
@@ -84,14 +84,25 @@ afterEach(() => {
 });
 
 describe('AseguradorasPage', () => {
-  it('cada tarjeta muestra el monograma, el RUC y sus pólizas vigentes con la prima', async () => {
+  it('cada fila muestra el monograma, el RUC y sus pólizas vigentes con la prima', async () => {
     montar('OPERADOR');
 
-    const tarjeta = await screen.findByRole('article', { name: 'Aseguradora del Pacífico C.A.' });
-    expect(tarjeta).toHaveTextContent('AP');
-    expect(tarjeta).toHaveTextContent('1790012345001');
-    await waitFor(() => expect(tarjeta).toHaveTextContent('4 pólizas vigentes'));
-    expect(tarjeta).toHaveTextContent('$1.250,00');
+    const fila = await screen.findByRole('row', { name: /Aseguradora del Pacífico C.A./ });
+    expect(fila).toHaveTextContent('AP');
+    expect(fila).toHaveTextContent('1790012345001');
+    await waitFor(() => expect(fila).toHaveTextContent('4 pólizas vigentes'));
+    expect(fila).toHaveTextContent('$1.250,00');
+  });
+
+  it('usa la lista compartida y oculta la cartera en el teléfono', async () => {
+    montar('ADMIN');
+    await screen.findByText('Aseguradora del Pacífico C.A.');
+
+    const tabla = screen.getByRole('table', { name: 'Aseguradoras' });
+    expect(within(tabla).getByRole('columnheader', { name: 'Cartera vigente' })).toHaveClass(
+      'hidden',
+    );
+    expect(within(tabla).getByRole('columnheader', { name: 'Desde' })).toHaveClass('hidden');
   });
 
   it('el operador ve el listado sin el botón Nueva', async () => {

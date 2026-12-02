@@ -46,15 +46,7 @@ function usuario(rol: UsuarioSesion['rol']): UsuarioSesion {
   };
 }
 
-const RUTAS = [
-  '/',
-  '/pagos',
-  '/recibos',
-  '/recibos/verificar',
-  '/clientes',
-  '/admin',
-  '/cuenta/contrasena',
-];
+const RUTAS = ['/', '/pagos', '/recibos', '/recibos/verificar', '/clientes', '/admin', '/cuenta'];
 
 function montar(rol: UsuarioSesion['rol'], entrada = '/') {
   useAuthStore.setState({ accessToken: 'token', usuario: usuario(rol), autenticado: true });
@@ -169,13 +161,17 @@ describe('AppLayout — menú por rol', () => {
     expect(screen.getByTestId('menu-usuario')).toHaveTextContent('Usuario ADMIN');
   });
 
-  it('el menú del usuario ofrece cambiar la contraseña', async () => {
+  it('el menú del usuario ofrece «Mi cuenta» y el cambio de contraseña en su ancla', async () => {
     montar('ADMIN');
 
     fireEvent.pointerDown(screen.getByTestId('menu-usuario'), { button: 0 });
     fireEvent.click(screen.getByTestId('menu-usuario'));
 
-    expect(await screen.findByTestId('enlace-cambiar-contrasena')).toBeInTheDocument();
+    expect(await screen.findByTestId('enlace-mi-cuenta')).toHaveAttribute('href', '/cuenta');
+    expect(screen.getByTestId('enlace-cambiar-contrasena')).toHaveAttribute(
+      'href',
+      '/cuenta#contrasena',
+    );
   });
 });
 

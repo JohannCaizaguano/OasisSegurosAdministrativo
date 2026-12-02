@@ -1,6 +1,6 @@
 import type { RespuestaPaginada, Usuario } from '@oasis/shared';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { ApiError } from '@/lib/api-client';
@@ -188,6 +188,15 @@ describe('UsuariosPage · filas y diálogos', () => {
       screen.getByRole('heading', { level: 2, name: '2 cuentas del personal' }),
     ).toBeInTheDocument();
     expect(screen.getByTestId('boton-nuevo-usuario')).toBeInTheDocument();
+  });
+
+  it('usa la lista compartida y oculta el rol en el teléfono', async () => {
+    montar();
+    await screen.findByText('Operador Oasis');
+
+    const tabla = screen.getByRole('table', { name: 'Usuarios del personal' });
+    expect(within(tabla).getByRole('columnheader', { name: 'Rol' })).toHaveClass('hidden');
+    expect(within(tabla).getByRole('columnheader', { name: 'Estado' })).not.toHaveClass('hidden');
   });
 
   it('el lápiz de la fila abre la edición con sus datos', async () => {

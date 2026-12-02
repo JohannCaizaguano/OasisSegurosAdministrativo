@@ -9,9 +9,9 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { formatearFecha, formatearMoneda } from '@/lib/format';
 
 import { usePagos } from '../hooks';
-import { DetallePagoSheet } from './DetallePagoSheet';
+import { VistaRapidaPago } from './VistaRapidaPago';
 
-/** Pago en dos líneas compactas; un clic abre su detalle sin salir de la página. */
+/** Pago en dos líneas compactas; un clic abre su vista rápida sin salir de la página. */
 function FilaPago({ pago, indice, alAbrir }: { pago: Pago; indice: number; alAbrir: () => void }) {
   return (
     <li style={{ '--i': indice } as CSSProperties} className="animate-fila escalonado">
@@ -49,7 +49,7 @@ function FilaPago({ pago, indice, alAbrir }: { pago: Pago; indice: number; alAbr
 
 /**
  * Pagos de una póliza o de un cliente en una tarjeta de altura acotada: filas compactas que abren
- * el detalle del pago en su ventana y un enlace a Pagos con el mismo filtro.
+ * la vista rápida del pago (ADR-034) y un enlace a Pagos con el mismo filtro.
  */
 export function PagosRecientes({
   polizaId,
@@ -65,11 +65,12 @@ export function PagosRecientes({
   // fecha); quien necesite más sigue el enlace a Pagos, que pagina.
   const pagos = usePagos({ page: 1, pageSize: 50, polizaId, clienteId });
   const total = pagos.data?.meta.total;
-  const [abierto, setAbierto] = useState<string | null>(null);
+  const [vista, setVista] = useState<Pago | null>(null);
   const filtro = polizaId ? `polizaId=${polizaId}` : `clienteId=${clienteId ?? ''}`;
-  const filas = (pagos.data?.data ?? []).map((pago) =>
-    mostrarPoliza ? pago : { ...pago, numeroPoliza: undefined },
-  );
+  const filas = (pagos.data?.data ?? []).map((pago) => ({
+    ...pago,
+    numeroPoliza: mostrarPoliza ? pago.numeroPoliza : undefined,
+  }));
 
   return (
     <Card className="min-w-0">
@@ -102,17 +103,18 @@ export function PagosRecientes({
             className="m-0 grid max-h-[26rem] list-none gap-0.5 overflow-y-auto p-0"
           >
             {filas.map((pago, indice) => (
-              <FilaPago
-                key={pago.id}
-                pago={pago}
-                indice={indice}
-                alAbrir={() => setAbierto(pago.id)}
-              />
+              <FilaPago key={pago.id} pago={pago} indice={indice} alAbrir={() => setVista(pago)} />
             ))}
           </ul>
         )}
       </CardContent>
-      <DetallePagoSheet pagoId={abierto} alCerrar={() => setAbierto(null)} />
+      {vista ? (
+        <VistaRapidaPago
+          pago={vista}
+          abierto
+          alCambiarAbierto={(abierto) => !abierto && setVista(null)}
+        />
+      ) : null}
     </Card>
   );
 }

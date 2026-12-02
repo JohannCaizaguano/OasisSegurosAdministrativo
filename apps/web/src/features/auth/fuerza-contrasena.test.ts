@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { evaluarContrasena } from './fuerza-contrasena';
+import { evaluarContrasena, requisitosPendientes } from './fuerza-contrasena';
 
 function cumplidos(valor: string) {
   return evaluarContrasena(valor)
@@ -9,27 +9,31 @@ function cumplidos(valor: string) {
 }
 
 describe('evaluarContrasena', () => {
-  it('vacía no cumple nada y no tiene nivel', () => {
+  it('vacía no cumple ningún requisito y no tiene nivel', () => {
     const { requisitos, nivel, etiqueta } = evaluarContrasena('');
     expect(requisitos.every(({ cumple }) => !cumple)).toBe(true);
     expect(nivel).toBe(0);
     expect(etiqueta).toBe('Sin escribir');
   });
 
-  it('marca cada requisito por separado', () => {
-    expect(cumplidos('abcdefgh')).toEqual(['minimo']);
-    expect(cumplidos('abcdefghijkl')).toEqual(['minimo', 'largo']);
-    expect(cumplidos('Abcdefgh')).toEqual(['minimo', 'mayusculas']);
+  it('marca por separado los tres requisitos obligatorios de DESIGN.md', () => {
+    expect(cumplidos('abcdefgh')).toEqual([]);
+    expect(cumplidos('abcdefghijkl')).toEqual(['largo']);
+    expect(cumplidos('Abcdefghijkl')).toEqual(['largo', 'mayusculas']);
+    expect(cumplidos('Abcdefghij12')).toEqual(['largo', 'mayusculas', 'numero']);
     expect(cumplidos('abc1')).toEqual(['numero']);
   });
 
-  it('el nivel crece con los requisitos y el mínimo de 8 es obligatorio para pasar de débil', () => {
-    expect(evaluarContrasena('Ab1').nivel).toBe(1);
+  it('con 8 caracteres ya no se cumple nada por el largo', () => {
+    expect(requisitosPendientes('Abcdef1').map(({ clave }) => clave)).toEqual(['largo']);
+    expect(requisitosPendientes('Abcdefghij12')).toEqual([]);
+  });
+
+  it('el nivel sube con los requisitos y con la longitud', () => {
     expect(evaluarContrasena('Ab1').etiqueta).toBe('Débil');
     expect(evaluarContrasena('abcdefgh').etiqueta).toBe('Débil');
-    expect(evaluarContrasena('Abcdefgh').etiqueta).toBe('Aceptable');
-    expect(evaluarContrasena('Abcdefgh1').etiqueta).toBe('Buena');
-    expect(evaluarContrasena('Abcdefgh1234').nivel).toBe(4);
-    expect(evaluarContrasena('Abcdefgh1234').etiqueta).toBe('Fuerte');
+    expect(evaluarContrasena('Abcdefghijkl').etiqueta).toBe('Aceptable');
+    expect(evaluarContrasena('Abcdefghij12').etiqueta).toBe('Buena');
+    expect(evaluarContrasena('Abcdefghij123456').etiqueta).toBe('Fuerte');
   });
 });

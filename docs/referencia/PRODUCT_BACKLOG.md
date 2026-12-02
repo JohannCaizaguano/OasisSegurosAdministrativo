@@ -26,6 +26,7 @@ Documento elaborado en el marco del proyecto técnico de titulación de la Carre
 | 1.5 | 23/10/2026 | Sprints de dos semanas: las 18 semanas se agrupan en 9 sprints (S1 a S9), cada uno con las historias de dos sprints semanales anteriores; capacidad de 50 h por sprint de S1 a S3 y 56 h desde S4; sin cambios en historias ni horas | J. Caizaguano |
 | 1.6 | 23/10/2026 | HT-10 alineada con la operacionalización del trabajo de titulación: escenarios E1 (5 usuarios virtuales) y E2 (20) sobre OP1 a OP4 y OP6, ocho medidas de ISO/IEC 25023:2016 (PTb-1-G a PTb-5-G y PRu-1-G a PRu-3-G), puntaje ponderado e hipótesis; requisitos RNF-01 a RNF-06 y RNF-44 (ERS v1.8); sin cambios en horas ni sprints | J. Caizaguano |
 | 1.7 | 24/11/2026 | Alineación con el trabajo de titulación: el Product Backlog y las historias de usuario pasan a ser el documento de requisitos y se retira la ERS (se elimina la columna Requisitos); Product Owner confirmado (José Khipo); definición de terminado con la verificación de tipos y las condiciones del contrato; HT-10 con las operaciones OP1 a OP6, los escenarios EC-xx y la hipótesis en E2; avance al cierre del S5 | J. Caizaguano |
+| 1.8 | 02/12/2026 | Cinco historias nuevas de prioridad BAJA para la replanificación, aprobadas al cerrar el S6: HU-54 dirección del cliente (EP-02), HU-55 cargo del usuario del personal (EP-01), HU-56 estado de los servicios y tareas programadas (EP-07), HU-57 búsqueda global de pólizas y recibos (EP-03) y HU-58 exportación de las listas de clientes, pólizas y cartera (EP-09); 72 elementos y 458 horas, ninguna de ellas con sprint asignado; el S6 cierra con la implementación del diseño final de la interfaz (HT-13) | J. Caizaguano |
 
 ## 1. INTRODUCCIÓN
 
@@ -107,16 +108,16 @@ Las historias se agrupan en 9 épicas.
 
 | ID | Épica | Alcance | Historias | Horas |
 | --- | --- | --- | --- | --- |
-| EP-01 | Acceso y seguridad | Autenticación, roles y cuentas | 10 | 43 |
-| EP-02 | Gestión de clientes | Registro y consulta de clientes | 6 | 32 |
-| EP-03 | Pólizas, cuotas y cartera | Pólizas, cobertura, plan de cuotas, vencimientos y catálogos | 12 | 50 |
+| EP-01 | Acceso y seguridad | Autenticación, roles y cuentas | 11 | 45 |
+| EP-02 | Gestión de clientes | Registro y consulta de clientes | 7 | 35 |
+| EP-03 | Pólizas, cuotas y cartera | Pólizas, cobertura, plan de cuotas, vencimientos y catálogos | 13 | 56 |
 | EP-04 | Gestión de pagos | Registro (individual o desde la notificación de la aseguradora), validación y consulta de pagos de primas | 8 | 48 |
 | EP-05 | Recibos y blockchain | Emisión, anclaje, anulación y estado de recibos | 10 | 70 |
 | EP-06 | Portal del cliente y verificación | Autoservicio del cliente y verificación de recibos con sesión | 4 | 28 |
-| EP-07 | Plataforma e infraestructura | Monorepo, bases técnicas, sistema de diseño, contenedores y despliegue | 10 | 104 |
+| EP-07 | Plataforma e infraestructura | Monorepo, bases técnicas, sistema de diseño, contenedores y despliegue | 11 | 110 |
 | EP-08 | Evaluación y entrega | Pruebas de aceptación, rendimiento, capacitación y entrega | 4 | 44 |
-| EP-09 | Reportes y auditoría | Reportes de conciliación, cartera vencida y bitácora | 3 | 17 |
-|  | Total |  | 67 | 436 |
+| EP-09 | Reportes y auditoría | Reportes de conciliación, cartera vencida y bitácora | 4 | 22 |
+|  | Total |  | 72 | 458 |
 
 ## 4. PRODUCT BACKLOG
 
@@ -193,6 +194,11 @@ Product Backlog ordenado por sprint.
 | HU-46 | Administrar catálogos | EP-03 | BAJA | 4 | HU-03 | S9 |
 | HU-40 | Recordatorio de vencimiento de cuota | EP-03 | BAJA | 3 | HT-12, HU-37 | S9 |
 | HU-44 | Reporte de cartera vencida | EP-09 | MEDIA | 5 | HU-38 | S9 |
+| HU-54 | Registrar la dirección del cliente | EP-02 | BAJA | 3 | HU-07 | por asignar en la replanificación |
+| HU-55 | Registrar el cargo del usuario del personal | EP-01 | BAJA | 2 | HU-04 | por asignar en la replanificación |
+| HU-56 | Consultar el estado de los servicios y las tareas programadas | EP-07 | BAJA | 6 | HT-07, HU-37, HU-42 | por asignar en la replanificación |
+| HU-57 | Buscar pólizas y recibos desde el buscador global | EP-03 | BAJA | 6 | HU-09, HU-14, HU-20 | por asignar en la replanificación |
+| HU-58 | Exportar las listas de clientes, pólizas y cartera | EP-09 | BAJA | 5 | HU-09, HU-14, HU-38, HU-21 | por asignar en la replanificación |
 
 ## 5. HISTORIAS DE USUARIO
 
@@ -316,6 +322,17 @@ Historias agrupadas por épica.
   - El inicio de sesión del ADMIN exige el código TOTP y respeta el límite de intentos
   - El usuario recibe un correo cuando cambian su contraseña, su rol o su segundo factor
 
+#### HU-55 — Registrar el cargo del usuario del personal
+
+- **Descripción:** Como administrador, quiero registrar el cargo de cada usuario del personal, para que la cuenta y la bitácora digan qué función cumple.
+- **Estimación:** 2 horas
+- **Prioridad:** BAJA
+- **Depende de:** HU-04
+- **Criterios de aceptación:**
+  - El alta y la edición de usuarios del personal aceptan un cargo de hasta 60 caracteres, opcional
+  - El cargo se muestra en «Mi cuenta» y en la cabecera del personal, y sin cargo la interfaz no deja el espacio vacío
+  - El correo de bienvenida de HT-12 saluda con el nombre y el cargo cuando existe
+
 ### EP-02 Gestión de clientes
 
 #### HU-07 — Registrar cliente
@@ -388,6 +405,18 @@ Historias agrupadas por épica.
   - El acceso genera un archivo con los datos personales del cliente y sus pólizas, pagos y recibos
   - La eliminación anonimiza los datos personales y borra el contenido y la sal de los recibos sin borrar registros (RN-09), de modo que el hash en la cadena ya no se vincula con el titular
   - Cada solicitud y su resolución quedan en la bitácora
+
+#### HU-54 — Registrar la dirección del cliente
+
+- **Descripción:** Como operador, quiero registrar la dirección del cliente junto a sus datos de contacto, para enviarle la documentación y ubicarlo cuando lo necesite.
+- **Estimación:** 3 horas
+- **Prioridad:** BAJA
+- **Depende de:** HU-07
+- **Criterios de aceptación:**
+  - El alta y la edición del cliente tienen un campo de dirección, opcional y con su ayuda, y la ficha lo muestra
+  - La dirección viaja en las respuestas del API y en la plantilla de importación de clientes (HU-34)
+  - La anonimización de HU-53 borra la dirección junto con los demás datos personales
+  - La migración agrega la columna conservando los clientes existentes
 
 ### EP-03 Pólizas, cuotas y cartera
 
@@ -527,6 +556,18 @@ Historias agrupadas por épica.
   - Ambos campos se capturan al registrar y al editar la póliza (HU-12 y HU-13)
   - El detalle de la póliza muestra la cobertura, las condiciones y la vigencia
   - El catálogo inicial de ramos corresponde a los de Oasis Seguros: Vida, Asistencia médica, Vehículos, Equipos electrónicos, Aéreo (drones) y Equipos y maquinaria; los ramos que no comercializa se desactivan
+
+#### HU-57 — Buscar pólizas y recibos desde el buscador global
+
+- **Descripción:** Como operador, quiero buscar pólizas y recibos desde el buscador de la cabecera, para llegar a su detalle sin pasar por la lista.
+- **Estimación:** 6 horas
+- **Prioridad:** BAJA
+- **Depende de:** HU-09, HU-14, HU-20
+- **Criterios de aceptación:**
+  - El buscador global devuelve clientes, pólizas y recibos, cada grupo identificado y con la ruta a su página de detalle
+  - La búsqueda de pólizas y recibos es por número y por identificación del cliente, sin tildes y sin distinguir mayúsculas
+  - Respeta el rol: el ADMIN y el OPERADOR ven todo y el CLIENTE solo lo suyo (RN-07)
+  - Con el campo vacío, la lista sigue ofreciendo los accesos rápidos
 
 ### EP-04 Gestión de pagos
 
@@ -940,6 +981,18 @@ Historias agrupadas por épica.
   - Las plantillas de correo usan la identidad visual de Oasis Seguros
   - Las credenciales SMTP se configuran por variables de entorno
 
+#### HU-56 — Consultar el estado de los servicios y las tareas programadas
+
+- **Descripción:** Como administrador, quiero una pestaña de Sistema con el estado de los servicios y de las tareas programadas, para saber si el sistema está sano sin entrar al servidor.
+- **Estimación:** 6 horas
+- **Prioridad:** BAJA
+- **Depende de:** HT-07, HU-37, HU-42
+- **Criterios de aceptación:**
+  - La pestaña Sistema de Administración muestra API, base de datos, Redis, worker y red, cada uno con su insignia y su latencia
+  - Muestra las tareas programadas (marcar cuotas vencidas, leer el saldo de la cuenta operadora y reencolar pendientes) con su horario, su última ejecución y su resultado
+  - «Ejecutar ahora» solo aparece donde el sistema lo permite y la mutación queda en la bitácora
+  - La pestaña es solo del ADMIN y no expone secretos ni datos personales
+
 ### EP-08 Evaluación y entrega
 
 #### HT-07 — Instrumentación y monitoreo
@@ -1026,6 +1079,18 @@ Historias agrupadas por épica.
   - Cada registro guarda usuario, fecha, IP, entidad afectada y acción
   - Los registros no se pueden modificar ni eliminar desde la aplicación (RN-17)
   - El ADMIN consulta la bitácora con filtros por usuario, acción y fecha
+
+#### HU-58 — Exportar las listas de clientes, pólizas y cartera
+
+- **Descripción:** Como operador, quiero exportar las listas de clientes, pólizas y cartera a CSV, para trabajar en Excel lo que hoy se copia a mano.
+- **Estimación:** 5 horas
+- **Prioridad:** BAJA
+- **Depende de:** HU-09, HU-14, HU-38, HU-21
+- **Criterios de aceptación:**
+  - Cada lista ofrece «Exportar» y descarga un CSV con las columnas visibles y una fila por registro
+  - La exportación respeta los filtros de la vista y el rol del usuario
+  - El archivo lleva BOM UTF-8 y separador punto y coma para abrirse en Excel en español, y se nombra con la lista y la fecha
+  - La exportación no modifica datos y usa las rutas de lectura existentes
 
 ## 6. SPRINT BACKLOG POR SPRINT
 

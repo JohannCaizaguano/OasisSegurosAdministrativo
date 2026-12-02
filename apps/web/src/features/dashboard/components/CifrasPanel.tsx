@@ -62,10 +62,13 @@ function Cifra({
             tamano="sm"
             className={cn(alerta && 'bg-estado-error-fondo text-estado-error')}
           />
-          <span className="min-w-0 flex-1 truncate text-label text-muted-foreground">{titulo}</span>
+          {/* A 360 px la etiqueta envuelve en dos líneas: nunca se recorta (DESIGN.md §Cifras). */}
+          <span className="min-w-0 flex-1 text-balance text-label leading-tight text-muted-foreground">
+            {titulo}
+          </span>
           <ArrowRight
             aria-hidden="true"
-            className="size-4 -translate-x-1 text-muted-foreground opacity-0 transition-[opacity,transform] duration-150 group-hover:translate-x-0 group-hover:opacity-100 group-focus-visible:translate-x-0 group-focus-visible:opacity-100"
+            className="size-4 -translate-x-1 text-muted-foreground opacity-0 transition-[opacity,transform] duration-150 group-hover:translate-x-0 group-hover:opacity-100 group-focus-visible:translate-x-0 group-focus-visible:opacity-100 max-riel:hidden"
           />
         </span>
         <span
@@ -87,7 +90,7 @@ function Ficha({ children, tono = 'neutro' }: { children: ReactNode; tono?: 'neu
   return (
     <span
       className={cn(
-        'inline-flex w-fit max-w-full items-center gap-1 truncate text-caption',
+        'inline-flex w-fit max-w-full flex-wrap items-center gap-1 text-caption break-words',
         tono === 'error' ? 'font-semibold text-estado-error' : 'text-muted-foreground',
       )}
     >

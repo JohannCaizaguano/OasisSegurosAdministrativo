@@ -2,6 +2,8 @@ import { cleanup, fireEvent, render, screen, within } from '@testing-library/rea
 import { MemoryRouter, Route, Routes, useLocation, useNavigate } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { useIndicadores, useSaldoOperadora } from '@/features/dashboard/hooks';
+
 import { useResumenAdmin } from '../hooks';
 import { AdminPage } from './AdminPage';
 
@@ -15,6 +17,16 @@ vi.mock('@/features/auditoria/pages/BitacoraPage', () => ({
 }));
 vi.mock('@/features/aseguradoras/pages/AseguradorasPage', () => ({
   AseguradorasPage: () => <p>Catálogo de aseguradoras</p>,
+}));
+vi.mock('@/features/dashboard/components/SaludAnclaje', () => ({
+  SaludAnclaje: () => <p>Salud del anclaje</p>,
+}));
+vi.mock('@/features/dashboard/components/RecibosAnclaje', () => ({
+  RecibosAnclaje: () => <p>Recibos en la cadena</p>,
+}));
+vi.mock('@/features/dashboard/hooks', () => ({
+  useIndicadores: vi.fn(),
+  useSaldoOperadora: vi.fn(),
 }));
 vi.mock('../hooks', () => ({ useResumenAdmin: vi.fn() }));
 
@@ -53,6 +65,10 @@ function pestana(nombre: string) {
   return screen.getByRole('link', { name: new RegExp(`^${nombre}`) });
 }
 
+function navAdmin() {
+  return within(screen.getByRole('navigation', { name: 'Secciones de administración' }));
+}
+
 beforeEach(() => {
   vi.mocked(useResumenAdmin).mockReturnValue({
     usuarios: { total: 4, activos: 3 },
@@ -60,6 +76,12 @@ beforeEach(() => {
     eventosSemana: 57,
     aseguradoras: 6,
   });
+  vi.mocked(useIndicadores).mockReturnValue({
+    data: { recibos: { anclados: 8, enProceso: 1, fallidos: 0 } },
+  } as unknown as ReturnType<typeof useIndicadores>);
+  vi.mocked(useSaldoOperadora).mockReturnValue({
+    data: { disponible: true, pol: '120', umbralPol: '50', bajoUmbral: false },
+  } as unknown as ReturnType<typeof useSaldoOperadora>);
 });
 
 afterEach(cleanup);
@@ -73,6 +95,18 @@ describe('AdminPage', () => {
     expect(pestana('Bitácora')).not.toHaveAttribute('aria-current');
     expect(screen.getByText('Cuentas del personal (en el hub)')).toBeInTheDocument();
     expect(screen.queryByText('Registros de auditoría')).not.toBeInTheDocument();
+  });
+
+  it('tiene cuatro pestañas y ninguna más: Usuarios, Bitácora, Aseguradoras y Anclaje', () => {
+    montar();
+
+    expect(navAdmin().getAllByRole('link')).toHaveLength(4);
+    for (const texto of ['Usuarios', 'Bitácora', 'Aseguradoras', 'Anclaje']) {
+      expect(navAdmin().getByRole('link', { name: new RegExp(`^${texto}`) })).toBeInTheDocument();
+    }
+    for (const fuera of ['Sistema', 'Seguridad', 'Catálogos']) {
+      expect(navAdmin().queryByRole('link', { name: new RegExp(fuera) })).not.toBeInTheDocument();
+    }
   });
 
   it('resume el hub con cifras reales y cada pestaña lleva su contador', () => {
@@ -121,5 +155,35 @@ describe('AdminPage', () => {
 
     expect(pestana('Usuarios')).toHaveAttribute('aria-current', 'page');
     expect(screen.getByText(/Cuentas del personal/)).toBeInTheDocument();
+  });
+});
+
+describe('AdminPage · anclaje', () => {
+  it('monta la salud del anclaje y los recibos de la cadena', () => {
+    montar('/admin?pestana=anclaje');
+
+    expect(pestana('Anclaje')).toHaveAttribute('aria-current', 'page');
+    expect(screen.getByText('Salud del anclaje')).toBeInTheDocument();
+    expect(screen.getByText('Recibos en la cadena')).toBeInTheDocument();
+  });
+
+  it('dice sus alertas en el texto de la píldora, no solo con color', () => {
+    vi.mocked(useIndicadores).mockReturnValue({
+      data: { recibos: { anclados: 8, enProceso: 1, fallidos: 2 } },
+    } as unknown as ReturnType<typeof useIndicadores>);
+    vi.mocked(useSaldoOperadora).mockReturnValue({
+      data: { disponible: true, pol: '10', umbralPol: '50', bajoUmbral: true },
+    } as unknown as ReturnType<typeof useSaldoOperadora>);
+    montar();
+
+    expect(screen.getByRole('link', { name: /^Anclaje/ })).toHaveAccessibleName(
+      /2 recibos fallidos · saldo bajo/,
+    );
+  });
+
+  it('sin alertas la píldora se llama solo «Anclaje»', () => {
+    montar();
+
+    expect(pestana('Anclaje')).toHaveAccessibleName('Anclaje');
   });
 });

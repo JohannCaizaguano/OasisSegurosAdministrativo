@@ -14,6 +14,7 @@ import { CarteraResumen } from './CarteraResumen';
 import { CifrasPanel } from './CifrasPanel';
 import { Cobranza } from './Cobranza';
 import { PorValidar } from './PorValidar';
+import { RegistroRapido } from './RegistroRapido';
 import { ProximasCuotas } from './ProximasCuotas';
 import { RecibosAnclaje } from './RecibosAnclaje';
 import { SaludAnclaje } from './SaludAnclaje';
@@ -113,6 +114,10 @@ export function PanelPersonal() {
           indiceInicial={2}
         />
       </div>
+
+      <Celda indice={1} className="lg:col-span-12">
+        <RegistroRapido />
+      </Celda>
 
       <Celda indice={1} className="lg:order-first lg:col-span-7">
         <Cobranza cobranza={datos.cobranza} />

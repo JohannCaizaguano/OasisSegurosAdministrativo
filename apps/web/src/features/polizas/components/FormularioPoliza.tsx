@@ -1,10 +1,12 @@
 import type { ActualizarPolizaInput, CrearPolizaInput, Poliza } from '@oasis/shared';
 import {
+  aCentavos,
   actualizarPolizaSchema,
   crearPolizaSchema,
   montoPositivoSchema,
   proponerPlanCuotas,
   sumarMontos,
+  type Cuota,
 } from '@oasis/shared';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useController, useForm, useWatch, type Control, type Resolver } from 'react-hook-form';
@@ -23,7 +25,7 @@ import {
 } from '@/components/ui/select';
 import { SelectorCliente } from '@/features/clientes/components/SelectorCliente';
 import { ApiError } from '@/lib/api-client';
-import { formatearFecha } from '@/lib/format';
+import { formatearFecha, formatearMoneda } from '@/lib/format';
 import { cn } from '@/lib/utils';
 
 import {
@@ -54,6 +56,8 @@ const MAX_TEXTO = 2000;
 
 const FECHA_ISO = /^\d{4}-\d{2}-\d{2}$/;
 
+type CuotaPrevista = PasoCuota & { valor: string; fechaVencimiento: string };
+
 /**
  * Plan que quedará al guardar (ADR-020, D13 de S4): una cuota sigue a la prima y al inicio; con N
  * cuotas se recalculan los valores con `proponerPlanCuotas` y se conservan sus fechas.
@@ -62,14 +66,19 @@ function planPrevisto(
   prima: string,
   fechaInicio: string,
   fechasActuales: string[],
-): PasoCuota[] | null {
+): CuotaPrevista[] | null {
   if (!montoPositivoSchema.safeParse(prima).success || !FECHA_ISO.test(fechaInicio)) {
     return null;
   }
   if (fechasActuales.length <= 1) {
     return [{ clave: 'c1', numero: 1, valor: sumarMontos([prima]), fechaVencimiento: fechaInicio }];
   }
-  const propuesta = proponerPlanCuotas(prima, fechasActuales.length, fechaInicio);
+  let propuesta: ReturnType<typeof proponerPlanCuotas>;
+  try {
+    propuesta = proponerPlanCuotas(prima, fechasActuales.length, fechaInicio);
+  } catch {
+    return null;
+  }
   if (propuesta.length !== fechasActuales.length) {
     return null;
   }
@@ -79,6 +88,30 @@ function planPrevisto(
     valor: cuota.valor,
     fechaVencimiento: fechasActuales[indice],
   }));
+}
+
+/** «12 cuotas de $100,00. La primera vence el 06/10/2026.» (DESIGN.md §Diálogos de alta). */
+function resumenPlan(cuotas: CuotaPrevista[]): string {
+  const [primera] = cuotas;
+  const ultima = cuotas[cuotas.length - 1];
+  const iguales = cuotas.every((cuota) => cuota.valor === primera.valor);
+  const monto = iguales
+    ? `${cuotas.length} ${cuotas.length === 1 ? 'cuota' : 'cuotas'} de ${formatearMoneda(primera.valor)}`
+    : `${cuotas.length} cuotas de ${formatearMoneda(primera.valor)} a ${formatearMoneda(ultima.valor)}`;
+  return `${monto}. La primera vence el ${formatearFecha(primera.fechaVencimiento)}.`;
+}
+
+/** RN-15: lo que el plan guardado suma frente a la prima, con el mensaje del dominio. */
+function mensajePlanDescuadrado(cuotas: readonly Cuota[], prima: string): string | null {
+  const suma = sumarMontos(cuotas.map((cuota) => cuota.valor));
+  return aCentavos(suma) === aCentavos(prima)
+    ? null
+    : `Las cuotas suman ${formatearMoneda(suma)} y la prima es ${formatearMoneda(prima)} (RN-15)`;
+}
+
+/** La prima escrita ya no es la guardada: al guardar, el API recalcula el plan. */
+function cambiaLaPrima(prima: string, escrita: string): boolean {
+  return !montoPositivoSchema.safeParse(escrita).success || aCentavos(escrita) !== aCentavos(prima);
 }
 
 /** «1 234 / 2 000»: el separador de miles es un espacio, como en los mensajes del esquema. */
@@ -136,7 +169,12 @@ function CampoCliente({ control, error }: { control: Control<DatosFormulario>; e
   const { field } = useController({ control, name: 'clienteId' });
 
   return (
-    <Campo id="poliza-cliente" label="Cliente" error={error}>
+    <Campo
+      id="poliza-cliente"
+      label="Cliente"
+      ayuda="Solo aparecen clientes activos."
+      error={error}
+    >
       {(atributos) => <SelectorCliente onChange={field.onChange} {...atributos} />}
     </Campo>
   );
@@ -197,6 +235,16 @@ export function FormularioPoliza({ poliza, alGuardar }: FormularioPolizaProps) {
     inicioEscrito,
     (cuotas.data ?? []).map((cuota) => cuota.fechaVencimiento),
   );
+  const resumen = plan ? resumenPlan(plan) : null;
+  // RN-15: si el plan guardado no suma la prima, se corrige cambiando la prima o el plan; no se
+  // envía una edición que lo dejaría descuadrado.
+  const errorPlan =
+    esEdicion &&
+    !cambiaLaPrima(poliza.primaTotal, primaEscrita) &&
+    cuotas.data &&
+    cuotas.data.length > 0
+      ? mensajePlanDescuadrado(cuotas.data, poliza.primaTotal)
+      : null;
   const vigencia =
     FECHA_ISO.test(inicioEscrito) && FECHA_ISO.test(finEscrito) && finEscrito > inicioEscrito
       ? `Vigencia de ${duracionVigencia(inicioEscrito, finEscrito)}, hasta el ${formatearFecha(finEscrito)}.`
@@ -247,6 +295,10 @@ export function FormularioPoliza({ poliza, alGuardar }: FormularioPolizaProps) {
     <form
       className="grid gap-4"
       onSubmit={formulario.handleSubmit((datos) => {
+        if (errorPlan) {
+          formulario.setFocus('primaTotal');
+          return;
+        }
         if (esEdicion) {
           const {
             numero,
@@ -280,7 +332,12 @@ export function FormularioPoliza({ poliza, alGuardar }: FormularioPolizaProps) {
         crear.mutate(datos as CrearPolizaInput, { onSuccess: alGuardar, onError: manejarError });
       })}
     >
-      <Campo id="poliza-numero" label="Número" error={errores.numero?.message}>
+      <Campo
+        id="poliza-numero"
+        label="Número"
+        ayuda="Tal como lo emite la aseguradora."
+        error={errores.numero?.message}
+      >
         {(atributos) => <Input {...atributos} {...formulario.register('numero')} />}
       </Campo>
 
@@ -288,7 +345,12 @@ export function FormularioPoliza({ poliza, alGuardar }: FormularioPolizaProps) {
         <CampoCliente control={formulario.control} error={errores.clienteId?.message} />
       )}
 
-      <Campo id="poliza-aseguradora" label="Aseguradora" error={errores.aseguradoraId?.message}>
+      <Campo
+        id="poliza-aseguradora"
+        label="Aseguradora"
+        ayuda="Solo las aseguradoras del catálogo."
+        error={errores.aseguradoraId?.message}
+      >
         {(atributos) => (
           <Select value={campoAseguradora.value} onValueChange={campoAseguradora.onChange}>
             <SelectTrigger {...atributos}>
@@ -305,7 +367,12 @@ export function FormularioPoliza({ poliza, alGuardar }: FormularioPolizaProps) {
         )}
       </Campo>
 
-      <Campo id="poliza-ramo" label="Ramo" error={errores.ramoId?.message}>
+      <Campo
+        id="poliza-ramo"
+        label="Ramo"
+        ayuda="Solo los ramos activos del catálogo."
+        error={errores.ramoId?.message}
+      >
         {(atributos) => (
           <Select value={campoRamo.value} onValueChange={campoRamo.onChange}>
             <SelectTrigger {...atributos}>
@@ -326,7 +393,11 @@ export function FormularioPoliza({ poliza, alGuardar }: FormularioPolizaProps) {
         id="poliza-prima"
         label="Prima total"
         error={errores.primaTotal?.message}
-        ayuda={bloqueoPrima ? AYUDA_PRIMA_BLOQUEADA : undefined}
+        ayuda={
+          bloqueoPrima
+            ? AYUDA_PRIMA_BLOQUEADA
+            : 'En dólares, con punto decimal. Con varias cuotas, el plan se recalcula.'
+        }
       >
         {(atributos) => (
           <Input
@@ -351,13 +422,19 @@ export function FormularioPoliza({ poliza, alGuardar }: FormularioPolizaProps) {
         <Campo
           id="poliza-fecha-inicio"
           label="Fecha de inicio"
+          ayuda="El plan de cuotas empieza a contar desde aquí."
           error={errores.fechaInicio?.message}
         >
           {(atributos) => (
             <Input {...atributos} type="date" {...formulario.register('fechaInicio')} />
           )}
         </Campo>
-        <Campo id="poliza-fecha-fin" label="Fecha de fin" error={errores.fechaFin?.message}>
+        <Campo
+          id="poliza-fecha-fin"
+          label="Fecha de fin"
+          ayuda="Debe ser posterior a la fecha de inicio."
+          error={errores.fechaFin?.message}
+        >
           {(atributos) => <Input {...atributos} type="date" {...formulario.register('fechaFin')} />}
         </Campo>
       </div>
@@ -373,6 +450,7 @@ export function FormularioPoliza({ poliza, alGuardar }: FormularioPolizaProps) {
                 ? 'Nace con una cuota por la prima'
                 : `Plan de ${plan.length} cuotas`}
             </h3>
+            {resumen ? <p className="cifra text-label font-semibold">{resumen}</p> : null}
             {vigencia ? <p className="text-caption text-muted-foreground">{vigencia}</p> : null}
           </div>
           <LineaCuotas etiqueta="Plan de cuotas previsto" pasos={plan} />
@@ -392,8 +470,17 @@ export function FormularioPoliza({ poliza, alGuardar }: FormularioPolizaProps) {
         error={errores.condiciones?.message}
       />
 
+      {errorPlan ? (
+        <p
+          role="alert"
+          className="rounded-md bg-estado-error-fondo px-3.5 py-3 text-label font-medium text-estado-error"
+        >
+          {errorPlan}
+        </p>
+      ) : null}
+
       <DialogFooter>
-        <Button type="submit" disabled={enviando} data-testid="boton-guardar-poliza">
+        <Button type="submit" disabled={enviando || !!errorPlan} data-testid="boton-guardar-poliza">
           {enviando ? 'Guardando…' : esEdicion ? 'Guardar cambios' : 'Registrar póliza'}
         </Button>
       </DialogFooter>

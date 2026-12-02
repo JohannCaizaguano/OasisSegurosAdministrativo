@@ -3,7 +3,10 @@
 Diseño final aprobado el 05/11/2026 ([ADR-030](../adr/ADR-030-colores-alineados-con-la-landing.md) y
 [ADR-031](../adr/ADR-031-diseno-final-claroscuro-v2.md)). Parte de Claroscuro
 ([ADR-019](../adr/ADR-019-diseno-interfaz-claroscuro.md)) y suma la paleta de la landing, el botón
-principal en tinta y los patrones de lista, ventana modal, cuenta y sistema.
+principal en tinta y los patrones de lista y de detalle, las ventanas, la cuenta y el sistema. El
+02/12/2026 el autor fijó la página propia para cliente, póliza, pago y recibo
+([ADR-034](../adr/ADR-034-paginas-de-detalle-y-ventanas.md)): la ventana queda para las acciones
+cortas, los formularios y las vistas rápidas.
 
 > **Estado: sin implementar.** La SPA sigue con el diseño del S4. Llevarla a este diseño es una
 > **fase de diseño del S5** que se planifica aparte. Este directorio deja todo listo para ese plan:
@@ -114,7 +117,7 @@ trabajo ni estimaciones.
 | `FranjaCifras`                    | La cifra «Por validar» del inicio filtra Pagos                               | Franja de tres o cuatro cifras que filtran cada lista, con la de noche para lo que pide acción.                                                                                           |
 | `ListaDatos` y celdas             | `TablaDatos` con `RamoEtiqueta`, sin avatar ni plazo                         | Barra de lista, celda de identidad con avatar, `RamosApilados`, plazo en texto y «En mora» junto al estado.                                                                               |
 | `Paginacion`                      | `TablaDatos` con Anterior y Siguiente                                        | Números de página, «Mostrando a–b de n» y 8 filas por página en todas las listas.                                                                                                         |
-| `VentanaDetalle`                  | `PolizaDetallePage`, ficha en página y `PlanCuotasDialog`                    | Ventana modal de cliente y póliza con actividad (`LineaTiempo`) y cuotas.                                                                                                                 |
+| `PaginaDetalle`                   | `ClienteDetallePage`, `PolizaDetallePage` y `PlanCuotasDialog`               | Página por entidad (cliente, póliza, pago y recibo) con actividad (`LineaTiempo`), cuotas, pagos y vista rápida; `Migas` y «Volver» en el `Encabezado`.                                   |
 | `DialogoCliente`, `DialogoPoliza` | `FormularioCliente` y `FormularioPoliza`                                     | Diálogos con ayuda de campo, validación de cédula o RUC y vista previa del plan de cuotas.                                                                                                |
 | `RegistroRapido`                  | `FormularioPago` en su propia página                                         | Bloque en Inicio; la página completa sigue para adjuntar comprobante.                                                                                                                     |
 | `MiCuenta`, `SesionesAbiertas`    | `CambiarContrasenaPage` (primer ingreso)                                     | Página de cuenta con datos, contraseña con requisitos en vivo, segundo factor y sesiones.                                                                                                 |
@@ -125,17 +128,17 @@ trabajo ni estimaciones.
 
 Cada pantalla tiene su captura en `pdf/capturas/proto-*.jpg` y su página en el PDF.
 
-| Pantalla                 | Hoy                                 | Diseño final                                                        | Historia o sprint     |
-| ------------------------ | ----------------------------------- | ------------------------------------------------------------------- | --------------------- |
-| Ingreso y recuperación   | Ingreso; recuperar es un enlace     | Pie legal, recuperar con un paso real, bloqueo tras 5 intentos      | HU-01, HU-31 (S7)     |
-| Inicio del personal      | Cifras y últimos recibos            | Cabecera, registro rápido, por validar y vencimientos de la semana  | HU-30 (S8), HU-38     |
-| Clientes                 | Lista con formulario                | Franja, lista con identidad, ventana modal y diálogo de alta        | HU-07 a HU-10         |
-| Pólizas                  | Lista y página de detalle           | Franja, lista con plazo, ventana modal con cuotas y diálogo de alta | HU-12 a HU-14         |
-| Pagos y Cartera          | Lista con filtros en la URL         | Franja de cifras, buscador, paginación por números                  | HU-20, HU-38          |
-| Recibos                  | Lista y verificación                | Franja por estado, buscador y verificador arriba                    | HU-24, HU-28          |
-| Mi cuenta                | Solo el primer cambio de contraseña | Datos, contraseña, segundo factor y sesiones                        | HU-06, HU-52, ADR-027 |
-| Administración · Sistema | No existe                           | Servicios, tareas programadas, recordatorios (propuesta)            | HU-37, HU-40 (S9)     |
-| Portal · Cuenta          | Solo «Cerrar sesión»                | Mis datos y Cambiar contraseña                                      | HU-47, HU-29          |
+| Pantalla                 | Hoy                                 | Diseño final                                                       | Historia o sprint     |
+| ------------------------ | ----------------------------------- | ------------------------------------------------------------------ | --------------------- |
+| Ingreso y recuperación   | Ingreso; recuperar es un enlace     | Pie legal, recuperar con un paso real, bloqueo tras 5 intentos     | HU-01, HU-31 (S7)     |
+| Inicio del personal      | Cifras y últimos recibos            | Cabecera, registro rápido, por validar y vencimientos de la semana | HU-30 (S8), HU-38     |
+| Clientes                 | Lista con formulario                | Franja, lista con identidad, página de detalle y diálogo de alta   | HU-07 a HU-10         |
+| Pólizas                  | Lista y página de detalle           | Franja, lista con plazo, página con cuotas y diálogo de alta       | HU-12 a HU-14         |
+| Pagos y Cartera          | Lista con filtros en la URL         | Franja de cifras, buscador, paginación y detalle de pago en página | HU-20, HU-38          |
+| Recibos                  | Lista y verificación                | Franja por estado, buscador y verificador arriba                   | HU-24, HU-28          |
+| Mi cuenta                | Solo el primer cambio de contraseña | Datos, contraseña, segundo factor y sesiones                       | HU-06, HU-52, ADR-027 |
+| Administración · Sistema | No existe                           | Servicios, tareas programadas, recordatorios (propuesta)           | HU-37, HU-40 (S9)     |
+| Portal · Cuenta          | Solo «Cerrar sesión»                | Mis datos y Cambiar contraseña                                     | HU-47, HU-29          |
 
 ### 4. Brechas de API y datos
 
@@ -161,10 +164,14 @@ Lo que el prototipo muestra y el API o el esquema no tienen hoy. Cada punto se c
 - Sin selección múltiple, sin «Siniestros» y sin recordatorios por SMS.
 - «Exportar» y los recordatorios van marcados como propuesta hasta confirmar su historia.
 - El hueso `#f0efed` se queda como fondo de trabajo aunque la landing use blanco (ADR-030).
-- La ventana modal reemplaza a la hoja lateral (ADR-031).
+- Cliente, póliza, pago y recibo se leen en página propia; la ventana queda para las acciones
+  cortas, los formularios y las vistas rápidas, y la hoja lateral del pago se retira
+  ([ADR-034](../adr/ADR-034-paginas-de-detalle-y-ventanas.md), que ajusta el ADR-031).
 
 ### 6. Verificación que habrá que ajustar
 
+- Las pruebas de navegación cuentan con las páginas de detalle (`/clientes/:id`, `/polizas/:id`,
+  `/pagos/:id`, `/recibos/:id`) y su «Volver»; la hoja `DetallePagoSheet` ya no existe.
 - `apps/web/e2e/diseno.spec.ts`: el arreglo `PANTALLAS` suma Clientes, Pólizas, Mi cuenta y Sistema;
   axe `wcag2a`/`wcag2aa` con la paleta nueva; objetivos de 44 × 44 px en el portal.
 - Pruebas de Vitest de `Button`, `RielPersonal`, `AppLayout` y las listas, que hoy miran clases.

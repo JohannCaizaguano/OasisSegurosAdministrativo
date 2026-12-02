@@ -1,11 +1,4 @@
-import type {
-  Cliente,
-  Pago,
-  PagoDetalle,
-  Poliza,
-  RespuestaPaginada,
-  ValidarPagoResponse,
-} from '@oasis/shared';
+import type { Cliente, Pago, Poliza, RespuestaPaginada, ValidarPagoResponse } from '@oasis/shared';
 import { MOTIVOS_RECHAZO_FRECUENTES } from '@oasis/shared';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
@@ -410,33 +403,15 @@ describe('PagosPage — filtros y detalle (HU-20, HU-36)', () => {
     expect(screen.getByTestId('ubicacion')).toHaveTextContent(`clienteId=${CLIENTE_ID}`);
   });
 
-  it('el detalle muestra las aplicaciones por cuota y enlaza el recibo', async () => {
-    const detalle: PagoDetalle = {
-      ...PAGO,
-      monto: '160.00',
-      estado: 'VALIDADO',
-      validadoEn: '2026-10-21T15:00:00.000Z',
-      aplicaciones: [
-        { cuotaNumero: 1, monto: '120.00' },
-        { cuotaNumero: 2, monto: '40.00' },
-      ],
-      recibo: { id: RECIBO_ID, codigo: 'RC-0A1B2C3D4E5F', estado: 'ANCLADO' },
-    };
-    vi.mocked(pagosApi.obtener).mockResolvedValue(detalle);
+  it('la fila del pago navega a su página, sin abrir una hoja lateral', async () => {
     montar();
 
-    fireEvent.click(await screen.findByRole('button', { name: 'Ver detalle del pago DB-0009' }));
-    const hoja = await screen.findByRole('dialog', { name: 'Detalle del pago' });
+    fireEvent.click(await screen.findByRole('link', { name: 'Ver detalle del pago DB-0009' }));
 
-    const aplicaciones = await within(hoja).findByRole('list', { name: 'Aplicación a cuotas' });
-    const items = within(aplicaciones).getAllByRole('listitem');
-    expect(items[0]).toHaveTextContent(/Cuota 1.*\$120,00/);
-    expect(items[1]).toHaveTextContent(/Cuota 2.*\$40,00/);
-    expect(within(hoja).getByRole('link', { name: /RC-0A1B2C3D4E5F/ })).toHaveAttribute(
-      'href',
-      `/recibos/${RECIBO_ID}`,
+    await waitFor(() =>
+      expect(screen.getByTestId('ubicacion')).toHaveTextContent(`/pagos/${PAGO.id}`),
     );
-    expect(pagosApi.obtener).toHaveBeenCalledWith(PAGO.id);
+    expect(screen.queryByRole('dialog', { name: 'Detalle del pago' })).not.toBeInTheDocument();
   });
 });
 
@@ -459,13 +434,16 @@ describe('PagosPage — contexto para decidir', () => {
     expect(espera).toHaveAttribute('data-demorado', 'true');
   });
 
-  it('desde el detalle, «Validar» abre la mesa de validación del mismo pago', async () => {
-    vi.mocked(pagosApi.obtener).mockResolvedValue({ ...PAGO, aplicaciones: [], recibo: null });
+  it('la acción «Ver» del menú del teléfono navega a la página del pago', async () => {
     montar();
-    fireEvent.click(await screen.findByRole('button', { name: 'Ver detalle del pago DB-0009' }));
-    const hoja = await screen.findByRole('dialog', { name: 'Detalle del pago' });
-    fireEvent.click(await within(hoja).findByRole('button', { name: 'Validar' }));
-    expect(await screen.findByRole('dialog', { name: 'Validar pago' })).toBeInTheDocument();
+    const disparador = await screen.findByTestId(`menu-acciones-pago-${PAGO.id}`);
+    fireEvent.pointerDown(disparador, { button: 0 });
+    fireEvent.click(disparador);
+    fireEvent.click(await screen.findByRole('menuitem', { name: 'Ver' }));
+
+    await waitFor(() =>
+      expect(screen.getByTestId('ubicacion')).toHaveTextContent(`/pagos/${PAGO.id}`),
+    );
   });
 });
 
@@ -562,7 +540,7 @@ describe('PagosPage — acciones y monto en el teléfono (D2)', () => {
     fireEvent.click(disparador);
 
     const items = await screen.findAllByRole('menuitem');
-    expect(items.map((item) => item.textContent)).toEqual(['Revisar', 'Validar', 'Rechazar']);
+    expect(items.map((item) => item.textContent)).toEqual(['Ver', 'Validar', 'Rechazar']);
 
     fireEvent.click(screen.getByTestId(`menu-validar-${PAGO.id}`));
 

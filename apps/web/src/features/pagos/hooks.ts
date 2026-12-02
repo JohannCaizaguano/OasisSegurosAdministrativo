@@ -36,12 +36,14 @@ export function usePagosPorValidar(habilitada: boolean) {
   });
 }
 
-export function useCrearPago() {
+export function useCrearPago({ silencioso = false }: { silencioso?: boolean } = {}) {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: (datos: CrearPagoInput) => pagosApi.crear(datos),
     onSuccess: (pago) => {
-      toast.success(pago.referencia ? `Pago ${pago.referencia} registrado` : 'Pago registrado');
+      if (!silencioso) {
+        toast.success(pago.referencia ? `Pago ${pago.referencia} registrado` : 'Pago registrado');
+      }
       void queryClient.invalidateQueries({ queryKey: ['pagos'] });
       void queryClient.invalidateQueries({ queryKey: ['indicadores'] });
     },

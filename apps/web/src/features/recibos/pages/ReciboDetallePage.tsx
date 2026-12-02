@@ -1,10 +1,12 @@
 import type { ReciboDetalle } from '@oasis/shared';
-import { ChevronDown, Printer, RotateCcw } from 'lucide-react';
+import { ChevronDown, Printer, Receipt, RotateCcw } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { Link, useParams } from 'react-router-dom';
 
 import { AvisoError } from '@/components/DataState';
 import { EstadoInsignia } from '@/components/EstadoInsignia';
+import { BotonVolver } from '@/components/layout/BotonVolver';
+import { Encabezado } from '@/components/layout/Encabezado';
 import { Migas } from '@/components/layout/Migas';
 import {
   AlertDialog,
@@ -122,10 +124,7 @@ export function ReciboDetallePage() {
   if (consulta.isError || !recibo) {
     return (
       <div className="grid gap-4">
-        {/* Desde 1024 px las migas las pinta la cabecera. */}
-        <div className="lg:hidden">
-          <Migas anterior={RECIBOS} actual="Recibo" />
-        </div>
+        <Migas anterior={RECIBOS} actual="Recibo" />
         <AvisoError error={consulta.error} alReintentar={() => void consulta.refetch()} />
       </div>
     );
@@ -133,44 +132,44 @@ export function ReciboDetallePage() {
 
   return (
     <div className="grid gap-5">
-      <div className="grid gap-3">
-        {/* Desde 1024 px las migas las pinta la cabecera. */}
-        <div className="lg:hidden">
-          <Migas anterior={RECIBOS} actual={recibo.codigo} />
-        </div>
-        {/* Cabecera de noche: el código y su estado, lo que se viene a comprobar. */}
-        <header
-          data-superficie="noche"
-          className="grid animate-panel gap-4 rounded-xl bg-sidebar bg-[image:var(--night-glow)] p-5 text-sidebar-foreground shadow-noche riel:p-6"
-        >
-          <div className="flex flex-wrap items-start justify-between gap-4">
-            <div className="grid min-w-0 gap-1.5">
-              <h1 className="grid gap-0.5">
-                <span className="text-label font-semibold text-sidebar-muted">Recibo</span>{' '}
-                <span className="font-mono text-headline-movil font-bold break-all riel:text-headline">
-                  {recibo.codigo}
-                </span>
-              </h1>
-              <p className="text-label text-sidebar-muted">
-                Póliza <span className="cifra text-sidebar-foreground">{recibo.numeroPoliza}</span>{' '}
-                · emitido el <span className="cifra">{formatearFecha(recibo.creadoEn)}</span>
-              </p>
-            </div>
-            <EstadoInsignia dominio="recibo" estado={recibo.estado} data-testid="estado-recibo" />
-          </div>
-          <div className="flex flex-wrap gap-2.5">
-            <Button
-              asChild
-              variant="secondary"
-              className="bg-transparent text-sidebar-foreground shadow-[inset_0_0_0_1px_var(--sidebar-muted)] hover:bg-sidebar-accent max-riel:flex-1"
-            >
-              <Link viewTransition to={`/recibos/${recibo.id}/imprimir`}>
-                <Printer aria-hidden="true" /> Imprimir
-              </Link>
-            </Button>
-          </div>
-        </header>
+      {/* Desde 1024 px las migas las pinta la cabecera. */}
+      <div className="lg:hidden">
+        <Migas anterior={RECIBOS} actual={recibo.codigo} />
       </div>
+
+      <Encabezado
+        titulo={`Recibo ${recibo.codigo}`}
+        icono={Receipt}
+        meta={
+          <>
+            Póliza <span className="cifra">{recibo.numeroPoliza}</span> · emitido el{' '}
+            <span className="cifra">{formatearFecha(recibo.creadoEn)}</span>
+          </>
+        }
+      >
+        <div>
+          <BotonVolver a="/recibos" />
+        </div>
+        <Button asChild variant="secondary">
+          <Link viewTransition to={`/recibos/${recibo.id}/imprimir`}>
+            <Printer aria-hidden="true" /> Imprimir
+          </Link>
+        </Button>
+      </Encabezado>
+
+      {/* Resumen de noche: el código y su estado, lo que se viene a comprobar. */}
+      <header
+        data-superficie="noche"
+        className="flex flex-wrap items-center justify-between gap-4 rounded-xl bg-sidebar bg-[image:var(--night-glow)] p-5 text-sidebar-foreground shadow-noche riel:p-6"
+      >
+        <p className="grid min-w-0 gap-0.5">
+          <span className="text-label font-semibold text-sidebar-muted">Recibo</span>{' '}
+          <span className="font-mono text-headline-movil font-bold break-all riel:text-headline">
+            {recibo.codigo}
+          </span>
+        </p>
+        <EstadoInsignia dominio="recibo" estado={recibo.estado} data-testid="estado-recibo" />
+      </header>
 
       <div className="grid gap-4 lg:grid-cols-[2fr_1fr]">
         <div className="grid min-w-0 content-start gap-4">

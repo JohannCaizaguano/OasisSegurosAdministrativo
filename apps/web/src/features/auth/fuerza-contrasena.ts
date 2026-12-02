@@ -1,14 +1,17 @@
 export interface Requisito {
-  clave: 'minimo' | 'largo' | 'mayusculas' | 'numero';
+  clave: 'largo' | 'mayusculas' | 'numero';
   texto: string;
   cumple: boolean;
 }
 
 const ETIQUETAS = ['Sin escribir', 'Débil', 'Aceptable', 'Buena', 'Fuerte'] as const;
 
+/** Desde aquí la contraseña se considera «Fuerte» aunque ya cumpla los tres requisitos. */
+const LARGO_FUERTE = 16;
+
 /**
- * Requisitos marcados en vivo (DESIGN.md §Mi cuenta). El API solo exige 8 caracteres
- * (`contrasenaSchema`); los demás son recomendaciones que suben el nivel del medidor.
+ * Requisitos de DESIGN.md §Mi cuenta, los tres obligatorios en la interfaz. El API solo exige 8
+ * caracteres (`contrasenaSchema`): la pantalla es más estricta y el medidor sube con la longitud.
  */
 export function evaluarContrasena(valor: string): {
   requisitos: Requisito[];
@@ -16,7 +19,6 @@ export function evaluarContrasena(valor: string): {
   etiqueta: (typeof ETIQUETAS)[number];
 } {
   const requisitos: Requisito[] = [
-    { clave: 'minimo', texto: 'Al menos 8 caracteres (obligatorio)', cumple: valor.length >= 8 },
     { clave: 'largo', texto: '12 caracteres o más', cumple: valor.length >= 12 },
     {
       clave: 'mayusculas',
@@ -26,7 +28,18 @@ export function evaluarContrasena(valor: string): {
     { clave: 'numero', texto: 'Un número', cumple: /\d/.test(valor) },
   ];
   const cumplidos = requisitos.filter(({ cumple }) => cumple).length;
-  // Sin el mínimo, la contraseña no se acepta: por muchos requisitos que cumpla, es débil.
-  const nivel = (valor === '' ? 0 : requisitos[0]?.cumple ? cumplidos : 1) as 0 | 1 | 2 | 3 | 4;
+  // Sin los 12 caracteres no pasa de «Débil»; con las tres clases, una contraseña larga sube uno más.
+  const nivel = (
+    valor === ''
+      ? 0
+      : !requisitos[0]?.cumple
+        ? 1
+        : cumplidos + (valor.length >= LARGO_FUERTE ? 1 : 0)
+  ) as 0 | 1 | 2 | 3 | 4;
   return { requisitos, nivel, etiqueta: ETIQUETAS[nivel] };
+}
+
+/** Los requisitos que aún faltan: el formulario no deja cambiar la contraseña hasta cumplirlos. */
+export function requisitosPendientes(valor: string): Requisito[] {
+  return evaluarContrasena(valor).requisitos.filter(({ cumple }) => !cumple);
 }

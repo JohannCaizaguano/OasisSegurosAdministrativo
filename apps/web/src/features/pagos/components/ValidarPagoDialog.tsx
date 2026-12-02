@@ -21,7 +21,7 @@ import { formatearMoneda } from '@/lib/format';
 import { cn } from '@/lib/utils';
 
 import { useVistaPrevia } from '../hooks';
-import { HojaPago } from './DetallePagoSheet';
+import { HojaPago } from './HojaPago';
 import { AvisoVistaPrevia } from './VistaPreviaCuotas';
 
 type Resultado = 'ok' | 'falla' | 'espera';

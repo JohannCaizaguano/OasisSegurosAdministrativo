@@ -1,11 +1,12 @@
 import type { Aseguradora } from '@oasis/shared';
-import { FileText, MoreHorizontal, Pencil, Plus } from 'lucide-react';
-import { useDeferredValue, useState, type CSSProperties } from 'react';
+import { MoreHorizontal, Pencil, Plus } from 'lucide-react';
+import { useDeferredValue, useState } from 'react';
 
 import { CampoBusqueda } from '@/components/CampoBusqueda';
-import { AvisoError, AvisoVacio } from '@/components/DataState';
-import { Encabezado } from '@/components/layout/Encabezado';
+import { AvisoError, AvisoVacio, EsqueletoTabla } from '@/components/DataState';
+import { ListaDatos, type ColumnaLista, type FilaLista } from '@/components/ListaDatos';
 import { Paginacion } from '@/components/Paginacion';
+import { Encabezado } from '@/components/layout/Encabezado';
 import { Button } from '@/components/ui/button';
 import {
   Dialog,
@@ -39,104 +40,18 @@ function monograma(nombre: string): string {
   return (palabras[0] ?? nombre).slice(0, 2).toUpperCase();
 }
 
-interface TarjetaProps {
-  aseguradora: Aseguradora;
-  indice: number;
-  segmento?: { polizas: number; primaVigente: string; pendiente: string };
-  cargandoSegmento: boolean;
-  alEditar?: () => void;
-}
+const COLUMNAS: ColumnaLista[] = [
+  { clave: 'cartera', encabezado: 'Cartera vigente', oculta: 'medio' },
+  { clave: 'prima', encabezado: 'Prima vigente', oculta: 'medio', alineacion: 'derecha' },
+  { clave: 'pendiente', encabezado: 'Pendiente', oculta: 'angosta', alineacion: 'derecha' },
+  { clave: 'desde', encabezado: 'Desde', oculta: 'escritorio' },
+  { clave: 'acciones', encabezado: 'Acciones', alineacion: 'derecha' },
+];
 
-function TarjetaAseguradora({
-  aseguradora,
-  indice,
-  segmento,
-  cargandoSegmento,
-  alEditar,
-}: TarjetaProps) {
-  const polizas = segmento?.polizas ?? 0;
-  return (
-    <li style={{ '--i': indice } as CSSProperties} className="animate-fila escalonado">
-      <article
-        aria-label={aseguradora.nombre}
-        className="group grid h-full gap-4 rounded-lg bg-card p-4 shadow-sm tarjeta-interactiva"
-      >
-        <div className="flex items-start gap-3">
-          <span
-            aria-hidden="true"
-            className="grid size-12 shrink-0 place-items-center rounded-md bg-sidebar font-heading text-title font-bold text-sidebar-primary shadow-noche"
-          >
-            {monograma(aseguradora.nombre)}
-          </span>
-          <div className="grid min-w-0 flex-1 gap-0.5">
-            <h3 className="text-label font-bold text-balance break-words">{aseguradora.nombre}</h3>
-            <p className="text-caption text-muted-foreground">
-              RUC <span className="cifra text-foreground">{aseguradora.ruc}</span>
-            </p>
-          </div>
-          {alEditar ? (
-            <DropdownMenu>
-              <DropdownMenuTrigger asChild>
-                <Button
-                  variant="quiet"
-                  size="icon"
-                  aria-label={`Acciones de ${aseguradora.nombre}`}
-                  data-testid={`menu-aseguradora-${aseguradora.id}`}
-                  className="-mt-1 -mr-1 shrink-0 bg-transparent hover:bg-secondary"
-                >
-                  <MoreHorizontal aria-hidden="true" />
-                </Button>
-              </DropdownMenuTrigger>
-              <DropdownMenuContent align="end">
-                <DropdownMenuItem onSelect={alEditar}>
-                  <Pencil aria-hidden="true" />
-                  Editar
-                </DropdownMenuItem>
-              </DropdownMenuContent>
-            </DropdownMenu>
-          ) : null}
-        </div>
-
-        <dl className="grid grid-cols-2 gap-3 border-t border-border pt-3">
-          <div className="grid gap-0.5">
-            <dt className="text-caption text-muted-foreground">Cartera vigente</dt>
-            <dd className="flex items-center gap-1.5 text-label font-semibold">
-              <FileText aria-hidden="true" className="size-4 shrink-0 text-muted-foreground" />
-              {cargandoSegmento ? (
-                <Skeleton className="h-4 w-20" />
-              ) : (
-                <span>
-                  <span className="cifra">{polizas}</span>{' '}
-                  {polizas === 1 ? 'póliza vigente' : 'pólizas vigentes'}
-                </span>
-              )}
-            </dd>
-          </div>
-          <div className="grid gap-0.5 text-right">
-            <dt className="text-caption text-muted-foreground">Prima vigente</dt>
-            <dd className="cifra text-label font-semibold">
-              {cargandoSegmento ? (
-                <Skeleton className="ml-auto h-4 w-16" />
-              ) : (
-                formatearMoneda(segmento?.primaVigente ?? '0')
-              )}
-            </dd>
-          </div>
-        </dl>
-        <p className="-mt-1 flex flex-wrap justify-between gap-x-3 gap-y-1 text-caption text-muted-foreground">
-          <span>
-            Pendiente{' '}
-            <span className="cifra font-semibold text-foreground">
-              {formatearMoneda(segmento?.pendiente ?? '0')}
-            </span>
-          </span>
-          <span>
-            Desde <span className="cifra">{formatearSoloFecha(aseguradora.createdAt)}</span>
-          </span>
-        </p>
-      </article>
-    </li>
-  );
+interface Segmento {
+  polizas: number;
+  primaVigente: string;
+  pendiente: string;
 }
 
 export function AseguradorasPage({ incrustada = false }: { incrustada?: boolean }) {
@@ -168,6 +83,72 @@ export function AseguradorasPage({ incrustada = false }: { incrustada?: boolean 
       Nueva aseguradora
     </Button>
   ) : null;
+
+  /** Cartera y prima llegan de los indicadores; mientras tanto, la casilla se rellena sola. */
+  function cifraSegmento(segmento: Segmento | undefined, cifra: (s: Segmento) => string) {
+    if (indicadores.isLoading) {
+      return <Skeleton className="h-4 w-20" />;
+    }
+    return <span className="cifra">{segmento ? cifra(segmento) : '—'}</span>;
+  }
+
+  const filas: FilaLista[] = aseguradoras.map((aseguradora) => {
+    const segmento = segmentos.get(aseguradora.id);
+    return {
+      id: aseguradora.id,
+      identidad: {
+        avatar: { texto: monograma(aseguradora.nombre), forma: 'cuadrado' },
+        titulo: aseguradora.nombre,
+        tituloTexto: aseguradora.nombre,
+        apoyo: (
+          <>
+            RUC <span className="cifra">{aseguradora.ruc}</span>
+          </>
+        ),
+      },
+      // El teléfono conserva la cartera: es lo que se consulta de una aseguradora.
+      resumen: (
+        <span className="flex flex-wrap items-center gap-x-2.5 gap-y-1">
+          <span>
+            <span className="cifra">{segmento?.polizas ?? 0}</span>{' '}
+            {(segmento?.polizas ?? 0) === 1 ? 'póliza' : 'pólizas'} ·{' '}
+            {formatearMoneda(segmento?.primaVigente ?? '0')}
+          </span>
+        </span>
+      ),
+      celdas: [
+        <span className="whitespace-nowrap">
+          {cifraSegmento(segmento, (s) => String(s.polizas))}{' '}
+          {(segmento?.polizas ?? 0) === 1 ? 'póliza vigente' : 'pólizas vigentes'}
+        </span>,
+        cifraSegmento(segmento, (s) => formatearMoneda(s.primaVigente)),
+        cifraSegmento(segmento, (s) => formatearMoneda(s.pendiente)),
+        <span className="cifra text-caption text-muted-foreground">
+          {formatearSoloFecha(aseguradora.createdAt)}
+        </span>,
+        esAdmin ? (
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <Button
+                variant="quiet"
+                size="icon"
+                aria-label={`Acciones de ${aseguradora.nombre}`}
+                data-testid={`menu-aseguradora-${aseguradora.id}`}
+              >
+                <MoreHorizontal aria-hidden="true" />
+              </Button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end">
+              <DropdownMenuItem onSelect={() => abrirFormulario(aseguradora)}>
+                <Pencil aria-hidden="true" />
+                Editar
+              </DropdownMenuItem>
+            </DropdownMenuContent>
+          </DropdownMenu>
+        ) : null,
+      ],
+    };
+  });
 
   return (
     <div className="grid gap-5">
@@ -207,28 +188,12 @@ export function AseguradorasPage({ incrustada = false }: { incrustada?: boolean 
         </div>
       </div>
 
-      {consulta.isLoading ? (
-        <ul
-          aria-hidden="true"
-          className="grid gap-3 [grid-template-columns:repeat(auto-fill,minmax(min(100%,280px),1fr))]"
-        >
-          {Array.from({ length: 6 }, (_, indice) => (
-            <li key={indice} className="grid gap-4 rounded-lg bg-card p-4 shadow-sm">
-              <div className="flex gap-3">
-                <Skeleton className="size-12 rounded-md" />
-                <div className="grid flex-1 gap-2">
-                  <Skeleton className="h-4 w-3/4" />
-                  <Skeleton className="h-3 w-1/2" />
-                </div>
-              </div>
-              <Skeleton className="h-10 w-full" />
-            </li>
-          ))}
-        </ul>
-      ) : consulta.error ? (
-        <AvisoError error={consulta.error} alReintentar={() => void consulta.refetch()} />
-      ) : aseguradoras.length === 0 ? (
-        <div className="rounded-lg bg-card shadow-sm">
+      <div className="rounded-lg bg-card p-3 shadow-sm riel:px-5 riel:py-4">
+        {consulta.isLoading ? (
+          <EsqueletoTabla />
+        ) : consulta.error ? (
+          <AvisoError error={consulta.error} alReintentar={() => void consulta.refetch()} />
+        ) : filas.length === 0 ? (
           <AvisoVacio
             descripcion={q ? 'Revise el nombre o el RUC escrito.' : undefined}
             accion={
@@ -243,24 +208,10 @@ export function AseguradorasPage({ incrustada = false }: { incrustada?: boolean 
               ? 'No hay aseguradoras que coincidan con la búsqueda'
               : 'Sin aseguradoras registradas'}
           </AvisoVacio>
-        </div>
-      ) : (
-        <ul
-          aria-label="Aseguradoras"
-          className="grid gap-3 [grid-template-columns:repeat(auto-fill,minmax(min(100%,280px),1fr))]"
-        >
-          {aseguradoras.map((aseguradora, indice) => (
-            <TarjetaAseguradora
-              key={aseguradora.id}
-              aseguradora={aseguradora}
-              indice={indice}
-              segmento={segmentos.get(aseguradora.id)}
-              cargandoSegmento={indicadores.isLoading}
-              alEditar={esAdmin ? () => abrirFormulario(aseguradora) : undefined}
-            />
-          ))}
-        </ul>
-      )}
+        ) : (
+          <ListaDatos columnas={COLUMNAS} filas={filas} etiqueta="Aseguradoras" />
+        )}
+      </div>
 
       {meta && meta.totalPages > 1 && (
         <Paginacion

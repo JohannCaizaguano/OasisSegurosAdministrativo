@@ -1,6 +1,5 @@
 import type { Cliente, Poliza } from '@oasis/shared';
 import type { CSSProperties } from 'react';
-import { Link } from 'react-router-dom';
 
 import { EstadoInsignia } from '@/components/EstadoInsignia';
 import { Plazo } from '@/components/Plazo';
@@ -34,47 +33,59 @@ export function PolizasEnFila({ cliente }: { cliente: Cliente }) {
   return <RamosApilados ramos={ramos} totalPolizas={consulta.data.meta.total} />;
 }
 
-/** Póliza en mini tarjeta: toda ella lleva a la póliza. */
-export function TarjetaPoliza({ poliza, posicion }: { poliza: Poliza; posicion: number }) {
+/** Póliza en mini tarjeta: toda ella abre su vista rápida, con la salida a su página (ADR-034). */
+export function TarjetaPoliza({
+  poliza,
+  posicion,
+  alAbrir,
+}: {
+  poliza: Poliza;
+  posicion: number;
+  alAbrir: () => void;
+}) {
   const { icono: Icono } = iconoDeRamo(poliza.ramoCodigo);
 
   return (
-    <li
-      style={{ '--i': posicion } as CSSProperties}
-      className="tarjeta-interactiva relative flex min-w-0 animate-fila flex-col gap-2.5 rounded-lg bg-card p-3.5 shadow-sm escalonado"
-    >
-      <div className="flex items-start gap-2.5">
-        <span className="grid size-9 shrink-0 place-items-center rounded-md bg-secondary text-foreground">
-          <Icono aria-hidden="true" className="size-[18px]" />
-        </span>
-        <div className="min-w-0 flex-1">
-          {/* El enlace se estira sobre la tarjeta: toda ella lleva a la póliza. */}
-          <Link
-            viewTransition
-            to={`/polizas/${poliza.id}`}
-            className="cifra block truncate text-label font-semibold text-link underline-offset-3 after:absolute after:inset-0 after:rounded-lg hover:underline"
+    <li style={{ '--i': posicion } as CSSProperties} className="min-w-0 animate-fila escalonado">
+      <button
+        type="button"
+        onClick={alAbrir}
+        aria-label={`Ver la póliza ${poliza.numero}`}
+        className="tarjeta-interactiva flex h-full w-full flex-col gap-2.5 rounded-lg bg-card p-3.5 text-left shadow-sm"
+      >
+        <span className="flex items-start gap-2.5">
+          <span
+            aria-hidden="true"
+            className="grid size-9 shrink-0 place-items-center rounded-md bg-secondary text-foreground"
           >
-            {poliza.numero}
-          </Link>
-          <p className="truncate text-caption text-muted-foreground">
-            {poliza.ramo} · <span>{poliza.aseguradoraNombre ?? '—'}</span>
-          </p>
-        </div>
-      </div>
-      <div className="flex flex-wrap gap-1.5">
-        <EstadoInsignia dominio="poliza" estado={poliza.estado} />
-        {poliza.enMora ? <EstadoInsignia dominio="poliza" estado="EN_MORA" /> : null}
-      </div>
-      <div className="flex items-center justify-between gap-2 border-t border-border pt-2.5">
-        <span className="cifra text-label font-semibold">{formatearMoneda(poliza.primaTotal)}</span>
-        {poliza.estado === 'VIGENTE' ? (
-          <Plazo fecha={poliza.fechaFin} />
-        ) : (
-          <span className="cifra text-caption text-muted-foreground">
-            Hasta {formatearFecha(poliza.fechaFin)}
+            <Icono className="size-[18px]" />
           </span>
-        )}
-      </div>
+          <span className="min-w-0 flex-1">
+            <span className="cifra block truncate text-label font-semibold text-link underline-offset-3 hover:underline">
+              {poliza.numero}
+            </span>
+            <span className="block truncate text-caption text-muted-foreground">
+              {poliza.ramo} · <span>{poliza.aseguradoraNombre ?? '—'}</span>
+            </span>
+          </span>
+        </span>
+        <span className="flex flex-wrap gap-1.5">
+          <EstadoInsignia dominio="poliza" estado={poliza.estado} />
+          {poliza.enMora ? <EstadoInsignia dominio="poliza" estado="EN_MORA" /> : null}
+        </span>
+        <span className="flex items-center justify-between gap-2 border-t border-border pt-2.5">
+          <span className="cifra text-label font-semibold">
+            {formatearMoneda(poliza.primaTotal)}
+          </span>
+          {poliza.estado === 'VIGENTE' ? (
+            <Plazo fecha={poliza.fechaFin} />
+          ) : (
+            <span className="cifra text-caption text-muted-foreground">
+              Hasta {formatearFecha(poliza.fechaFin)}
+            </span>
+          )}
+        </span>
+      </button>
     </li>
   );
 }

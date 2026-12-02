@@ -1,13 +1,15 @@
 import type { Usuario } from '@oasis/shared';
 import { KeyRound, MoreHorizontal, Pencil, Plus, UserCheck, UserX } from 'lucide-react';
-import { useState, type CSSProperties } from 'react';
+import { useState } from 'react';
 import { toast } from 'sonner';
 
 import { AvisoError, AvisoVacio, EsqueletoTabla } from '@/components/DataState';
 import { EstadoInsignia } from '@/components/EstadoInsignia';
-import { iniciales, ROL_EN_PALABRAS } from '@/components/layout/cuenta';
-import { Encabezado } from '@/components/layout/Encabezado';
+import { EtiquetaRol } from '@/components/EtiquetaRol';
+import { ListaDatos, type ColumnaLista, type FilaLista } from '@/components/ListaDatos';
 import { Paginacion } from '@/components/Paginacion';
+import { iniciales } from '@/components/layout/cuenta';
+import { Encabezado } from '@/components/layout/Encabezado';
 import {
   AlertDialog,
   AlertDialogAction,
@@ -33,11 +35,10 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
+import { haceTiempo } from '@/features/admin/hace-tiempo';
 import { ApiError } from '@/lib/api-client';
 import { useAuthStore } from '@/lib/auth-store';
-import { haceTiempo } from '@/features/admin/hace-tiempo';
 import { formatearSoloFecha } from '@/lib/format';
-import { cn } from '@/lib/utils';
 
 import { DialogoContrasenaTemporal } from '../components/DialogoContrasenaTemporal';
 import { FormularioUsuario } from '../components/FormularioUsuario';
@@ -72,126 +73,71 @@ const CONFIRMACIONES: Record<
   },
 };
 
-/** El rol no es un estado (DESIGN.md §Administración): rectángulo sin icono, oro sobre la noche para el administrador. */
-function EtiquetaRol({ rol }: { rol: Usuario['rol'] }) {
-  const esAdmin = rol === 'ADMIN';
-  return (
-    <span
-      className={cn(
-        'inline-flex h-6 w-fit items-center rounded-sm px-[9px] text-mini font-bold tracking-[0.04em] whitespace-nowrap',
-        esAdmin ? 'bg-sidebar text-sidebar-primary' : 'bg-secondary text-foreground',
-      )}
-    >
-      {ROL_EN_PALABRAS[rol]}
-    </span>
-  );
-}
+const COLUMNAS: ColumnaLista[] = [
+  { clave: 'rol', encabezado: 'Rol', oculta: 'medio' },
+  { clave: 'estado', encabezado: 'Estado' },
+  { clave: 'alta', encabezado: 'Alta', oculta: 'escritorio' },
+  { clave: 'acciones', encabezado: 'Acciones', alineacion: 'derecha' },
+];
 
-/** Avatar de iniciales con anillo: noche con oro para el administrador, arena para el operador. */
-function AvatarUsuario({ usuario }: { usuario: Usuario }) {
-  return (
-    <span
-      aria-hidden="true"
-      className={cn(
-        'inline-flex size-10 shrink-0 items-center justify-center rounded-full text-label font-semibold outline-1 outline-offset-2 outline-border transition-[outline-color] duration-150 group-hover:outline-input',
-        usuario.rol === 'ADMIN'
-          ? 'bg-sidebar text-sidebar-primary'
-          : 'bg-secondary text-foreground',
-        !usuario.activo && 'bg-secondary text-muted-foreground',
-      )}
-    >
-      {iniciales(usuario.nombre)}
-    </span>
-  );
-}
-
-interface FilaUsuarioProps {
+interface AccionesProps {
   usuario: Usuario;
-  indice: number;
   esPropia: boolean;
   alEditar: () => void;
   alConfirmar: (accion: AccionConfirmada) => void;
 }
 
-/**
- * Fila del personal: tarjeta en el teléfono y fila de 64 px desde 760 px. El lápiz asoma al pasar el
- * cursor (siempre visible al tacto y con el teclado); el menú lleva el resto de acciones.
- */
-function FilaUsuario({ usuario, indice, esPropia, alEditar, alConfirmar }: FilaUsuarioProps) {
+/** El lápiz y el menú de cada fila: editar siempre; desactivar y restablecer, solo a los demás. */
+function AccionesUsuario({ usuario, esPropia, alEditar, alConfirmar }: AccionesProps) {
   return (
-    <li
-      style={{ '--i': indice } as CSSProperties}
-      className="group grid animate-fila grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-x-3 gap-y-2.5 rounded-lg bg-background p-3 escalonado fila-interactiva riel:min-h-16 riel:grid-cols-[auto_minmax(0,1fr)_8.5rem_8rem_10.5rem_auto] riel:rounded-none riel:border-t riel:border-border riel:bg-transparent riel:px-2 riel:py-2 riel:first:border-t-0"
-    >
-      <AvatarUsuario usuario={usuario} />
-      <div className="grid min-w-0">
-        <span className="truncate text-label font-semibold" title={usuario.nombre}>
-          {usuario.nombre}
-          {esPropia ? <span className="font-normal text-muted-foreground"> · usted</span> : null}
-        </span>
-        <span className="truncate text-caption text-muted-foreground" title={usuario.email}>
-          {usuario.email}
-        </span>
-      </div>
-
-      <div className="col-span-full flex flex-wrap items-center gap-x-3 gap-y-2 riel:contents">
-        <EtiquetaRol rol={usuario.rol} />
-        <EstadoInsignia dominio="cuenta" estado={usuario.activo ? 'ACTIVA' : 'DESACTIVADA'} />
-        <span className="text-caption text-muted-foreground riel:grid">
-          <span className="cifra">Alta {formatearSoloFecha(usuario.createdAt)}</span>
-          <span className="max-riel:before:content-['_·_']">{haceTiempo(usuario.createdAt)}</span>
-        </span>
-      </div>
-
-      <div className="col-start-3 row-start-1 flex items-center justify-end gap-1 riel:col-start-auto riel:row-start-auto">
-        <Button
-          variant="quiet"
-          size="icon"
-          aria-label={`Editar a ${usuario.nombre}`}
-          onClick={alEditar}
-          className="hidden bg-transparent transition-[opacity,background-color] duration-150 hover:bg-secondary riel:inline-flex pointer-fine:opacity-0 pointer-fine:group-focus-within:opacity-100 pointer-fine:group-hover:opacity-100"
-        >
-          <Pencil aria-hidden="true" />
-        </Button>
-        <DropdownMenu>
-          <DropdownMenuTrigger asChild>
-            <Button
-              variant="quiet"
-              size="icon"
-              aria-label={`Acciones de ${usuario.nombre}`}
-              data-testid={`menu-usuario-${usuario.id}`}
-            >
-              <MoreHorizontal aria-hidden="true" />
-            </Button>
-          </DropdownMenuTrigger>
-          <DropdownMenuContent align="end">
-            <DropdownMenuItem onSelect={alEditar}>
-              <Pencil aria-hidden="true" />
-              Editar
-            </DropdownMenuItem>
-            {!esPropia && (
-              <>
-                {usuario.activo ? (
-                  <DropdownMenuItem onSelect={() => alConfirmar('desactivar')}>
-                    <UserX aria-hidden="true" />
-                    Desactivar
-                  </DropdownMenuItem>
-                ) : (
-                  <DropdownMenuItem onSelect={() => alConfirmar('reactivar')}>
-                    <UserCheck aria-hidden="true" />
-                    Reactivar
-                  </DropdownMenuItem>
-                )}
-                <DropdownMenuItem onSelect={() => alConfirmar('restablecer')}>
-                  <KeyRound aria-hidden="true" />
-                  Restablecer contraseña
+    <div className="flex items-center justify-end gap-1">
+      <Button
+        variant="quiet"
+        size="icon"
+        aria-label={`Editar a ${usuario.nombre}`}
+        onClick={alEditar}
+        className="bg-transparent hover:bg-secondary"
+      >
+        <Pencil aria-hidden="true" />
+      </Button>
+      <DropdownMenu>
+        <DropdownMenuTrigger asChild>
+          <Button
+            variant="quiet"
+            size="icon"
+            aria-label={`Acciones de ${usuario.nombre}`}
+            data-testid={`menu-usuario-${usuario.id}`}
+          >
+            <MoreHorizontal aria-hidden="true" />
+          </Button>
+        </DropdownMenuTrigger>
+        <DropdownMenuContent align="end">
+          <DropdownMenuItem onSelect={alEditar}>
+            <Pencil aria-hidden="true" />
+            Editar
+          </DropdownMenuItem>
+          {!esPropia && (
+            <>
+              {usuario.activo ? (
+                <DropdownMenuItem onSelect={() => alConfirmar('desactivar')}>
+                  <UserX aria-hidden="true" />
+                  Desactivar
                 </DropdownMenuItem>
-              </>
-            )}
-          </DropdownMenuContent>
-        </DropdownMenu>
-      </div>
-    </li>
+              ) : (
+                <DropdownMenuItem onSelect={() => alConfirmar('reactivar')}>
+                  <UserCheck aria-hidden="true" />
+                  Reactivar
+                </DropdownMenuItem>
+              )}
+              <DropdownMenuItem onSelect={() => alConfirmar('restablecer')}>
+                <KeyRound aria-hidden="true" />
+                Restablecer contraseña
+              </DropdownMenuItem>
+            </>
+          )}
+        </DropdownMenuContent>
+      </DropdownMenu>
+    </div>
   );
 }
 
@@ -255,6 +201,39 @@ export function UsuariosPage({ incrustada = false }: { incrustada?: boolean }) {
     </Button>
   );
 
+  const filas: FilaLista[] = usuarios.map((usuario) => ({
+    id: usuario.id,
+    identidad: {
+      avatar: { texto: iniciales(usuario.nombre) },
+      titulo: (
+        <>
+          {usuario.nombre}
+          {esPropia(usuario) ? (
+            <span className="font-normal text-muted-foreground"> · usted</span>
+          ) : null}
+        </>
+      ),
+      tituloTexto: usuario.nombre,
+      apoyo: usuario.email,
+    },
+    // En el teléfono la fila conserva identidad, estado y acción; la antigüedad va en palabras.
+    resumen: <span>Alta {haceTiempo(usuario.createdAt)}</span>,
+    celdas: [
+      <EtiquetaRol rol={usuario.rol} />,
+      <EstadoInsignia dominio="cuenta" estado={usuario.activo ? 'ACTIVA' : 'DESACTIVADA'} />,
+      <span className="grid text-caption text-muted-foreground">
+        <span className="cifra text-foreground">Alta {formatearSoloFecha(usuario.createdAt)}</span>
+        <span>{haceTiempo(usuario.createdAt)}</span>
+      </span>,
+      <AccionesUsuario
+        usuario={usuario}
+        esPropia={esPropia(usuario)}
+        alEditar={() => abrirFormulario(usuario)}
+        alConfirmar={(accion) => setConfirmacion({ usuario, accion })}
+      />,
+    ],
+  }));
+
   return (
     <div className="grid gap-5">
       {incrustada ? null : (
@@ -286,23 +265,12 @@ export function UsuariosPage({ incrustada = false }: { incrustada?: boolean }) {
             <EsqueletoTabla />
           ) : consulta.error ? (
             <AvisoError error={consulta.error} alReintentar={() => void consulta.refetch()} />
-          ) : usuarios.length === 0 ? (
+          ) : filas.length === 0 ? (
             <AvisoVacio descripcion="Cree la primera cuenta con «Nuevo usuario».">
               Sin usuarios del personal
             </AvisoVacio>
           ) : (
-            <ul aria-label="Usuarios del personal" className="grid gap-2 riel:gap-0">
-              {usuarios.map((usuario, indice) => (
-                <FilaUsuario
-                  key={usuario.id}
-                  usuario={usuario}
-                  indice={indice}
-                  esPropia={esPropia(usuario)}
-                  alEditar={() => abrirFormulario(usuario)}
-                  alConfirmar={(accion) => setConfirmacion({ usuario, accion })}
-                />
-              ))}
-            </ul>
+            <ListaDatos columnas={COLUMNAS} filas={filas} etiqueta="Usuarios del personal" />
           )}
         </div>
       </Card>

@@ -71,11 +71,10 @@ export const rutas: RouteObject[] = [
             element: <RutaProtegida roles={['ADMIN', 'OPERADOR', 'CLIENTE']} />,
             children: [
               {
+                // D4: el verificador vive arriba de Recibos; la dirección vieja sin código vuelve
+                // a la lista. Con código no cambia: es la URL del QR de los recibos impresos.
                 path: '/recibos/verificar',
-                lazy: () =>
-                  import('@/features/verificacion/pages/VerificacionPage').then((m) => ({
-                    Component: m.VerificacionPage,
-                  })),
+                element: <Navigate to="/recibos" replace />,
               },
               {
                 path: '/recibos/verificar/:codigo',
@@ -94,6 +93,13 @@ export const rutas: RouteObject[] = [
                 lazy: () =>
                   import('@/features/pagos/pages/PagosPage').then((m) => ({
                     Component: m.PagosPage,
+                  })),
+              },
+              {
+                path: '/pagos/:id',
+                lazy: () =>
+                  import('@/features/pagos/pages/PagoDetallePage').then((m) => ({
+                    Component: m.PagoDetallePage,
                   })),
               },
               {
@@ -152,13 +158,6 @@ export const rutas: RouteObject[] = [
                     Component: m.PolizaDetallePage,
                   })),
               },
-              {
-                path: '/aseguradoras',
-                lazy: () =>
-                  import('@/features/aseguradoras/pages/AseguradorasPage').then((m) => ({
-                    Component: m.AseguradorasPage,
-                  })),
-              },
             ],
           },
           {
@@ -176,8 +175,6 @@ export const rutas: RouteObject[] = [
           {
             element: <RutaProtegida roles={['ADMIN']} />,
             children: [
-              // D2: el hub reúne Usuarios, Bitácora y Aseguradoras; las rutas viejas siguen vivas
-              // hasta D4.
               {
                 path: '/admin',
                 lazy: () =>
@@ -185,29 +182,27 @@ export const rutas: RouteObject[] = [
                     Component: m.AdminPage,
                   })),
               },
+              // D4: el hub reúne Usuarios, Bitácora, Aseguradoras y Anclaje; sus direcciones viejas
+              // siguen vivas como redirecciones a la pestaña que las monta.
+              { path: '/usuarios', element: <Navigate to="/admin?pestana=usuarios" replace /> },
+              { path: '/bitacora', element: <Navigate to="/admin?pestana=bitacora" replace /> },
               {
-                path: '/bitacora',
-                lazy: () =>
-                  import('@/features/auditoria/pages/BitacoraPage').then((m) => ({
-                    Component: m.BitacoraPage,
-                  })),
-              },
-              {
-                path: '/usuarios',
-                lazy: () =>
-                  import('@/features/usuarios/pages/UsuariosPage').then((m) => ({
-                    Component: m.UsuariosPage,
-                  })),
+                path: '/aseguradoras',
+                element: <Navigate to="/admin?pestana=aseguradoras" replace />,
               },
             ],
           },
           {
-            path: '/cuenta/contrasena',
+            // ponytail: la cuenta es de quien tiene sesión; el portal del CLIENTE estrena la suya
+            // en /portal/cuenta con HU-29 y entonces esta ruta se limita al personal.
+            path: '/cuenta',
             lazy: () =>
-              import('@/features/auth/pages/CambiarContrasenaPage').then((m) => ({
-                Component: m.CambiarContrasenaPage,
+              import('@/features/usuarios/pages/MiCuentaPage').then((m) => ({
+                Component: m.MiCuentaPage,
               })),
           },
+          // D4: los enlaces y las pruebas viejas siguen entrando por aquí.
+          { path: '/cuenta/contrasena', element: <Navigate to="/cuenta#contrasena" replace /> },
         ],
       },
     ],

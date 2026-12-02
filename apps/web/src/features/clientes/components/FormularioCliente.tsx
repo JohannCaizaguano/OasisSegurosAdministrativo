@@ -73,6 +73,8 @@ export function FormularioCliente({ cliente, alGuardar }: FormularioClienteProps
     shouldUnregister: true,
     // Valida al salir de cada campo y, desde ahí, en vivo mientras se corrige.
     mode: 'onTouched',
+    // El foco va al primer campo con error al enviar (DESIGN.md §Diálogos de alta).
+    shouldFocusError: true,
   });
 
   const crear = useCrearCliente();
@@ -133,6 +135,7 @@ export function FormularioCliente({ cliente, alGuardar }: FormularioClienteProps
         <Campo
           id="tipo-identificacion"
           label="Tipo de identificación"
+          ayuda="Cédula para personas, RUC para sociedades y pasaporte para extranjeros."
           error={errores.tipoIdentificacion?.message}
         >
           {(atributos) => (
@@ -198,6 +201,7 @@ export function FormularioCliente({ cliente, alGuardar }: FormularioClienteProps
             <Campo
               id="nombres"
               label="Nombres"
+              ayuda="Como constan en la cédula."
               error={errores.nombres?.message}
               valido={esValido('nombres')}
             >
@@ -213,6 +217,7 @@ export function FormularioCliente({ cliente, alGuardar }: FormularioClienteProps
             <Campo
               id="apellidos"
               label="Apellidos"
+              ayuda="Como constan en la cédula."
               error={errores.apellidos?.message}
               valido={esValido('apellidos')}
             >
@@ -236,6 +241,7 @@ export function FormularioCliente({ cliente, alGuardar }: FormularioClienteProps
         <Campo
           id="email"
           label="Correo electrónico"
+          ayuda="Aquí llegan la validación de cada pago y los recordatorios."
           error={errores.email?.message}
           valido={esValido('email')}
         >

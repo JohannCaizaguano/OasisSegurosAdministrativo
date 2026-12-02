@@ -189,7 +189,7 @@ components:
 
 # Design System: SRPP Oasis Seguros · Claroscuro
 
-> **Estado del documento.** Es el diseño final aprobado el 05/11/2026 ([ADR-030](../../docs/adr/ADR-030-colores-alineados-con-la-landing.md) y [ADR-031](../../docs/adr/ADR-031-diseno-final-claroscuro-v2.md)): paleta de la landing, botón principal en tinta y los patrones de lista, ventana modal, cuenta y sistema del prototipo. El 30/11/2026 el autor pidió **amplificar** Claroscuro v2 sin cambiar de mundo ([ADR-033](../../docs/adr/ADR-033-amplificacion-claroscuro-v2.md)): movimiento con transiciones de vista, navegación del personal en el teléfono con barra inferior, buscador con accesos rápidos e inicio con indicadores reales; este documento ya lo describe. La implementación de la v2 sigue en curso en el S6 y el código se rige por los tokens de `src/index.css`. El inventario de lo que falta está en [`docs/diseno/README.md`](../../docs/diseno/README.md).
+> **Estado del documento.** Es el diseño final aprobado el 05/11/2026 ([ADR-030](../../docs/adr/ADR-030-colores-alineados-con-la-landing.md) y [ADR-031](../../docs/adr/ADR-031-diseno-final-claroscuro-v2.md)): paleta de la landing, botón principal en tinta y los patrones de lista y de detalle, las ventanas, la cuenta y el sistema del prototipo. El 30/11/2026 el autor pidió **amplificar** Claroscuro v2 sin cambiar de mundo ([ADR-033](../../docs/adr/ADR-033-amplificacion-claroscuro-v2.md)): movimiento con transiciones de vista, navegación del personal en el teléfono con barra inferior, buscador con accesos rápidos e inicio con indicadores reales; este documento ya lo describe. El 02/12/2026 el autor separó las páginas de detalle de las ventanas ([ADR-034](../../docs/adr/ADR-034-paginas-de-detalle-y-ventanas.md)): cliente, póliza, pago y recibo tienen página propia y la ventana queda para las acciones cortas, los formularios y las vistas rápidas. La implementación de la v2 sigue en curso en el S6 y el código se rige por los tokens de `src/index.css`. El inventario de lo que falta está en [`docs/diseno/README.md`](../../docs/diseno/README.md).
 
 ## Overview
 
@@ -343,7 +343,7 @@ Esquinas suaves y contenidas: 6px en elementos pequeños (fecha, botón «Mostra
 - **Barra inferior del personal (bajo 760px):** papel con un hilo superior y el área segura del sistema; cinco destinos al alcance del pulgar: Inicio, Pagos (con la píldora de por validar en **tinta con texto blanco**: el oro no va sobre papel), Pólizas, Cartera y **Más**. El activo lleva su icono dentro de una píldora de 56×32px en arena hundida y la etiqueta en 700.
 - **Hoja «Más»:** hoja inferior con asa que sube desde el borde: mosaicos de dos columnas (Clientes, Recibos, Verificar recibo y, para el administrador, Admin.) y el bloque de la cuenta (avatar, nombre, rol en palabras, «Cambiar contraseña» y «Cerrar sesión» en rojo). «Más» se marca activo cuando la vista actual vive en la hoja.
 - **Barra inferior del portal:** papel con un hilo superior, 4 pestañas con icono de 22px y etiqueta de 12px; la activa lleva la píldora deslizante tras el icono y la etiqueta en tinta y 700. Desde 760px es una fila de pestañas con un subrayado de 2px en tinta bajo la activa.
-- **Migas de pan:** «Pagos / Mesa de validación», con el tramo anterior como enlace.
+- **Migas de pan:** «Pagos / Mesa de validación», con el tramo anterior como enlace. La página de detalle añade «Volver» a su lado (ver «Volver»).
 
 ### Cabecera del personal
 
@@ -355,7 +355,7 @@ Toda lista del personal (Clientes, Pólizas, Pagos, Cartera, Recibos) comparte l
 
 - **Franja de cifras que filtran** sobre la tarjeta de la lista (ver «Cifras que filtran»).
 - **Barra de la lista:** conteo («16 clientes»), buscador de 40px, uno o dos filtros y «Exportar» como acción de texto a la derecha.
-- **Fila con identidad:** avatar de 40px con iniciales (círculo para personas, cuadrado de 8px para sociedades, siempre arena hundida con tinta) y dos líneas: el dato principal como botón (abre la ventana modal) y, debajo, su apoyo. El clic en cualquier punto de la fila abre el detalle; el botón de la última columna («Ver», «Cuotas», «Revisar») es la ruta por teclado.
+- **Fila con identidad:** avatar de 40px con iniciales (círculo para personas, cuadrado de 8px para sociedades, siempre arena hundida con tinta) y dos líneas: el dato principal como botón (abre la página de detalle) y, debajo, su apoyo. El clic en cualquier punto de la fila abre su página; el botón de la última columna («Ver», «Cuotas», «Revisar») es la ruta por teclado.
 - **Íconos de ramo apilados:** hasta dos círculos de 28px traslapados 8px, con el ícono lucide del ramo, más «+N»; junto va el conteo de pólizas en una casilla de 26px. El conjunto lleva `role="img"` con los nombres de los ramos.
 - **Plazo en texto:** bajo la vigencia, «Vence en 6 días» (aviso) o «Venció hace 4 días» (error) con un reloj o una alerta de 13px; más de 30 días se expresa en meses y en tinta tierra.
 - **Estado:** insignia de siempre; «En mora» se suma a la de vigencia en lugar de sustituirla y lleva un parpadeo de opacidad de 2s en su icono (solo opacidad; se detiene con movimiento reducido).
@@ -365,15 +365,21 @@ Toda lista del personal (Clientes, Pólizas, Pagos, Cartera, Recibos) comparte l
 
 Debajo de la lista: a la izquierda «Mostrando 9–16 de 16»; a la derecha, «Anterior», los números de página, «Siguiente». Cada botón de 40px con papel y sombra de tarjeta; la página actual va en tinta con texto blanco y `aria-current="page"`; los extremos desactivados bajan al 45%. Con más de siete páginas se muestran la primera, la última y la actual con sus vecinas, separadas por «…». Cambiar un filtro, la búsqueda o una cifra vuelve a la página 1.
 
-### Ventana modal de detalle
+### Páginas de detalle
 
-Cliente y póliza se consultan en una **ventana modal centrada** de hasta 680px sobre un velo de tinta al 50%, sin salir de la lista:
+Cliente, póliza, pago y recibo se consultan en su **página propia** (`/clientes/:id`, `/polizas/:id`, `/pagos/:id`, `/recibos/:id`), no en una ventana: la entidad completa no cabe en un diálogo y la página tiene URL, se recarga y se comparte. La lista no se pierde: su fila lleva a la página, y la página abre con `Migas` y «Volver».
 
-- **Encabezado de noche** con el brillo dorado, avatar de 64px en oro, nombre o número en Outfit 700, identificación y estado, y la X de 44px arriba a la derecha.
-- **Cuerpo con desplazamiento propio:** contacto en filas de papel con ícono en una casilla, pólizas como filas navegables (la ventana pasa de cliente a póliza y ofrece «Volver a María»), cuotas con su estado y una **línea de actividad** de puntos de 24px (pagos validados, por validar, rechazados y cuotas vencidas).
-- **Resumen de la póliza:** panel de noche con prima, pagado y saldo (saldo en oro), barra de avance con el degradado dorado y la vigencia con su plazo.
-- **Pie fijo:** «Cerrar», una acción secundaria y la acción principal (tinta). Una póliza no vigente deshabilita «Registrar pago» y dice por qué.
-- **Comportamiento:** aparece con escalado de .96 y opacidad en 250ms con la curva de cajón; se cierra con Esc, con la X o con un clic en el velo; el resto de la página queda inerte, el foco entra a la X y vuelve al botón que la abrió. En el teléfono ocupa el ancho menos 16px y el contenido se desplaza dentro.
+- **Cabecera:** `Encabezado` con el título (nombre del cliente, número de la póliza, código del recibo), una línea de contexto (identificación y estado, vencimiento, ramo) y las acciones a la derecha —«Editar», «Registrar pago», «Cuotas», «Imprimir», «Anular»—, con una sola primaria. Debajo, el resumen de la entidad en **panel de noche** con el brillo dorado: avatar en oro del cliente (círculo o cuadrado de 8px, según la persona), el número y su estado para la póliza, el código para el recibo. En la póliza, la prima, lo pagado y el saldo (saldo en oro) llevan la barra de avance con el degradado dorado y la vigencia con su plazo. Una póliza no vigente deshabilita «Registrar pago» y dice por qué.
+- **Cuerpo:** datos y contacto en tarjetas de papel con el ícono en una casilla; pólizas, pagos y recibos como filas navegables a su página; las cuotas con su estado y la **línea de actividad** de puntos de 24px (pagos validados, por validar, rechazados y cuotas vencidas). El desplazamiento es el de la página, no el de un diálogo.
+- **En el teléfono:** una columna, las acciones en su propia línea bajo el título y el resumen de noche primero; la página ocupa el ancho completo.
+
+### Vista rápida
+
+Dentro de un detalle, el resumen de otra entidad se abre en un **diálogo de papel** sobre el velo de tinta al 50%, sin salir de la página: identidad, estado, monto y fecha, y la acción de texto **«Abrir pago →»** (o «Abrir póliza →», «Abrir recibo →») que lleva a su página. Es la forma de ver un pago desde la póliza y de la **verificación rápida de un recibo**, que responde «Auténtico» o «No coincide» con su descripción y enlaza al detalle. Entra con escalado de .96 y opacidad en 250ms; se cierra con Esc, con la X o con un clic en el velo, y devuelve el foco al botón que lo abrió. No repite la página: solo el resumen y el enlace.
+
+### Volver
+
+Toda página de detalle lleva **«Volver»** en el `Encabezado`, junto a las acciones: una flecha con el texto «Volver» en escritorio y solo la flecha en el teléfono, con el nombre accesible «Volver». Vuelve con `navigate(-1)` cuando se llegó desde la app; si se entró por un enlace directo o por el QR del recibo no hay historial de la app y va a la lista de la entidad (`/clientes`, `/polizas`, `/pagos`, `/recibos`). Mide 44 × 44 px en el teléfono.
 
 ### Diálogos de alta
 

@@ -89,8 +89,17 @@ export function vistaPreviaAplicacion(
   };
 }
 
-/** Lo pendiente de la primera cuota que el pago cubriría (mismo orden que `aplicarPagoACuotas`). */
-export function montoSugerido(cuotas: readonly Cuota[]): string | null {
+export interface CuotaPorCubrir {
+  numero: number;
+  fechaVencimiento: string;
+  pendiente: string;
+}
+
+/**
+ * La primera cuota que el pago cubriría, con su pendiente (mismo orden que `aplicarPagoACuotas`):
+ * alimenta la cuota y el monto del registro rápido.
+ */
+export function proximaCuota(cuotas: readonly Cuota[]): CuotaPorCubrir | null {
   const siguiente = cuotas
     .filter((cuota) => cuota.estado !== 'PAGADA')
     .map((cuota) => ({ cuota, pendiente: aCentavos(cuota.valor) - aCentavos(cuota.valorPagado) }))
@@ -100,5 +109,16 @@ export function montoSugerido(cuotas: readonly Cuota[]): string | null {
         a.cuota.fechaVencimiento.localeCompare(b.cuota.fechaVencimiento) ||
         a.cuota.numero - b.cuota.numero,
     )[0];
-  return siguiente ? aMonto(siguiente.pendiente) : null;
+  return siguiente
+    ? {
+        numero: siguiente.cuota.numero,
+        fechaVencimiento: siguiente.cuota.fechaVencimiento,
+        pendiente: aMonto(siguiente.pendiente),
+      }
+    : null;
+}
+
+/** Lo pendiente de la primera cuota que el pago cubriría. */
+export function montoSugerido(cuotas: readonly Cuota[]): string | null {
+  return proximaCuota(cuotas)?.pendiente ?? null;
 }

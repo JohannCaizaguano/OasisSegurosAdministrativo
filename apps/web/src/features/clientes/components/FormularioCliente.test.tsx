@@ -125,6 +125,30 @@ describe('FormularioCliente', () => {
     );
   });
 
+  it('muestra la ayuda de cada campo y la enlaza con aria-describedby', () => {
+    montar();
+
+    expect(
+      screen.getByText('Cédula para personas, RUC para sociedades y pasaporte para extranjeros.'),
+    ).toBeInTheDocument();
+    expect(screen.getByLabelText('Nombres')).toHaveAttribute(
+      'aria-describedby',
+      expect.stringContaining('nombres-ayuda'),
+    );
+    expect(screen.getByLabelText('Correo electrónico')).toHaveAttribute(
+      'aria-describedby',
+      expect.stringContaining('email-ayuda'),
+    );
+  });
+
+  it('al enviar con errores, el foco pasa al primer campo con error', async () => {
+    montar();
+
+    fireEvent.click(screen.getByTestId('boton-guardar-cliente'));
+
+    await waitFor(() => expect(screen.getByLabelText('Identificación')).toHaveFocus());
+  });
+
   it('con pólizas deshabilita tipo e identificación y explica por qué', () => {
     montar({ ...CLIENTE, tienePolizas: true });
 

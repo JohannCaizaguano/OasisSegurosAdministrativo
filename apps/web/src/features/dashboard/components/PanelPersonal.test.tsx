@@ -232,6 +232,25 @@ describe('PanelPersonal', () => {
     expect(screen.getByRole('link', { name: /En mora/ })).toHaveTextContent('$120,00 vencido');
   });
 
+  it('las etiquetas y los detalles de las cifras se leen completos, sin truncate (360 px)', async () => {
+    montar();
+
+    const cifras = [
+      ['Pólizas vigentes', 'En 1 ramo'],
+      ['Prima vigente', 'Con 1 aseguradora'],
+      ['Clientes activos', '1,3 pólizas por cliente'],
+      ['En mora', '$120,00 vencido'],
+    ] as const;
+
+    for (const [etiqueta, detalle] of cifras) {
+      const tarjeta = await screen.findByRole('link', {
+        name: new RegExp(`^${etiqueta}`),
+      });
+      expect(within(tarjeta).getByText(etiqueta)).not.toHaveClass('truncate');
+      expect(within(tarjeta).getByText(detalle)).not.toHaveClass('truncate');
+    }
+  });
+
   it('las próximas cuotas abren su póliza y «Ver la cartera» lleva a Cartera', async () => {
     montar();
 

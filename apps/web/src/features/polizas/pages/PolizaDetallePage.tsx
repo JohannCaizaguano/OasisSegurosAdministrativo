@@ -1,16 +1,6 @@
 import type { Cuota, Poliza } from '@oasis/shared';
 import { fechaEnGuayaquil, sumarMontos } from '@oasis/shared';
-import {
-  Check,
-  ChevronDown,
-  Building2,
-  CalendarRange,
-  CircleSlash,
-  HandCoins,
-  ListOrdered,
-  Pencil,
-  UserRound,
-} from 'lucide-react';
+import { Check, ChevronDown, CalendarRange, HandCoins, ListOrdered, Pencil } from 'lucide-react';
 import { useState, type CSSProperties, type ReactNode } from 'react';
 import { Link, useParams } from 'react-router-dom';
 
@@ -18,6 +8,8 @@ import { AvisoError, EsqueletoTabla } from '@/components/DataState';
 import { EstadoInsignia } from '@/components/EstadoInsignia';
 import { CLASES_TONO, presentacionDe } from '@/components/estados';
 import { LeyendaEstados } from '@/components/LeyendaEstados';
+import { BotonVolver } from '@/components/layout/BotonVolver';
+import { Encabezado } from '@/components/layout/Encabezado';
 import { Migas } from '@/components/layout/Migas';
 import { Plazo } from '@/components/Plazo';
 import { iconoDeRamo } from '@/components/ramos';
@@ -78,64 +70,22 @@ function CifraNoche({ termino, children }: { termino: string; children: ReactNod
   );
 }
 
-/** Cabecera de noche (DESIGN.md §Resumen de la póliza): identidad, cifras, avance y acciones. */
-function CabeceraPoliza({
-  poliza,
-  cuotas,
-  alVerCuotas,
-  alEditar,
-}: {
-  poliza: Poliza;
-  cuotas: Cuota[] | undefined;
-  alVerCuotas: () => void;
-  alEditar: () => void;
-}) {
-  const { icono: IconoRamo } = iconoDeRamo(poliza.ramoCodigo);
+/** Resumen de noche (DESIGN.md §Páginas de detalle): número, estado, prima, pagado y saldo. */
+function ResumenPoliza({ poliza, cuotas }: { poliza: Poliza; cuotas: Cuota[] | undefined }) {
   const resumen = cuotas ? resumirPoliza(poliza.primaTotal, cuotas) : null;
-  const esVigente = poliza.estado === 'VIGENTE';
 
   return (
     <section
       data-superficie="noche"
-      aria-labelledby="titulo-poliza"
+      aria-label="Resumen de la póliza"
       className="relative isolate grid animate-panel gap-6 overflow-hidden rounded-xl bg-sidebar p-5 text-sidebar-foreground shadow-noche riel:p-7"
     >
       <div aria-hidden="true" className="absolute inset-0 -z-10 bg-[image:var(--night-glow)]" />
 
-      <div className="flex flex-wrap items-start justify-between gap-x-6 gap-y-4">
-        <div className="flex min-w-0 items-start gap-4">
-          <span
-            aria-hidden="true"
-            className="grid size-14 shrink-0 place-items-center rounded-full bg-sidebar-accent text-sidebar-primary shadow-[inset_0_0_0_1px_rgb(226_191_125/0.3)]"
-          >
-            <IconoRamo className="size-7" />
-          </span>
-          <div className="grid min-w-0 gap-1.5">
-            <h1
-              id="titulo-poliza"
-              className="font-heading text-headline-movil font-bold break-words riel:text-headline"
-            >
-              Póliza {poliza.numero}
-            </h1>
-            <p className="flex flex-wrap items-center gap-x-3 gap-y-1 text-label text-sidebar-muted">
-              <span className="text-sidebar-foreground">{poliza.ramo}</span>
-              <span className="inline-flex items-center gap-1.5">
-                <UserRound aria-hidden="true" className="size-4" />
-                <Link
-                  viewTransition
-                  to={`/clientes/${poliza.clienteId}`}
-                  className="underline decoration-sidebar-muted underline-offset-3 hover:text-sidebar-foreground hover:decoration-sidebar-primary"
-                >
-                  {poliza.clienteNombre ?? '—'}
-                </Link>
-              </span>
-              <span className="inline-flex items-center gap-1.5">
-                <Building2 aria-hidden="true" className="size-4" />
-                {poliza.aseguradoraNombre ?? '—'}
-              </span>
-            </p>
-          </div>
-        </div>
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <p className="font-heading text-title font-bold">
+          Póliza <span className="cifra">{poliza.numero}</span>
+        </p>
         <div className="flex flex-wrap items-center gap-2">
           <EstadoInsignia dominio="poliza" estado={poliza.estado} />
           {poliza.enMora ? <EstadoInsignia dominio="poliza" estado="EN_MORA" /> : null}
@@ -205,42 +155,6 @@ function CabeceraPoliza({
             </span>
           </p>
         </div>
-      </div>
-
-      <div className="flex flex-wrap items-center gap-2.5 border-t border-[rgb(226_191_125/0.16)] pt-5">
-        {esVigente ? (
-          <Button asChild variant="dorado">
-            <Link viewTransition to={`/pagos?nuevo=1&polizaId=${poliza.id}`}>
-              <HandCoins aria-hidden="true" />
-              Registrar pago
-            </Link>
-          </Button>
-        ) : (
-          <p className="inline-flex items-center gap-2 text-label text-sidebar-muted">
-            <CircleSlash aria-hidden="true" className="size-4" />
-            La póliza no está vigente: no admite pagos ni cambios.
-          </p>
-        )}
-        <Button
-          type="button"
-          variant="quiet"
-          onClick={alVerCuotas}
-          className="bg-transparent text-sidebar-foreground shadow-[inset_0_0_0_1px_rgb(240_239_237/0.35)] hover:bg-sidebar-accent hover:brightness-100"
-        >
-          <ListOrdered aria-hidden="true" />
-          Cuotas
-        </Button>
-        {esVigente ? (
-          <Button
-            type="button"
-            variant="quiet"
-            onClick={alEditar}
-            className="bg-transparent text-sidebar-foreground shadow-[inset_0_0_0_1px_rgb(240_239_237/0.35)] hover:bg-sidebar-accent hover:brightness-100"
-          >
-            <Pencil aria-hidden="true" />
-            Editar
-          </Button>
-        ) : null}
       </div>
     </section>
   );
@@ -479,7 +393,7 @@ function Datos({ poliza }: { poliza: Poliza }) {
   );
 }
 
-/** `/polizas/:id` (D17): resumen de noche, cuotas, pagos, cobertura y condiciones. */
+/** `/polizas/:id` (D17 y ADR-034): resumen de noche, cuotas, pagos, cobertura y condiciones. */
 export function PolizaDetallePage() {
   const { id } = useParams<{ id: string }>();
   const consulta = usePoliza(id);
@@ -501,14 +415,14 @@ export function PolizaDetallePage() {
   if (!poliza) {
     return (
       <div className="grid gap-4">
-        {/* Desde 1024 px las migas las pinta la cabecera. */}
-        <div className="lg:hidden">
-          <Migas anterior={POLIZAS} actual="Póliza" />
-        </div>
+        <Migas anterior={POLIZAS} actual="Póliza" />
         <AvisoError error={consulta.error} alReintentar={() => void consulta.refetch()} />
       </div>
     );
   }
+
+  const { icono: IconoRamo } = iconoDeRamo(poliza.ramoCodigo);
+  const esVigente = poliza.estado === 'VIGENTE';
 
   return (
     <div className="grid gap-5">
@@ -517,12 +431,42 @@ export function PolizaDetallePage() {
         <Migas anterior={POLIZAS} actual={poliza.numero} />
       </div>
 
-      <CabeceraPoliza
-        poliza={poliza}
-        cuotas={cuotas.data}
-        alVerCuotas={() => setVerCuotas(true)}
-        alEditar={() => setEditando(true)}
-      />
+      <Encabezado
+        titulo={`Póliza ${poliza.numero}`}
+        icono={IconoRamo}
+        meta={
+          <>
+            {poliza.ramo} · {poliza.clienteNombre ?? '—'} · {poliza.aseguradoraNombre ?? '—'}
+          </>
+        }
+        descripcion={
+          esVigente ? undefined : 'La póliza no está vigente: no admite pagos ni cambios.'
+        }
+      >
+        <div>
+          <BotonVolver a="/polizas" />
+        </div>
+        {esVigente ? (
+          <Button asChild>
+            <Link viewTransition to={`/pagos?nuevo=1&polizaId=${poliza.id}`}>
+              <HandCoins aria-hidden="true" />
+              Registrar pago
+            </Link>
+          </Button>
+        ) : null}
+        <Button type="button" variant="secondary" onClick={() => setVerCuotas(true)}>
+          <ListOrdered aria-hidden="true" />
+          Cuotas
+        </Button>
+        {esVigente ? (
+          <Button type="button" variant="secondary" onClick={() => setEditando(true)}>
+            <Pencil aria-hidden="true" />
+            Editar
+          </Button>
+        ) : null}
+      </Encabezado>
+
+      <ResumenPoliza poliza={poliza} cuotas={cuotas.data} />
 
       <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)]">
         <PlanDeCuotas cuotas={cuotas} alReintentar={() => void cuotas.refetch()} />

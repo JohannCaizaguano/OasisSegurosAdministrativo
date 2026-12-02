@@ -535,6 +535,7 @@ Cada decisión se registra en docs/adr/ del repositorio.
 | ADR-030 | Colores del sistema alineados con la landing de Oasis Seguros | Aceptada |
 | ADR-031 | Diseño final de la interfaz: Claroscuro v2 | Aceptada |
 | ADR-033 | Amplificación de Claroscuro v2 | Aceptada |
+| ADR-034 | Páginas de detalle y ventanas | Aceptada |
 
 ## 12. ESCENARIOS DE CALIDAD
 

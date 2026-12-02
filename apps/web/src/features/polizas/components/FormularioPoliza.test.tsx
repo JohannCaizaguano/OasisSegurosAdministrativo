@@ -219,6 +219,17 @@ describe('FormularioPoliza', () => {
     expect(crear).not.toHaveBeenCalled();
   });
 
+  it('cada campo lleva su ayuda enlazada con aria-describedby', () => {
+    montar();
+
+    expect(screen.getByText('Tal como lo emite la aseguradora.')).toBeInTheDocument();
+    expect(screen.getByLabelText('Número')).toHaveAttribute(
+      'aria-describedby',
+      expect.stringContaining('poliza-numero-ayuda'),
+    );
+    expect(screen.getByText('Solo los ramos activos del catálogo.')).toBeInTheDocument();
+  });
+
   it('en edición no muestra el cliente y bloquea la prima con pagos validados', () => {
     montar({ ...POLIZA, tienePagosValidados: true });
 
@@ -381,6 +392,48 @@ describe('FormularioPoliza', () => {
 });
 
 describe('FormularioPoliza — vista previa del plan', () => {
+  it('resume el plan en una frase con el número de cuotas y el primer vencimiento', async () => {
+    const poliza = { ...POLIZA, primaTotal: '1200.00' };
+    vi.mocked(polizasApi.cuotas).mockResolvedValue(
+      Array.from({ length: 12 }, (_, i) => ({
+        id: `c${i + 1}`,
+        numero: i + 1,
+        valor: '100.00',
+        valorPagado: '0.00',
+        fechaVencimiento: i === 0 ? '2026-10-06' : `2027-${String(i + 1).padStart(2, '0')}-06`,
+        estado: 'PENDIENTE' as const,
+        aplicaciones: [],
+      })),
+    );
+    montar(poliza);
+
+    expect(
+      await screen.findByText('12 cuotas de $100,00. La primera vence el 06/10/2026.'),
+    ).toBeInTheDocument();
+    expect(screen.getByTestId('boton-guardar-poliza')).toBeEnabled();
+  });
+
+  it('si el plan guardado no suma la prima, bloquea el guardado con el mensaje de RN-15', async () => {
+    vi.mocked(polizasApi.cuotas).mockResolvedValue(
+      [1, 2].map((numero) => ({
+        id: `c${numero}`,
+        numero,
+        valor: '30.00',
+        valorPagado: '0.00',
+        fechaVencimiento: `2026-0${numero}-01`,
+        estado: 'PENDIENTE' as const,
+        aplicaciones: [],
+      })),
+    );
+    montar(POLIZA);
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'Las cuotas suman $60,00 y la prima es $1.500,50 (RN-15)',
+    );
+    expect(screen.getByTestId('boton-guardar-poliza')).toBeDisabled();
+    expect(actualizar).not.toHaveBeenCalled();
+  });
+
   it('al crear muestra la cuota única con la prima y el inicio, y la duración de la vigencia', async () => {
     montar();
     fireEvent.change(screen.getByLabelText('Prima total'), { target: { value: '1200' } });

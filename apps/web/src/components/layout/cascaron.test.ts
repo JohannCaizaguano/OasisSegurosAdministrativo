@@ -55,26 +55,23 @@ describe('migasDeRuta', () => {
     expect(migasDeRuta('/recibos/abc')?.anterior.a).toBe('/recibos');
   });
 
-  it('una verificación con código vuelve a Verificar recibo', () => {
+  it('una verificación con código vuelve a Recibos', () => {
     expect(migasDeRuta('/recibos/verificar/RC-1')).toEqual({
-      anterior: { a: '/recibos/verificar', texto: 'Verificar recibo' },
-      actual: 'Resultado',
+      anterior: { a: '/recibos', texto: 'Recibos' },
+      actual: 'Resultado de la verificación',
     });
   });
 
-  it('las páginas del hub vuelven a Admin.', () => {
-    expect(migasDeRuta('/bitacora')).toEqual({
-      anterior: { a: '/admin', texto: 'Admin.' },
-      actual: 'Bitácora',
-    });
-    expect(migasDeRuta('/aseguradoras')?.actual).toBe('Aseguradoras');
-    expect(migasDeRuta('/usuarios')?.actual).toBe('Usuarios');
+  it('las direcciones viejas del hub no llevan migas: redirigen a su pestaña', () => {
+    for (const ruta of ['/bitacora', '/aseguradoras', '/usuarios']) {
+      expect(migasDeRuta(ruta), ruta).toBeNull();
+    }
   });
 
-  it('cambiar la contraseña vuelve al inicio', () => {
-    expect(migasDeRuta('/cuenta/contrasena')).toEqual({
+  it('Mi cuenta vuelve al inicio', () => {
+    expect(migasDeRuta('/cuenta')).toEqual({
       anterior: { a: '/', texto: 'Inicio' },
-      actual: 'Cambiar contraseña',
+      actual: 'Mi cuenta',
     });
   });
 });

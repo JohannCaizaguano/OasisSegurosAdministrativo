@@ -1,7 +1,7 @@
 import type { Cuota } from '@oasis/shared';
 import { describe, expect, it } from 'vitest';
 
-import { montoSugerido, vistaPreviaAplicacion } from './vista-previa';
+import { montoSugerido, proximaCuota, vistaPreviaAplicacion } from './vista-previa';
 
 const HOY = '2026-10-25';
 
@@ -96,5 +96,20 @@ describe('montoSugerido', () => {
   it('sin cuotas por cubrir no propone nada', () => {
     expect(montoSugerido([cuota(1, { estado: 'PAGADA', valorPagado: '120.00' })])).toBeNull();
     expect(montoSugerido([])).toBeNull();
+  });
+});
+
+describe('proximaCuota', () => {
+  it('devuelve la cuota que se cubriría con su vencimiento y su pendiente', () => {
+    const cuotas = [
+      cuota(1, { estado: 'PAGADA', valorPagado: '120.00' }),
+      cuota(2, { valorPagado: '20.00', estado: 'PARCIAL', fechaVencimiento: '2026-12-01' }),
+    ];
+    expect(proximaCuota(cuotas)).toEqual({
+      numero: 2,
+      fechaVencimiento: '2026-12-01',
+      pendiente: '100.00',
+    });
+    expect(proximaCuota([])).toBeNull();
   });
 });

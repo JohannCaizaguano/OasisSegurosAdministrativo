@@ -1,6 +1,6 @@
 import type { Cliente, Pago, Poliza } from '@oasis/shared';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { cleanup, render, screen, within } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -12,7 +12,7 @@ import { ClienteDetallePage } from './ClienteDetallePage';
 
 vi.mock('../api', () => ({ clientesApi: { obtener: vi.fn() } }));
 vi.mock('@/features/polizas/api', () => ({ polizasApi: { listar: vi.fn() } }));
-vi.mock('@/features/pagos/api', () => ({ pagosApi: { listar: vi.fn() } }));
+vi.mock('@/features/pagos/api', () => ({ pagosApi: { listar: vi.fn(), obtener: vi.fn() } }));
 
 const CLIENTE: Cliente = {
   id: '55555555-5555-5555-5555-555555555555',
@@ -82,6 +82,11 @@ beforeEach(() => {
   vi.mocked(clientesApi.obtener).mockResolvedValue(CLIENTE);
   vi.mocked(polizasApi.listar).mockResolvedValue({ data: [POLIZA], meta: meta(1) });
   vi.mocked(pagosApi.listar).mockResolvedValue({ data: [PAGO], meta: meta(1) });
+  vi.mocked(pagosApi.obtener).mockResolvedValue({
+    ...PAGO,
+    aplicaciones: [],
+    recibo: null,
+  });
 });
 
 afterEach(() => {
@@ -97,10 +102,9 @@ describe('ClienteDetallePage', () => {
     expect(screen.getAllByText('1710034065').length).toBeGreaterThan(0);
 
     const polizas = await screen.findByRole('list', { name: 'Pólizas del cliente' });
-    expect(within(polizas).getByRole('link', { name: 'VEH-2026-0001' })).toHaveAttribute(
-      'href',
-      `/polizas/${POLIZA.id}`,
-    );
+    expect(
+      within(polizas).getByRole('button', { name: 'Ver la póliza VEH-2026-0001' }),
+    ).toBeInTheDocument();
     expect((await screen.findAllByText('$1.500,50')).length).toBeGreaterThan(0);
 
     const pagos = await screen.findByRole('list', { name: 'Pagos del cliente' });
@@ -112,6 +116,58 @@ describe('ClienteDetallePage', () => {
     expect(screen.getByRole('link', { name: 'luis@example.com' })).toHaveAttribute(
       'href',
       'mailto:luis@example.com',
+    );
+  });
+
+  it('la póliza abre su vista rápida con «Abrir póliza» a su página', async () => {
+    montar();
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Ver la póliza VEH-2026-0001' }));
+    const dialogo = await screen.findByRole('dialog', { name: /VEH-2026-0001/ });
+    expect(within(dialogo).getByRole('link', { name: /Abrir póliza/ })).toHaveAttribute(
+      'href',
+      `/polizas/${POLIZA.id}`,
+    );
+  });
+
+  it('el pago abre su vista rápida con «Abrir pago» a su página', async () => {
+    montar();
+
+    fireEvent.click(
+      await screen.findByRole('button', {
+        name: `Ver el pago del 05/11/2026 por $120,00`,
+      }),
+    );
+    const dialogo = await screen.findByRole('dialog', { name: /Pago del 05\/11\/2026/ });
+    expect(within(dialogo).getByRole('link', { name: /Abrir pago/ })).toHaveAttribute(
+      'href',
+      `/pagos/${PAGO.id}`,
+    );
+    expect(within(dialogo).queryByRole('link', { name: /Abrir recibo/ })).not.toBeInTheDocument();
+  });
+
+  it('si el pago tiene recibo, la vista rápida ofrece «Abrir recibo»', async () => {
+    vi.mocked(pagosApi.obtener).mockResolvedValue({
+      ...PAGO,
+      estado: 'VALIDADO',
+      aplicaciones: [],
+      recibo: {
+        id: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
+        codigo: 'RC-0A1B2C3D4E5F',
+        estado: 'ANCLADO',
+      },
+    });
+    montar();
+
+    fireEvent.click(
+      await screen.findByRole('button', {
+        name: `Ver el pago del 05/11/2026 por $120,00`,
+      }),
+    );
+    const dialogo = await screen.findByRole('dialog', { name: /Pago del 05\/11\/2026/ });
+    expect(await within(dialogo).findByRole('link', { name: /Abrir recibo/ })).toHaveAttribute(
+      'href',
+      '/recibos/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
     );
   });
 });

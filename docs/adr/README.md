@@ -39,6 +39,7 @@ y no se reutilizan.
 | ADR-031 | Diseño final: Claroscuro v2                                                    | S5      | `ADR-031-diseno-final-claroscuro-v2.md`                    |
 | ADR-032 | Integridad declarativa y nomenclatura física del modelo de datos               | S6      | `ADR-032-integridad-y-nomenclatura-del-modelo-de-datos.md` |
 | ADR-033 | Amplificación de Claroscuro v2                                                 | S6      | `ADR-033-amplificacion-claroscuro-v2.md`                   |
+| ADR-034 | Páginas de detalle y ventanas                                                  | S6      | `ADR-034-paginas-de-detalle-y-ventanas.md`                 |
 
 Las ADR-020 a ADR-028 se redactaron el 23/10/2026 con los planes de S4 a S9: registran decisiones
 ya tomadas y se actualizan en su sprint si la implementación las cambia.

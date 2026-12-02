@@ -1,4 +1,4 @@
-import { ChevronDown, ChevronsUpDown, KeyRound, LogOut } from 'lucide-react';
+import { ChevronDown, ChevronsUpDown, CircleUserRound, KeyRound, LogOut } from 'lucide-react';
 import type { CSSProperties, ComponentProps } from 'react';
 import { Link } from 'react-router-dom';
 
@@ -66,7 +66,19 @@ function ContenidoCuenta(props: ComponentProps<typeof DropdownMenuContent>) {
         className="group animate-fila escalonado gap-3"
         style={{ '--i': 1 } as CSSProperties}
       >
-        <Link viewTransition to="/cuenta/contrasena" data-testid="enlace-cambiar-contrasena">
+        <Link viewTransition to="/cuenta" data-testid="enlace-mi-cuenta">
+          <span className={cn(ICONO_ITEM, 'group-focus:bg-card group-focus:text-foreground')}>
+            <CircleUserRound aria-hidden="true" className="size-[18px]" />
+          </span>
+          Mi cuenta
+        </Link>
+      </DropdownMenuItem>
+      <DropdownMenuItem
+        asChild
+        className="group animate-fila escalonado gap-3"
+        style={{ '--i': 2 } as CSSProperties}
+      >
+        <Link viewTransition to="/cuenta#contrasena" data-testid="enlace-cambiar-contrasena">
           <span className={cn(ICONO_ITEM, 'group-focus:bg-card group-focus:text-foreground')}>
             <KeyRound aria-hidden="true" className="size-[18px]" />
           </span>
@@ -76,7 +88,7 @@ function ContenidoCuenta(props: ComponentProps<typeof DropdownMenuContent>) {
       <DropdownMenuItem
         data-testid="boton-logout"
         className="group animate-fila escalonado gap-3 text-destructive focus:bg-estado-error-fondo"
-        style={{ '--i': 2 } as CSSProperties}
+        style={{ '--i': 3 } as CSSProperties}
         onSelect={() => {
           // `useLogout` limpia el estado; el guard de ruta redirige solo.
           logout.mutate(null);

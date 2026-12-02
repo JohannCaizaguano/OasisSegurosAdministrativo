@@ -129,4 +129,12 @@ describe('LoginPage', () => {
       'Su sesión se cerró. Inicie sesión de nuevo.',
     );
   });
+
+  it('cierra con el pie legal de Oasis Seguros en Quito y el año', () => {
+    montar();
+
+    const pie = screen.getByRole('contentinfo');
+    expect(pie).toHaveTextContent('© 2026 Oasis Seguros · Quito, Ecuador');
+    expect(pie).toHaveTextContent('Sus datos se usan solo para la gestión de pólizas');
+  });
 });

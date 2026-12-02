@@ -12,7 +12,7 @@ import {
   X,
 } from 'lucide-react';
 import { useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 
 import { BarraFiltros } from '@/components/BarraFiltros';
 import { Campo } from '@/components/Campo';
@@ -54,7 +54,6 @@ import { cn } from '@/lib/utils';
 import { useFiltrosEnUrl } from '@/lib/use-filtros-url';
 import { useAbiertoDesdeUrl } from '@/lib/use-abierto-desde-url';
 
-import { DetallePagoSheet } from '../components/DetallePagoSheet';
 import { FormularioPago } from '../components/FormularioPago';
 import { SelectorPoliza } from '../components/SelectorPoliza';
 import { RechazarPagoDialog } from '../components/RechazarPagoDialog';
@@ -144,7 +143,7 @@ export function PagosPage() {
   // Los combobox son no controlados: se remontan para vaciarlos al limpiar los filtros.
   const [generacion, setGeneracion] = useState(0);
   const [pendiente, setPendiente] = useState<{ pago: Pago; accion: AccionPago } | null>(null);
-  const [detalleDe, setDetalleDe] = useState<string | null>(null);
+  const navegar = useNavigate();
   const [registrando, setRegistrando] = useAbiertoDesdeUrl();
 
   const validar = useValidarPago();
@@ -190,14 +189,14 @@ export function PagosPage() {
       // cliente aparece en el detalle y en la mesa de validación (consultan la póliza).
       // El número abre el detalle del pago, no la póliza: se revisa el pago sin salir de la lista.
       titulo: (
-        <button
-          type="button"
+        <Link
+          viewTransition
+          to={`/pagos/${pago.id}`}
           aria-label={`Ver detalle del pago ${pago.referencia ?? formatearFecha(pago.fechaPago)}`}
-          onClick={() => setDetalleDe(pago.id)}
-          className="cifra rounded-sm text-left text-link underline underline-offset-3 transition-[text-decoration-thickness] hover:decoration-2"
+          className="cifra text-link underline underline-offset-3 transition-[text-decoration-thickness] hover:decoration-2"
         >
           {pago.numeroPoliza ?? '—'}
-        </button>
+        </Link>
       ),
       tituloTexto: pago.numeroPoliza ?? '—',
       apoyo: (
@@ -209,7 +208,7 @@ export function PagosPage() {
       apoyoTexto: `Pagado el ${formatearFecha(pago.fechaPago)} · ${pago.referencia ?? 'Sin referencia'}`,
       avatar: { icono: FileText },
     },
-    alPulsar: () => setDetalleDe(pago.id),
+    alPulsar: () => navegar(`/pagos/${pago.id}`, { viewTransition: true }),
     resumen: (
       <span className="cifra block truncate text-title font-bold text-foreground">
         {formatearMoneda(pago.monto)}
@@ -229,6 +228,11 @@ export function PagosPage() {
       <EstadoPagoCelda pago={pago} ahora={ahora} />,
       <>
         <div className="hidden items-center justify-end gap-1.5 whitespace-nowrap riel:flex">
+          <Button asChild size="sm" variant="quiet">
+            <Link viewTransition to={`/pagos/${pago.id}`}>
+              Ver
+            </Link>
+          </Button>
           {pago.estado === 'REGISTRADO' ? (
             <>
               <Button
@@ -270,7 +274,11 @@ export function PagosPage() {
             </Button>
           </DropdownMenuTrigger>
           <DropdownMenuContent align="end">
-            <DropdownMenuItem onSelect={() => setDetalleDe(pago.id)}>Revisar</DropdownMenuItem>
+            <DropdownMenuItem
+              onSelect={() => navegar(`/pagos/${pago.id}`, { viewTransition: true })}
+            >
+              Ver
+            </DropdownMenuItem>
             {pago.estado === 'REGISTRADO' ? (
               <>
                 <DropdownMenuItem
@@ -529,16 +537,6 @@ export function PagosPage() {
           )}
         </DialogContent>
       </Dialog>
-
-      <DetallePagoSheet
-        pagoId={detalleDe}
-        alCerrar={() => setDetalleDe(null)}
-        enCurso={enCurso}
-        alDecidir={(pago, accion) => {
-          setDetalleDe(null);
-          setPendiente({ pago, accion });
-        }}
-      />
 
       {pendiente?.accion === 'validar' && (
         <ValidarPagoDialog

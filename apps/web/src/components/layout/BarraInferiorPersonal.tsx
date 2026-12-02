@@ -159,9 +159,9 @@ function HojaMas({ rol, onCerrar }: { rol: Rol; onCerrar: () => void }) {
         </div>
         <Link
           viewTransition
-          to="/cuenta/contrasena"
+          to="/cuenta#contrasena"
           onClick={onCerrar}
-          aria-current={pathname === '/cuenta/contrasena' ? 'page' : undefined}
+          aria-current={pathname === '/cuenta' ? 'page' : undefined}
           className="group flex min-h-control items-center gap-3 rounded-md px-2 py-1 text-cuerpo transition-colors duration-150 hover:bg-secondary aria-[current=page]:font-bold"
         >
           <span className="grid size-8 place-items-center rounded-md bg-secondary text-muted-foreground transition-colors duration-150 group-hover:bg-card group-hover:text-foreground">
@@ -197,8 +197,7 @@ export function BarraInferiorPersonal({ rol }: { rol: Rol }) {
   const porValidar = usePagosPorValidar(true).data?.meta.total ?? 0;
   const destinosHoja = rol === 'ADMIN' ? [...EN_HOJA, ADMIN] : EN_HOJA;
   const masActivo =
-    destinosHoja.some((destino) => activoEnHoja(destino, pathname)) ||
-    pathname === '/cuenta/contrasena';
+    destinosHoja.some((destino) => activoEnHoja(destino, pathname)) || pathname === '/cuenta';
   const activa =
     PRINCIPALES.find((destino) => estaActivo(destino, pathname))?.a ?? (masActivo ? 'mas' : null);
   const { lista, registrar, estilo, visible } = useIndicador<HTMLDivElement>(activa);

@@ -23,6 +23,25 @@ vi.mock('@/features/usuarios/pages/UsuariosPage', () => ({
 vi.mock('@/features/dashboard/pages/DashboardPage', () => ({
   DashboardPage: () => <p>Panel de inicio</p>,
 }));
+vi.mock('@/features/dashboard/hooks', () => ({
+  useIndicadores: () => ({ data: undefined }),
+  useSaldoOperadora: () => ({ data: undefined }),
+}));
+vi.mock('@/features/auditoria/pages/BitacoraPage', () => ({
+  BitacoraPage: ({ incrustada }: { incrustada?: boolean }) => (
+    <p>{`Registros de auditoría${incrustada ? ' (en el hub)' : ''}`}</p>
+  ),
+}));
+vi.mock('@/features/aseguradoras/pages/AseguradorasPage', () => ({
+  AseguradorasPage: () => <p>Catálogo de aseguradoras</p>,
+}));
+vi.mock('@/features/recibos/api', () => ({
+  recibosApi: {
+    listar: vi
+      .fn()
+      .mockResolvedValue({ data: [], meta: { page: 1, pageSize: 8, total: 0, totalPages: 1 } }),
+  },
+}));
 
 const CODIGO = 'RC-0123456789AB';
 
@@ -100,6 +119,45 @@ describe('ruta del hub Admin. (D2)', () => {
 
     expect(await screen.findByText('Panel de inicio')).toBeInTheDocument();
     expect(router.state.location.pathname).toBe('/');
+  });
+});
+
+describe('direcciones viejas (D4)', () => {
+  it.each([
+    ['/usuarios', 'usuarios'],
+    ['/bitacora', 'bitacora'],
+    ['/aseguradoras', 'aseguradoras'],
+  ])('%s redirige a /admin con su pestaña', async (ruta, pestana) => {
+    entrar('ADMIN');
+    const router = montar(ruta);
+
+    await waitFor(() => expect(router.state.location.pathname).toBe('/admin'));
+    expect(router.state.location.search).toBe(`?pestana=${pestana}`);
+    expect(await screen.findByRole('heading', { level: 1, name: 'Admin.' })).toBeInTheDocument();
+  });
+
+  it('el CLIENTE no entra al hub ni por una dirección vieja', async () => {
+    entrar('CLIENTE');
+    const router = montar('/usuarios');
+
+    await waitFor(() => expect(router.state.location.pathname).toBe('/'));
+    expect(screen.queryByRole('heading', { level: 1, name: 'Admin.' })).not.toBeInTheDocument();
+  });
+
+  it('«/recibos/verificar» sin código vuelve a Recibos', async () => {
+    entrar('OPERADOR');
+    const router = montar('/recibos/verificar');
+
+    await waitFor(() => expect(router.state.location.pathname).toBe('/recibos'));
+  });
+
+  it('«/cuenta/contrasena» lleva al ancla de la contraseña en Mi cuenta', async () => {
+    entrar('OPERADOR');
+    const router = montar('/cuenta/contrasena');
+
+    await waitFor(() => expect(router.state.location.pathname).toBe('/cuenta'));
+    expect(router.state.location.hash).toBe('#contrasena');
+    expect(await screen.findByRole('heading', { level: 1, name: 'Mi cuenta' })).toBeInTheDocument();
   });
 });
 

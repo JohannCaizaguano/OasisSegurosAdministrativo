@@ -312,9 +312,10 @@ export function LoginPage() {
             ))}
           </ul>
         </form>
-        <p className="absolute bottom-6 hidden text-caption text-muted-foreground min-[920px]:block">
-          © 2026 Oasis Seguros · Quito, Ecuador
-        </p>
+        <footer className="mt-7 grid w-full max-w-[480px] gap-1 border-t border-border pt-4 text-caption text-muted-foreground">
+          <p>© 2026 Oasis Seguros · Quito, Ecuador</p>
+          <p>Sus datos se usan solo para la gestión de pólizas, cuotas y recibos.</p>
+        </footer>
       </main>
     </div>
   );
