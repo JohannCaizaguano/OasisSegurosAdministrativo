@@ -98,6 +98,18 @@ describe('AvisoInactividad', () => {
     expect(screen.getByText(/se cerrará por inactividad en 60 s/)).toBeInTheDocument();
   });
 
+  it('el anillo de la cuenta regresiva se vacía con los segundos', async () => {
+    montar();
+
+    await avanzar(29 * MINUTO);
+    const anillo = screen.getByTestId('anillo-inactividad');
+    expect(anillo).toHaveTextContent('60');
+    expect(anillo).toHaveAttribute('data-fraccion', '1');
+
+    await avanzar(30_000);
+    expect(screen.getByTestId('anillo-inactividad')).toHaveAttribute('data-fraccion', '0.5');
+  });
+
   it('a los 30 minutos cierra la sesión por inactividad', async () => {
     montar();
 

@@ -17,14 +17,12 @@ import {
 const OPERADOR = { email: 'operador@oasis.com', password: 'Operador.Oasis1' };
 const CLIENTE = { email: 'cliente@oasis.com', password: 'Cliente.Oasis1' };
 
-test('desde el Panel, «Revisar los pagos» abre Pagos filtrado por «Registrados»', async ({
-  page,
-}) => {
+test('desde el Panel, «Validar pagos» abre Pagos filtrado por «Registrados»', async ({ page }) => {
   await page.setExtraHTTPHeaders({ 'X-Forwarded-For': '10.18.0.1' });
   await iniciarSesion(page, OPERADOR.email, OPERADOR.password);
   await expect(page.getByTestId('cifra-por-validar')).toHaveText(/^\d+$/);
 
-  await page.getByRole('link', { name: 'Revisar los pagos' }).click();
+  await page.getByRole('link', { name: 'Validar pagos', exact: true }).click();
 
   await expect(page).toHaveURL(/\/pagos\?estado=REGISTRADO$/);
   await expect(page.getByRole('heading', { level: 1, name: 'Pagos' })).toBeVisible();
@@ -112,6 +110,13 @@ test('el portal del CLIENTE muestra el seguimiento de un pago por registrar, val
   for (const estado of ['REGISTRADO', 'VALIDADO', 'RECHAZADO']) {
     const tarjeta = tarjetas.filter({ has: page.locator(`[data-estado="${estado}"]`) });
     await expect(tarjeta).toHaveCount(1);
+    // Los validados vienen condensados: el seguimiento se despliega con la fila.
+    if (estado === 'VALIDADO') {
+      const fila = tarjeta.getByRole('button', { name: new RegExp(poliza.numero) });
+      await expect(fila).toHaveAttribute('aria-expanded', 'false');
+      await fila.click();
+      await expect(fila).toHaveAttribute('aria-expanded', 'true');
+    }
     const pasos = tarjeta.getByRole('list', { name: 'Seguimiento del pago' });
     await expect(pasos.getByRole('listitem')).toHaveCount(3);
     await expect(pasos).toContainText('Registrado');
@@ -145,7 +150,12 @@ VIEWPORTS_AVATAR.forEach((vista, indice) => {
       await page.setViewportSize({ width: vista.ancho, height: vista.alto });
       await iniciarSesion(page, cuenta.email, cuenta.password);
 
-      const caja = await page.getByTestId('menu-usuario').boundingBox();
+      // En el riel expandido el disparador es la tarjeta entera: el avatar es su primer hijo.
+      const caja = await page
+        .getByTestId('menu-usuario')
+        .locator('span[aria-hidden="true"]')
+        .first()
+        .boundingBox();
 
       expect(caja).not.toBeNull();
       expect(Math.abs((caja?.width ?? 0) - 44)).toBeLessThanOrEqual(0.5);

@@ -6,13 +6,14 @@ import type {
 } from '@oasis/shared';
 import { actualizarClienteSchema, crearClienteSchema } from '@oasis/shared';
 import { zodResolver } from '@hookform/resolvers/zod';
-import { useController, useForm, type Resolver } from 'react-hook-form';
+import { useId, type ReactNode } from 'react';
+import { useController, useForm, useWatch, type Resolver } from 'react-hook-form';
 import { toast } from 'sonner';
 
+import { Campo } from '@/components/Campo';
 import { Button } from '@/components/ui/button';
 import { DialogFooter } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
-import { Label } from '@/components/ui/label';
 import {
   Select,
   SelectContent,
@@ -21,6 +22,7 @@ import {
   SelectValue,
 } from '@/components/ui/select';
 import { ApiError } from '@/lib/api-client';
+import { cn } from '@/lib/utils';
 
 import { useActualizarCliente, useCrearCliente } from '../hooks';
 
@@ -69,6 +71,8 @@ export function FormularioCliente({ cliente, alGuardar }: FormularioClienteProps
     // Evita que los campos de la rama anterior viajen en el cuerpo al cambiar
     // de tipo de identificación.
     shouldUnregister: true,
+    // Valida al salir de cada campo y, desde ahí, en vivo mientras se corrige.
+    mode: 'onTouched',
   });
 
   const crear = useCrearCliente();
@@ -81,7 +85,10 @@ export function FormularioCliente({ cliente, alGuardar }: FormularioClienteProps
     name: 'tipoIdentificacion',
   });
   const tipo = campoTipo.value;
-  const errores = formulario.formState.errors;
+  const { errors: errores, touchedFields } = formulario.formState;
+  /** Válido en vivo: ya se salió del campo una vez y no tiene error. */
+  const esValido = (campo: keyof DatosFormulario) =>
+    Boolean(touchedFields[campo]) && !errores[campo];
 
   function manejarError(error: unknown) {
     const detalle =
@@ -101,9 +108,13 @@ export function FormularioCliente({ cliente, alGuardar }: FormularioClienteProps
     );
   }
 
+  const telefono = useWatch({ control: formulario.control, name: 'telefono' });
+  const claseCampo = 'pr-11 focus-visible:pr-[43px]';
+
   return (
     <form
-      className="grid gap-4"
+      className="grid gap-5"
+      noValidate
       onSubmit={formulario.handleSubmit((datos) => {
         if (esEdicion) {
           actualizar.mutate(
@@ -115,159 +126,177 @@ export function FormularioCliente({ cliente, alGuardar }: FormularioClienteProps
         crear.mutate(datos as CrearClienteInput, { onSuccess: alGuardar, onError: manejarError });
       })}
     >
-      <div className="grid gap-2">
-        <Label htmlFor="tipo-identificacion">Tipo de identificación</Label>
-        <Select
-          value={campoTipo.value}
-          disabled={bloqueoIdentificacion}
-          onValueChange={(valor) => {
-            campoTipo.onChange(valor);
-            // El mensaje de identificación depende del tipo: se revalida al cambiarlo.
-            void formulario.trigger('identificacion');
-          }}
+      <Seccion
+        titulo="Datos de identificación"
+        descripcion="La cédula y el RUC se comprueban antes de guardar."
+      >
+        <Campo
+          id="tipo-identificacion"
+          label="Tipo de identificación"
+          error={errores.tipoIdentificacion?.message}
         >
-          <SelectTrigger
-            id="tipo-identificacion"
-            aria-invalid={errores.tipoIdentificacion ? true : undefined}
-            aria-describedby={errores.tipoIdentificacion ? 'tipo-identificacion-error' : undefined}
-          >
-            <SelectValue />
-          </SelectTrigger>
-          <SelectContent>
-            <SelectItem value="CEDULA">Cédula</SelectItem>
-            <SelectItem value="RUC">RUC</SelectItem>
-            <SelectItem value="PASAPORTE">Pasaporte</SelectItem>
-          </SelectContent>
-        </Select>
-        {errores.tipoIdentificacion && (
-          <p
-            id="tipo-identificacion-error"
-            role="alert"
-            className="text-caption font-medium text-destructive"
-          >
-            {errores.tipoIdentificacion.message}
-          </p>
-        )}
-      </div>
-      <div className="grid gap-2">
-        <Label htmlFor="identificacion">Identificación</Label>
-        <Input
-          id="identificacion"
-          placeholder={AYUDAS[tipo]}
-          aria-invalid={errores.identificacion ? true : undefined}
-          aria-describedby={
-            errores.identificacion
-              ? 'identificacion-error identificacion-ayuda'
-              : 'identificacion-ayuda'
-          }
-          {...formulario.register('identificacion', { disabled: bloqueoIdentificacion })}
-        />
-        <p id="identificacion-ayuda" className="text-caption text-muted-foreground">
-          {bloqueoIdentificacion ? AYUDA_BLOQUEADA : AYUDAS[tipo]}
-        </p>
-        {errores.identificacion && (
-          <p
-            id="identificacion-error"
-            role="alert"
-            className="text-caption font-medium text-destructive"
-          >
-            {errores.identificacion.message}
-          </p>
-        )}
-      </div>
-      {tipo === 'RUC' ? (
-        <div className="grid gap-2">
-          <Label htmlFor="razonSocial">Razón social</Label>
-          <Input
-            id="razonSocial"
-            aria-invalid={errores.razonSocial ? true : undefined}
-            aria-describedby={errores.razonSocial ? 'razonSocial-error' : undefined}
-            {...formulario.register('razonSocial')}
-          />
-          {errores.razonSocial && (
-            <p
-              id="razonSocial-error"
-              role="alert"
-              className="text-caption font-medium text-destructive"
+          {(atributos) => (
+            <Select
+              value={campoTipo.value}
+              disabled={bloqueoIdentificacion}
+              onValueChange={(valor) => {
+                campoTipo.onChange(valor);
+                // El mensaje de identificación depende del tipo: se revalida al cambiarlo.
+                if (formulario.getValues('identificacion')) {
+                  void formulario.trigger('identificacion');
+                }
+              }}
             >
-              {errores.razonSocial.message}
-            </p>
+              <SelectTrigger {...atributos}>
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="CEDULA">Cédula</SelectItem>
+                <SelectItem value="RUC">RUC</SelectItem>
+                <SelectItem value="PASAPORTE">Pasaporte</SelectItem>
+              </SelectContent>
+            </Select>
           )}
-        </div>
-      ) : (
-        <div className="grid gap-4 sm:grid-cols-2">
-          <div className="grid gap-2">
-            <Label htmlFor="nombres">Nombres</Label>
+        </Campo>
+        <Campo
+          id="identificacion"
+          label="Identificación"
+          error={errores.identificacion?.message}
+          ayuda={bloqueoIdentificacion ? AYUDA_BLOQUEADA : AYUDAS[tipo]}
+          valido={bloqueoIdentificacion ? undefined : esValido('identificacion')}
+        >
+          {(atributos) => (
             <Input
+              {...atributos}
+              inputMode={tipo === 'PASAPORTE' ? 'text' : 'numeric'}
+              autoComplete="off"
+              placeholder={AYUDAS[tipo]}
+              className={cn('cifra', bloqueoIdentificacion ? undefined : claseCampo)}
+              {...formulario.register('identificacion', { disabled: bloqueoIdentificacion })}
+            />
+          )}
+        </Campo>
+        {tipo === 'RUC' ? (
+          <Campo
+            id="razonSocial"
+            label="Razón social"
+            error={errores.razonSocial?.message}
+            ayuda="Como consta en el RUC."
+            valido={esValido('razonSocial')}
+          >
+            {(atributos) => (
+              <Input
+                {...atributos}
+                autoComplete="organization"
+                className={claseCampo}
+                {...formulario.register('razonSocial')}
+              />
+            )}
+          </Campo>
+        ) : (
+          <div className="grid gap-4 sm:grid-cols-2">
+            <Campo
               id="nombres"
-              aria-invalid={errores.nombres ? true : undefined}
-              aria-describedby={errores.nombres ? 'nombres-error' : undefined}
-              {...formulario.register('nombres')}
-            />
-            {errores.nombres && (
-              <p
-                id="nombres-error"
-                role="alert"
-                className="text-caption font-medium text-destructive"
-              >
-                {errores.nombres.message}
-              </p>
-            )}
-          </div>
-          <div className="grid gap-2">
-            <Label htmlFor="apellidos">Apellidos</Label>
-            <Input
+              label="Nombres"
+              error={errores.nombres?.message}
+              valido={esValido('nombres')}
+            >
+              {(atributos) => (
+                <Input
+                  {...atributos}
+                  autoComplete="given-name"
+                  className={claseCampo}
+                  {...formulario.register('nombres')}
+                />
+              )}
+            </Campo>
+            <Campo
               id="apellidos"
-              aria-invalid={errores.apellidos ? true : undefined}
-              aria-describedby={errores.apellidos ? 'apellidos-error' : undefined}
-              {...formulario.register('apellidos')}
-            />
-            {errores.apellidos && (
-              <p
-                id="apellidos-error"
-                role="alert"
-                className="text-caption font-medium text-destructive"
-              >
-                {errores.apellidos.message}
-              </p>
-            )}
+              label="Apellidos"
+              error={errores.apellidos?.message}
+              valido={esValido('apellidos')}
+            >
+              {(atributos) => (
+                <Input
+                  {...atributos}
+                  autoComplete="family-name"
+                  className={claseCampo}
+                  {...formulario.register('apellidos')}
+                />
+              )}
+            </Campo>
           </div>
-        </div>
-      )}
-      <div className="grid gap-2">
-        <Label htmlFor="email">Correo electrónico</Label>
-        <Input
+        )}
+      </Seccion>
+
+      <Seccion
+        titulo="Datos de contacto"
+        descripcion="Al correo llegan la validación de cada pago y los recordatorios."
+      >
+        <Campo
           id="email"
-          type="email"
-          aria-invalid={errores.email ? true : undefined}
-          aria-describedby={errores.email ? 'email-error' : undefined}
-          {...formulario.register('email')}
-        />
-        {errores.email && (
-          <p id="email-error" role="alert" className="text-caption font-medium text-destructive">
-            {errores.email.message}
-          </p>
-        )}
-      </div>
-      <div className="grid gap-2">
-        <Label htmlFor="telefono">Teléfono</Label>
-        <Input
+          label="Correo electrónico"
+          error={errores.email?.message}
+          valido={esValido('email')}
+        >
+          {(atributos) => (
+            <Input
+              {...atributos}
+              type="email"
+              autoComplete="email"
+              className={claseCampo}
+              {...formulario.register('email')}
+            />
+          )}
+        </Campo>
+        <Campo
           id="telefono"
-          aria-invalid={errores.telefono ? true : undefined}
-          aria-describedby={errores.telefono ? 'telefono-error' : undefined}
-          {...formulario.register('telefono')}
-        />
-        {errores.telefono && (
-          <p id="telefono-error" role="alert" className="text-caption font-medium text-destructive">
-            {errores.telefono.message}
-          </p>
-        )}
-      </div>
+          label="Teléfono"
+          error={errores.telefono?.message}
+          ayuda="Opcional. Celular o convencional, al menos 7 dígitos."
+          valido={telefono ? esValido('telefono') : undefined}
+        >
+          {(atributos) => (
+            <Input
+              {...atributos}
+              type="tel"
+              inputMode="tel"
+              autoComplete="tel"
+              className={claseCampo}
+              {...formulario.register('telefono')}
+            />
+          )}
+        </Campo>
+      </Seccion>
+
       <DialogFooter>
         <Button type="submit" disabled={enviando} data-testid="boton-guardar-cliente">
           {enviando ? 'Guardando…' : esEdicion ? 'Guardar cambios' : 'Guardar cliente'}
         </Button>
       </DialogFooter>
     </form>
+  );
+}
+
+/** Bloque del formulario con su título: `fieldset` para que el grupo se anuncie con su nombre. */
+function Seccion({
+  titulo,
+  descripcion,
+  children,
+}: {
+  titulo: string;
+  descripcion: string;
+  children: ReactNode;
+}) {
+  const idDescripcion = useId();
+
+  return (
+    <fieldset aria-describedby={idDescripcion} className="m-0 grid min-w-0 gap-4 border-0 p-0">
+      <legend className="mb-1 p-0 font-heading text-title font-bold">{titulo}</legend>
+      <p id={idDescripcion} className="text-caption text-muted-foreground">
+        {descripcion}
+      </p>
+      {children}
+    </fieldset>
   );
 }

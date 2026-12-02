@@ -20,7 +20,11 @@ test('el personal gestiona usuarios y clientes entre dos contextos', async ({ br
   await iniciarSesion(paginaAdmin, 'admin@oasis.com', 'Admin.Oasis1');
 
   // 1. El ADMIN crea un operador y copia la contraseña temporal del diálogo.
-  await paginaAdmin.getByRole('link', { name: 'Usuarios' }).click();
+  await paginaAdmin.getByRole('link', { name: 'Admin.', exact: true }).click();
+  await expect(paginaAdmin.getByRole('link', { name: /^Usuarios/ })).toHaveAttribute(
+    'aria-current',
+    'page',
+  );
   await paginaAdmin.getByTestId('boton-nuevo-usuario').click();
   await paginaAdmin.getByLabel('Nombre').fill(nombreOperador);
   await paginaAdmin.getByLabel('Correo electrónico').fill(emailOperador);
@@ -46,12 +50,12 @@ test('el personal gestiona usuarios y clientes entre dos contextos', async ({ br
   await iniciarSesion(paginaOperador, emailOperador, contrasenaTemporal);
 
   // El menú del OPERADOR no ofrece Usuarios y /usuarios lo devuelve al inicio.
-  await expect(paginaOperador.getByRole('link', { name: 'Aseguradoras' })).toBeVisible();
-  await expect(paginaOperador.getByRole('link', { name: 'Usuarios' })).toHaveCount(0);
+  await expect(paginaOperador.getByRole('link', { name: /^Admin/ })).toHaveCount(0);
+  await expect(paginaOperador.getByRole('link', { name: /^Usuarios/ })).toHaveCount(0);
   await paginaOperador.goto('/usuarios');
   await expect(paginaOperador).toHaveURL(/\/$/);
 
-  await paginaOperador.getByRole('link', { name: 'Clientes' }).click();
+  await paginaOperador.getByRole('link', { name: 'Clientes', exact: true }).click();
   const cedula = cedulaValida(sufijo);
   await paginaOperador.getByTestId('boton-nuevo-cliente').click();
   await paginaOperador.getByLabel('Identificación', { exact: true }).fill(cedula);

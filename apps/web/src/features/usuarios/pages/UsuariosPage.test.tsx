@@ -54,7 +54,7 @@ function respuesta(items: Usuario[]): RespuestaPaginada<Usuario> {
   };
 }
 
-function montar() {
+function montar(incrustada = false) {
   useAuthStore.setState({
     accessToken: 'token',
     autenticado: true,
@@ -69,7 +69,7 @@ function montar() {
   const cliente = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   return render(
     <QueryClientProvider client={cliente}>
-      <UsuariosPage />
+      <UsuariosPage incrustada={incrustada} />
     </QueryClientProvider>,
   );
 }
@@ -166,6 +166,54 @@ describe('UsuariosPage', () => {
 
     expect(screen.queryByText('Desactivar')).not.toBeInTheDocument();
     expect(screen.queryByText('Restablecer contraseña')).not.toBeInTheDocument();
+  });
+});
+
+describe('UsuariosPage · filas y diálogos', () => {
+  it('cada fila dice el rol en palabras y desde cuándo existe la cuenta', async () => {
+    montar();
+
+    await screen.findByText('Operador Oasis');
+    expect(screen.getByText('Administrador')).toBeInTheDocument();
+    expect(screen.getByText('Operador')).toBeInTheDocument();
+    expect(screen.getByText(/Alta 02\/10\/2026/)).toBeInTheDocument();
+  });
+
+  it('dentro del hub no repite el título y deja la acción en la tarjeta', async () => {
+    montar(true);
+
+    await screen.findByText('Operador Oasis');
+    expect(screen.queryByRole('heading', { level: 1 })).not.toBeInTheDocument();
+    expect(
+      screen.getByRole('heading', { level: 2, name: '2 cuentas del personal' }),
+    ).toBeInTheDocument();
+    expect(screen.getByTestId('boton-nuevo-usuario')).toBeInTheDocument();
+  });
+
+  it('el lápiz de la fila abre la edición con sus datos', async () => {
+    montar();
+    await screen.findByText('Operador Oasis');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Editar a Operador Oasis' }));
+
+    expect(await screen.findByRole('heading', { name: 'Editar usuario' })).toBeInTheDocument();
+    expect(screen.getByLabelText('Nombre')).toHaveValue('Operador Oasis');
+  });
+
+  it('al copiar la contraseña temporal el botón confirma «Copiada»', async () => {
+    const writeText = vi.fn().mockResolvedValue(undefined);
+    Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true });
+    listar.mockResolvedValue(respuesta([]));
+    crear.mockResolvedValue({ usuario: OPERADOR, contrasenaTemporal: 'Temporal.123' });
+    montar();
+
+    fireEvent.click(screen.getByTestId('boton-nuevo-usuario'));
+    llenarNuevoUsuario('nuevo@oasis.com');
+    fireEvent.click(screen.getByTestId('boton-guardar-usuario'));
+    fireEvent.click(await screen.findByTestId('boton-copiar-contrasena'));
+
+    await waitFor(() => expect(writeText).toHaveBeenCalledWith('Temporal.123'));
+    expect(await screen.findByTestId('boton-copiar-contrasena')).toHaveTextContent('Copiada');
   });
 });
 

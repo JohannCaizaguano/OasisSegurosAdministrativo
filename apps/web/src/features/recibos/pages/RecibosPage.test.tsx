@@ -1,7 +1,7 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import type { EstadoRecibo, ReciboResumen } from '@oasis/shared';
-import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
-import { MemoryRouter } from 'react-router-dom';
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { MemoryRouter, useLocation } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { recibosApi } from '../api';
@@ -20,6 +20,11 @@ beforeEach(() => {
   vi.clearAllMocks();
 });
 
+function Ubicacion() {
+  const { pathname } = useLocation();
+  return <output data-testid="ubicacion">{pathname}</output>;
+}
+
 function montar() {
   render(
     <QueryClientProvider
@@ -27,6 +32,7 @@ function montar() {
     >
       <MemoryRouter>
         <RecibosPage />
+        <Ubicacion />
       </MemoryRouter>
     </QueryClientProvider>,
   );
@@ -76,13 +82,16 @@ describe('RecibosPage', () => {
     conRecibos('ANCLADO');
     montar();
 
-    expect(await screen.findByRole('link', { name: 'Verificar recibo' })).toHaveAttribute(
-      'href',
-      '/recibos/verificar',
-    );
+    const verificador = await screen.findByRole('search', { name: 'Verificar un recibo' });
+    fireEvent.change(within(verificador).getByLabelText('Código del recibo'), {
+      target: { value: ' rc-0123456789a0 ' },
+    });
+    fireEvent.click(within(verificador).getByRole('button', { name: 'Verificar' }));
+
+    expect(screen.getByTestId('ubicacion')).toHaveTextContent('/recibos/verificar/RC-0123456789A0');
   });
 
-  it('la franja cuenta por estado, «Fallidos» es la tarjeta de noche y filtra la lista', async () => {
+  it('la franja cuenta por estado, «Fallidos» es la cifra que pide atención y filtra la lista', async () => {
     const totales: Record<string, number> = {
       ANCLADO: 5,
       PENDIENTE_ANCLAJE: 2,
@@ -104,12 +113,14 @@ describe('RecibosPage', () => {
     montar();
 
     const fallidos = await screen.findByRole('button', { name: /Fallidos/ });
-    expect(fallidos).toHaveAttribute('data-noche', 'true');
+    expect(fallidos).toHaveAttribute('data-atencion', 'true');
     await waitFor(() => expect(fallidos).toHaveTextContent('1'));
     await waitFor(() =>
       expect(screen.getByRole('button', { name: /Anclados/ })).toHaveTextContent('5'),
     );
-    expect(screen.getByRole('button', { name: /En proceso/ })).toHaveTextContent('2');
+    await waitFor(() =>
+      expect(screen.getByRole('button', { name: /En proceso/ })).toHaveTextContent('2'),
+    );
     expect(screen.getByRole('button', { name: /Anulados/ })).toHaveTextContent('0');
     expect(screen.getByText(/Mostrando/)).toHaveTextContent('Mostrando 1–8 de 9');
 

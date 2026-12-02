@@ -1,4 +1,4 @@
-import type { Cliente, FiltroEstadoCliente, RespuestaPaginada } from '@oasis/shared';
+import type { Cliente, FiltroEstadoCliente, Poliza, RespuestaPaginada } from '@oasis/shared';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -6,8 +6,11 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ApiError } from '@/lib/api-client';
 import { formatearFecha } from '@/lib/format';
 
+import { polizasApi } from '@/features/polizas/api';
+
 import { ClientesPage } from './ClientesPage';
 import { clientesApi, type FiltrosClientes } from '../api';
+import { MemoryRouter } from 'react-router-dom';
 
 vi.mock('../api', () => ({
   clientesApi: {
@@ -19,7 +22,10 @@ vi.mock('../api', () => ({
   },
 }));
 
+vi.mock('@/features/polizas/api', () => ({ polizasApi: { listar: vi.fn() } }));
+
 const listar = vi.mocked(clientesApi.listar);
+const listarPolizas = vi.mocked(polizasApi.listar);
 const crear = vi.mocked(clientesApi.crear);
 const actualizar = vi.mocked(clientesApi.actualizar);
 const desactivar = vi.mocked(clientesApi.desactivar);
@@ -50,6 +56,36 @@ const EMPRESA: Cliente = {
   telefono: undefined,
 };
 
+const CON_POLIZAS: Cliente = {
+  ...CLIENTE,
+  id: '55555555-5555-5555-5555-555555555555',
+  nombres: 'Luis',
+  apellidos: 'Mora',
+  tienePolizas: true,
+};
+
+const POLIZA_DE_LUIS: Poliza = {
+  id: '66666666-6666-6666-6666-666666666666',
+  numero: 'VEH-2026-0001',
+  clienteId: CON_POLIZAS.id,
+  aseguradoraId: '77777777-7777-7777-7777-777777777777',
+  ramoId: '88888888-8888-8888-8888-888888888888',
+  ramo: 'Vehículos',
+  ramoCodigo: 'VEHICULOS',
+  primaTotal: '1500.50',
+  cobertura: null,
+  condiciones: null,
+  fechaInicio: '2026-01-01',
+  fechaFin: '2099-12-31',
+  estado: 'VIGENTE',
+  clienteNombre: 'Luis Mora',
+  aseguradoraNombre: 'Seguros Unidos',
+  tienePagosValidados: false,
+  enMora: true,
+  createdAt: '2026-01-01T12:00:00.000Z',
+  updatedAt: '2026-01-01T12:00:00.000Z',
+};
+
 const CONTEO: Record<FiltroEstadoCliente, number> = { TODOS: 16, ACTIVOS: 12, INACTIVOS: 4 };
 
 function respuesta(
@@ -77,7 +113,9 @@ function montar() {
   const cliente = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   return render(
     <QueryClientProvider client={cliente}>
-      <ClientesPage />
+      <MemoryRouter>
+        <ClientesPage />
+      </MemoryRouter>
     </QueryClientProvider>,
   );
 }
@@ -274,10 +312,12 @@ describe('ClientesPage', () => {
     montar();
     await screen.findByText('Ana Pérez');
 
-    const correo = screen.getByRole('columnheader', { name: 'Correo' });
-    expect(correo).toHaveClass('hidden');
-    expect(correo).toHaveClass('riel:table-cell');
-    expect(screen.getByRole('columnheader', { name: 'Teléfono' })).toHaveClass('riel:table-cell');
+    const contacto = screen.getByRole('columnheader', { name: 'Contacto' });
+    expect(contacto).toHaveClass('hidden');
+    expect(contacto).toHaveClass('riel:table-cell');
+    expect(screen.getByRole('columnheader', { name: 'Pólizas' })).toHaveClass(
+      'min-[980px]:table-cell',
+    );
     expect(screen.getByRole('columnheader', { name: 'Registrado' })).toHaveClass(
       'min-[980px]:table-cell',
     );
@@ -365,6 +405,68 @@ describe('ClientesPage — fila en el teléfono (D2)', () => {
     expect(visibles[2].querySelector('button')).toHaveAttribute(
       'aria-label',
       'Acciones de Ana Pérez',
+    );
+  });
+});
+
+describe('ClientesPage — contexto y fila desplegable', () => {
+  function conLuis() {
+    listar.mockImplementation((filtros = {}) => {
+      if (filtros.pageSize === 1) {
+        return Promise.resolve(conteo(filtros.estado));
+      }
+      return Promise.resolve(respuesta([CLIENTE, CON_POLIZAS]));
+    });
+    listarPolizas.mockResolvedValue({
+      data: [POLIZA_DE_LUIS],
+      meta: { page: 1, pageSize: 20, total: 1, totalPages: 1 },
+    });
+  }
+
+  it('el encabezado y la franja dan contexto con los conteos reales', async () => {
+    montar();
+    await screen.findByText('Ana Pérez');
+
+    expect(await screen.findByText('16 clientes · 12 activos')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Activos 12' })).toHaveAccessibleDescription(
+      '75 % del total',
+    );
+    expect(screen.getByRole('button', { name: 'Inactivos 4' })).toHaveAccessibleDescription(
+      '25 % del total',
+    );
+  });
+
+  it('el contacto lleva correo y teléfono, y el estado activo es un chip que se quita', async () => {
+    montar();
+    await screen.findByText('Ana Pérez');
+
+    const fila = screen.getByText('Ana Pérez').closest('tr') as HTMLElement;
+    expect(within(fila).getAllByText('ana@example.com').length).toBeGreaterThan(0);
+    expect(within(fila).getByText('0999999999')).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Quitar filtro Estado: Activos' }));
+    await waitFor(() =>
+      expect(ultimaConsultaPrincipal()).toMatchObject({ estado: 'TODOS', page: 1 }),
+    );
+  });
+
+  it('la fila apila los ramos del cliente y su nombre lleva a su ficha', async () => {
+    conLuis();
+    montar();
+    await screen.findByText('Luis Mora');
+
+    expect(await screen.findByRole('img', { name: 'Vehículos' })).toBeInTheDocument();
+    expect(listarPolizas).toHaveBeenCalledWith(
+      expect.objectContaining({ clienteId: CON_POLIZAS.id }),
+    );
+    // Un cliente sin pólizas no consulta las suyas.
+    expect(listarPolizas).not.toHaveBeenCalledWith(
+      expect.objectContaining({ clienteId: CLIENTE.id }),
+    );
+
+    expect(screen.getByRole('link', { name: 'Luis Mora' })).toHaveAttribute(
+      'href',
+      `/clientes/${CON_POLIZAS.id}`,
     );
   });
 });

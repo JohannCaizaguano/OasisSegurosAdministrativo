@@ -33,7 +33,7 @@ export function ReciboImprimible({ recibo }: { recibo: Recibo }) {
   return (
     <article
       aria-labelledby="titulo-recibo"
-      className="recibo-imprimible mx-auto grid w-full max-w-[720px] gap-5 rounded-lg bg-card p-5 shadow-sm sm:p-8"
+      className="recibo-imprimible mx-auto grid w-full max-w-[720px] animate-panel gap-5 rounded-xl bg-card p-5 shadow-sm sm:p-8"
     >
       <header className="flex flex-wrap items-start justify-between gap-4">
         <div className="flex items-center gap-3">

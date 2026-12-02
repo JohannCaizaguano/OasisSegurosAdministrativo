@@ -1,6 +1,7 @@
 import { cambiarContrasenaSchema } from '@oasis/shared';
 import { zodResolver } from '@hookform/resolvers/zod';
-import { useForm } from 'react-hook-form';
+import { Check, KeyRound } from 'lucide-react';
+import { useForm, useWatch } from 'react-hook-form';
 import { Link, useNavigate } from 'react-router-dom';
 import { toast } from 'sonner';
 import { z } from 'zod';
@@ -11,7 +12,9 @@ import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Label } from '@/components/ui/label';
 import { ApiError } from '@/lib/api-client';
+import { cn } from '@/lib/utils';
 
+import { evaluarContrasena } from '../fuerza-contrasena';
 import { useCambiarContrasena } from '../hooks';
 
 const formularioSchema = cambiarContrasenaSchema
@@ -47,6 +50,72 @@ function mensajeDeActual(detalles: unknown): string | null {
   return null;
 }
 
+const SEGMENTOS = [1, 2, 3, 4] as const;
+const TONO_NIVEL = [
+  '',
+  'bg-estado-error',
+  'bg-estado-aviso',
+  'bg-estado-proceso',
+  'bg-estado-exito',
+];
+const TEXTO_NIVEL = [
+  'text-muted-foreground',
+  'text-estado-error',
+  'text-estado-aviso',
+  'text-estado-proceso',
+  'text-estado-exito',
+];
+
+/** Requisitos marcados en vivo y medidor de fuerza; el texto del nivel es el dato, no el color. */
+function GuiaContrasena({ valor }: { valor: string }) {
+  const { requisitos, nivel, etiqueta } = evaluarContrasena(valor);
+  return (
+    <div id="nueva-guia" className="grid gap-3 rounded-md bg-background p-3.5">
+      <div className="grid gap-1.5">
+        <div aria-hidden="true" className="grid grid-cols-4 gap-1.5">
+          {SEGMENTOS.map((segmento) => (
+            <span key={segmento} className="h-1.5 overflow-hidden rounded-full bg-secondary">
+              <span
+                className={cn(
+                  'block h-full origin-left rounded-full transition-[transform,background-color] duration-300 ease-cajon',
+                  segmento <= nivel ? cn('scale-x-100', TONO_NIVEL[nivel]) : 'scale-x-0',
+                )}
+              />
+            </span>
+          ))}
+        </div>
+        <p data-testid="fuerza-contrasena" aria-live="polite" className="text-caption">
+          Fuerza: <span className={cn('font-semibold', TEXTO_NIVEL[nivel])}>{etiqueta}</span>
+        </p>
+      </div>
+      <ul aria-label="Requisitos de la contraseña" className="grid gap-1.5 sm:grid-cols-2">
+        {requisitos.map(({ clave, texto, cumple }) => (
+          <li
+            key={clave}
+            data-cumple={cumple}
+            className={cn(
+              'flex items-center gap-2 text-caption transition-colors duration-150',
+              cumple ? 'text-foreground' : 'text-muted-foreground',
+            )}
+          >
+            <span
+              aria-hidden="true"
+              className={cn(
+                'grid size-5 shrink-0 place-items-center rounded-full transition-colors duration-150',
+                cumple ? 'bg-estado-exito-fondo text-estado-exito' : 'bg-secondary',
+              )}
+            >
+              {cumple ? <Check key="si" className="size-3.5 animate-menu" /> : null}
+            </span>
+            {texto}
+            <span className="sr-only">{cumple ? ': cumple' : ': pendiente'}</span>
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
 export function CambiarContrasenaPage() {
   const cambiar = useCambiarContrasena();
   const navegar = useNavigate();
@@ -61,7 +130,7 @@ export function CambiarContrasenaPage() {
       {
         onSuccess: () => {
           toast.success('Contraseña actualizada. Se cerraron sus otras sesiones.');
-          navegar('/', { replace: true });
+          navegar('/', { replace: true, viewTransition: true });
         },
         onError: (error) => {
           const mensaje = error instanceof ApiError ? mensajeDeActual(error.details) : null;
@@ -78,18 +147,27 @@ export function CambiarContrasenaPage() {
   });
 
   const errores = formulario.formState.errors;
+  const nueva = useWatch({ control: formulario.control, name: 'nueva' });
 
   return (
-    <div className="mx-auto grid w-full max-w-[480px] gap-5">
+    <div className="mx-auto grid w-full max-w-[520px] gap-5">
       <Encabezado
         titulo="Cambiar contraseña"
         descripcion="Al cambiarla se cerrarán sus otras sesiones; esta continuará abierta."
       />
 
-      <Card>
-        <CardHeader>
-          <CardTitle>Contraseña</CardTitle>
-          <CardDescription>Mínimo 8 caracteres y distinta de la actual.</CardDescription>
+      <Card className="animate-panel">
+        <CardHeader className="flex-row items-center gap-4">
+          <span
+            aria-hidden="true"
+            className="grid size-12 shrink-0 place-items-center rounded-full bg-sidebar text-sidebar-primary shadow-noche"
+          >
+            <KeyRound className="size-6" />
+          </span>
+          <div className="grid gap-1">
+            <CardTitle>Contraseña</CardTitle>
+            <CardDescription>Mínimo 8 caracteres y distinta de la actual.</CardDescription>
+          </div>
         </CardHeader>
         <CardContent>
           <form className="grid gap-5" onSubmit={enviar} data-testid="formulario-contrasena">
@@ -118,9 +196,10 @@ export function CambiarContrasenaPage() {
                 id="nueva"
                 autoComplete="new-password"
                 aria-invalid={errores.nueva ? true : undefined}
-                aria-describedby={errores.nueva ? 'nueva-error' : undefined}
+                aria-describedby={errores.nueva ? 'nueva-guia nueva-error' : 'nueva-guia'}
                 {...formulario.register('nueva')}
               />
+              <GuiaContrasena valor={nueva} />
               {errores.nueva && (
                 <p
                   id="nueva-error"
@@ -159,7 +238,9 @@ export function CambiarContrasenaPage() {
                 {cambiar.isPending ? 'Guardando…' : 'Cambiar contraseña'}
               </Button>
               <Button asChild variant="quiet">
-                <Link to="/">Volver</Link>
+                <Link viewTransition to="/">
+                  Volver
+                </Link>
               </Button>
             </div>
           </form>

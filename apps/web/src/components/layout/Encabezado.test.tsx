@@ -1,6 +1,8 @@
 import { render, screen } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 
+import { Users } from 'lucide-react';
+
 import { Button } from '@/components/ui/button';
 
 import { Encabezado } from './Encabezado';
@@ -31,5 +33,27 @@ describe('Encabezado de página', () => {
 
     expect(container.querySelectorAll('p')).toHaveLength(0);
     expect(screen.queryByRole('button')).not.toBeInTheDocument();
+  });
+
+  it('da identidad con un icono decorativo y una línea de contexto con datos', () => {
+    const { container } = render(
+      <Encabezado titulo="Clientes" icono={Users} meta="16 clientes · 12 activos" />,
+    );
+
+    const icono = container.querySelector('svg');
+    expect(icono).toHaveAttribute('aria-hidden', 'true');
+    expect(icono?.parentElement).toHaveClass('size-11', 'bg-secondary');
+    expect(screen.getByText('16 clientes · 12 activos')).toBeInTheDocument();
+  });
+
+  it('en el teléfono las acciones ocupan todo el ancho', () => {
+    render(
+      <Encabezado titulo="Clientes">
+        <Button>Nuevo cliente</Button>
+      </Encabezado>,
+    );
+
+    const acciones = screen.getByRole('button', { name: 'Nuevo cliente' }).parentElement;
+    expect(acciones).toHaveClass('max-riel:w-full');
   });
 });

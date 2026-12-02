@@ -208,7 +208,7 @@ leyendo varios archivos.
 
 ## SPA
 
-- **Diseño final pendiente de implementar:** el 05/11/2026 se aprobó Claroscuro v2 (ADR-030 y ADR-031). `apps/web/DESIGN.md` ya lo describe, pero la SPA sigue con el diseño del S4 hasta la fase de diseño del S5; hasta entonces los tokens de `src/index.css` mandan para el código. El inventario para planificar está en `docs/diseno/README.md`.
+- **Diseño final pendiente de implementar:** el 05/11/2026 se aprobó Claroscuro v2 (ADR-030 y ADR-031). `apps/web/DESIGN.md` ya lo describe, pero la SPA sigue con el diseño del S4 hasta la fase de diseño del S5; hasta entonces los tokens de `src/index.css` mandan para el código. El inventario para planificar está en `docs/diseno/README.md`. La implementación sigue en curso en el S6 y el ADR-033 la amplía (inicio con indicadores, barra inferior del personal, movimiento).
 - Diseño Claroscuro (ADR-019): tokens y reglas en `apps/web/DESIGN.md`, contexto de producto en
   `apps/web/PRODUCT.md` y prototipo navegable en `docs/diseno/prototipo/`. Los tokens viven en
   `src/index.css` (correspondencia con shadcn/ui en `docs/diseno/README.md`); `--color-*: initial`
@@ -216,10 +216,34 @@ leyendo varios archivos.
   `riel:` es 760 px.
 - Rutas y protección por rol en `src/app/router.tsx` (`RutaProtegida roles={[...]}`).
   `components/layout/AppLayout.tsx` elige la navegación según el rol: el personal ve
-  `RielPersonal` (menú `ENLACES`, 92 px en la noche; barra superior desplazable bajo 760 px) y el
-  CLIENTE, una cabecera con `MenuUsuario` y `BarraInferiorCliente`, cuyas pestañas Pólizas y
+  `RielPersonal` (menú `ENLACES`, 92 px en la noche) desde 760 px y, por debajo,
+  `BarraInferiorPersonal` (Inicio, Pagos, Pólizas, Cartera y «Más», una hoja inferior con
+  Clientes, Recibos, Verificar recibo, Admin. y la cuenta); `CabeceraPersonal` es fija en todo
+  ancho (56 px en el teléfono, con un botón «Buscar» que abre el buscador en un diálogo). El
+  CLIENTE ve una cabecera con `MenuUsuario` y `BarraInferiorCliente`, cuyas pestañas Pólizas y
   Recibos son anclas `/#polizas` y `/#pagos` del `PanelCliente`. Las páginas con sesión ponen su
   título con `Encabezado` (el `h1`, con las acciones como `children`).
+- Movimiento (ADR-033): todo `<Link>` lleva `viewTransition` (y `navigate(…, { viewTransition: true })`);
+  en `index.css` la raíz hace fundido y subida y la navegación tiene `view-transition-name` propio.
+  El fondo del ítem activo de riel y barras es un único elemento detrás del contenido que se
+  desliza con CSS (`components/layout/use-indicador.ts`); no lleva `view-transition-name`, porque
+  esa capa se pintaría encima del icono y del texto. El riel es expandible (248/92 px, preferencia
+  en `localStorage` `oasis:riel-contraido`) y en escritorio lleva la cuenta (`menu-usuario`) al pie. Menús, diálogos, selects y hojas (`SheetContent lado="abajo"`) animan entrada
+  y salida con `data-[state]`. `lib/use-cifra-animada.ts` cuenta las cifras y no anima sin
+  `matchMedia`, así que jsdom ve el valor final.
+- `BuscadorGlobal`: atajos `/` y Ctrl/⌘K y «Accesos rápidos» con el campo vacío; un cliente navega
+  a `/clientes?q=<identificación>` y `ClientesPage` inicializa su búsqueda con `?q=`.
+  `lib/use-abierto-desde-url.ts` hace que `/pagos?nuevo=1` y `/polizas?nuevo=1` abran su
+  formulario y consuman el parámetro.
+- `components/BarraFiltros.tsx`: en escritorio, una línea con conteo y filtros; bajo 760 px el
+  buscador queda visible y el resto va a una hoja inferior «Filtros». Los campos se montan una
+  sola vez según `matchMedia` (jsdom cuenta como escritorio). `ListaDatos` admite `resumen` para la
+  tarjeta del teléfono.
+- Inicio: el personal usa `useIndicadores()` (`PanelPersonal` con `PorValidar`, `GraficoCobranza`,
+  `BarrasSegmento`, `SaludAnclaje` y `RecibosAnclaje`; lógica pura en `features/dashboard/panel.ts`)
+  y el cliente, `useMisIndicadores()` y `useMisPagos()` (`PanelCliente` con `HeroePortal`,
+  `TarjetaPolizaCliente` e `HistorialPagos`; lógica en `portal-cliente.ts`). Las mutaciones de pago
+  invalidan `['indicadores']`.
 - Todo estado se muestra con `components/EstadoInsignia.tsx` (`dominio` + `estado`). El vocabulario
   está en `components/estados.ts`, tipado contra los enums de `@oasis/shared`: omitir un estado
   rompe el `typecheck`. El texto es el nombre accesible y el código técnico queda en

@@ -6,8 +6,12 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ApiError } from '@/lib/api-client';
 import { useAuthStore } from '@/lib/auth-store';
 
+import { dashboardApi } from '@/features/dashboard/api';
+
 import { AseguradorasPage } from './AseguradorasPage';
 import { aseguradorasApi } from '../api';
+
+vi.mock('@/features/dashboard/api', () => ({ dashboardApi: { indicadores: vi.fn() } }));
 
 vi.mock('../api', () => ({
   aseguradorasApi: {
@@ -61,6 +65,17 @@ function montar(rol: 'ADMIN' | 'OPERADOR') {
 beforeEach(() => {
   vi.clearAllMocks();
   listar.mockResolvedValue(respuesta([ASEGURADORA]));
+  vi.mocked(dashboardApi.indicadores).mockResolvedValue({
+    porAseguradora: [
+      {
+        id: ASEGURADORA_ID,
+        nombre: 'Aseguradora del Pacífico C.A.',
+        polizas: 4,
+        primaVigente: '1250.00',
+        pendiente: '300.00',
+      },
+    ],
+  } as unknown as Awaited<ReturnType<typeof dashboardApi.indicadores>>);
 });
 
 afterEach(() => {
@@ -69,6 +84,16 @@ afterEach(() => {
 });
 
 describe('AseguradorasPage', () => {
+  it('cada tarjeta muestra el monograma, el RUC y sus pólizas vigentes con la prima', async () => {
+    montar('OPERADOR');
+
+    const tarjeta = await screen.findByRole('article', { name: 'Aseguradora del Pacífico C.A.' });
+    expect(tarjeta).toHaveTextContent('AP');
+    expect(tarjeta).toHaveTextContent('1790012345001');
+    await waitFor(() => expect(tarjeta).toHaveTextContent('4 pólizas vigentes'));
+    expect(tarjeta).toHaveTextContent('$1.250,00');
+  });
+
   it('el operador ve el listado sin el botón Nueva', async () => {
     montar('OPERADOR');
 

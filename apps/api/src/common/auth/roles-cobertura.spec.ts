@@ -40,4 +40,11 @@ describe('cobertura de @Roles', () => {
     expect(roles('PagosController.obtener')).toEqual(['ADMIN', 'OPERADOR']);
     expect(roles('CarteraController.listar')).toEqual(['ADMIN', 'OPERADOR']);
   });
+
+  it('los indicadores son del personal y los del portal solo del CLIENTE (HU-30)', () => {
+    const roles = (clave: string) =>
+      [...(rutasDeclaradas().find((ruta) => ruta.clave === clave)?.roles ?? [])].sort();
+    expect(roles('IndicadoresController.obtener')).toEqual(['ADMIN', 'OPERADOR']);
+    expect(roles('MisIndicadoresController.obtener')).toEqual(['CLIENTE']);
+  });
 });

@@ -5,9 +5,11 @@ import {
   type FilaCartera,
   type VistaCartera,
 } from '@oasis/shared';
-import { useState } from 'react';
+import { CalendarClock, CalendarRange, CalendarX, Plus } from 'lucide-react';
+import { useState, type CSSProperties } from 'react';
 import { Link } from 'react-router-dom';
 
+import { BarraFiltros } from '@/components/BarraFiltros';
 import { Campo } from '@/components/Campo';
 import { AvisoError, AvisoVacio, EsqueletoTabla } from '@/components/DataState';
 import { EstadoInsignia } from '@/components/EstadoInsignia';
@@ -31,10 +33,13 @@ import {
 } from '@/components/ui/select';
 import { SelectorCliente } from '@/features/clientes/components/SelectorCliente';
 import { inicialesDe } from '@/features/clientes/nombre-cliente';
+import { useIndicadores } from '@/features/dashboard/hooks';
 import { useCatalogoAseguradoras } from '@/features/polizas/hooks';
 import { formatearFecha, formatearMoneda } from '@/lib/format';
 import { useFiltrosEnUrl } from '@/lib/use-filtros-url';
+import { cn } from '@/lib/utils';
 
+import { urgenciaAtraso } from '../atraso';
 import { useCartera } from '../hooks';
 
 type ClaveFiltro = 'vista' | 'clienteId' | 'aseguradoraId' | 'desde' | 'hasta';
@@ -51,17 +56,26 @@ const VISTAS: Record<VistaCartera, { texto: string; vacio: string }> = {
 };
 
 const COLUMNAS: ColumnaLista[] = [
-  { clave: 'cuota', encabezado: 'Cuota', oculta: 'angosta' },
-  { clave: 'valor', encabezado: 'Valor', alineacion: 'derecha', oculta: 'medio' },
+  { clave: 'cuota', encabezado: 'Cuota', alineacion: 'centro', oculta: 'angosta' },
   { clave: 'vencimiento', encabezado: 'Vencimiento', oculta: 'escritorio' },
   { clave: 'pendiente', encabezado: 'Pendiente', alineacion: 'derecha' },
   { clave: 'atraso', encabezado: 'Atraso', alineacion: 'derecha', oculta: 'escritorio' },
   { clave: 'estado', encabezado: 'Estado' },
+  {
+    clave: 'acciones',
+    encabezado: <span className="sr-only">Acciones</span>,
+    alineacion: 'derecha',
+    oculta: 'medio',
+  },
 ];
 
-/** Días de atraso en cifra tabular: cualquier atraso va en el tono de error (DESIGN.md). */
+/**
+ * Días de atraso como ficha de intensidad: aviso hasta 30 días y error después, con una barra que
+ * crece con el atraso (tope a los 90). El texto es el dato; la barra solo ordena la mirada.
+ */
 function DiasAtraso({ dias }: { dias: number }) {
-  if (dias === 0) {
+  const urgencia = urgenciaAtraso(dias);
+  if (!urgencia) {
     return (
       <span data-testid="dias-atraso" className="text-muted-foreground">
         <span aria-hidden="true">—</span>
@@ -69,13 +83,36 @@ function DiasAtraso({ dias }: { dias: number }) {
       </span>
     );
   }
+  const error = urgencia.tono === 'error';
   return (
     <span
       data-testid="dias-atraso"
-      data-tono="error"
-      className="cifra font-semibold whitespace-nowrap text-estado-error"
+      data-tono={urgencia.tono}
+      className="ml-auto flex w-16 flex-col items-stretch gap-1 text-right"
     >
-      {dias === 1 ? '1 día' : `${dias} días`}
+      <span
+        className={cn(
+          'cifra font-semibold whitespace-nowrap',
+          error ? 'text-estado-error' : 'text-estado-aviso',
+        )}
+      >
+        {urgencia.texto}
+      </span>
+      <span
+        aria-hidden="true"
+        className={cn(
+          'block h-1 w-full overflow-hidden rounded-full',
+          error ? 'bg-estado-error-fondo' : 'bg-estado-aviso-fondo',
+        )}
+      >
+        <span
+          className={cn(
+            'block h-full origin-left animate-crecer-x rounded-full',
+            error ? 'bg-estado-error' : 'bg-estado-aviso',
+          )}
+          style={{ width: `${Math.max(urgencia.intensidad * 100, 8)}%` } as CSSProperties}
+        />
+      </span>
     </span>
   );
 }
@@ -84,11 +121,11 @@ function DiasAtraso({ dias }: { dias: number }) {
 function EstadoCuota({ fila }: { fila: FilaCartera }) {
   const abonado = aCentavos(fila.valor) - aCentavos(fila.pendiente);
   return (
-    <span className="inline-flex flex-wrap items-center gap-1.5">
+    <span className="flex flex-col items-start gap-1">
       <EstadoInsignia dominio="cuota" estado={fila.estado} />
       {fila.estado === 'VENCIDA' && abonado > 0 ? (
-        <span className="text-caption whitespace-nowrap text-muted-foreground">
-          · abonado <span className="cifra">{formatearMoneda(aMonto(abonado))}</span>
+        <span className="hidden pl-1 text-caption whitespace-nowrap text-muted-foreground riel:block">
+          Abonado <span className="cifra">{formatearMoneda(aMonto(abonado))}</span>
         </span>
       ) : null}
     </span>
@@ -132,43 +169,87 @@ export function CarteraPage() {
   const vencidas = useCartera({ ...filtrosConteo, vista: 'VENCIDAS' });
   const todas = useCartera({ ...filtrosConteo, vista: 'TODAS' });
 
+  // Montos de toda la cartera (HU-30): `GET /cuotas` pagina y no suma.
+  const carteraTotal = useIndicadores().data?.cartera;
+
   const meta = consulta.data?.meta;
   const filasCartera = consulta.data?.data ?? [];
   const filtrosActivos = FILTROS.some((clave) => filtros.leer(clave));
 
   const filas: FilaLista[] = filasCartera.map((fila) => ({
     id: fila.cuotaId,
+    resumen: (
+      <div className="flex flex-col gap-0.5">
+        <span className="cifra text-label font-semibold whitespace-nowrap text-foreground">
+          {formatearFecha(fila.fechaVencimiento)}
+        </span>
+        {fila.diasAtraso > 0 ? (
+          <span
+            className={cn(
+              'cifra whitespace-nowrap',
+              fila.diasAtraso > 30 ? 'text-estado-error' : 'text-estado-aviso',
+            )}
+          >
+            Atraso {fila.diasAtraso === 1 ? '1 día' : `${fila.diasAtraso} días`}
+          </span>
+        ) : null}
+      </div>
+    ),
     identidad: {
       titulo: fila.cliente.nombre,
       apoyoTexto: `${fila.poliza.numero} · ${fila.poliza.ramo} · ${fila.poliza.aseguradora}`,
       apoyo: (
-        <>
+        <span className="flex min-w-0 items-center gap-1.5">
           <Link
+            viewTransition
             to={`/polizas/${fila.poliza.id}`}
-            className="cifra text-link underline underline-offset-3"
+            className="cifra shrink-0 text-link underline underline-offset-3"
           >
             {fila.poliza.numero}
-          </Link>{' '}
-          · <RamoEtiqueta codigo={fila.poliza.ramoCodigo} nombre={fila.poliza.ramo} /> ·{' '}
-          {fila.poliza.aseguradora}
-        </>
+          </Link>
+          <span aria-hidden="true">·</span>
+          <RamoEtiqueta
+            codigo={fila.poliza.ramoCodigo}
+            nombre={fila.poliza.ramo}
+            className="shrink-0 gap-1"
+          />
+          <span aria-hidden="true">·</span>
+          <span className="min-w-0 truncate">{fila.poliza.aseguradora}</span>
+        </span>
       ),
-      avatar: { texto: inicialesDe(fila.cliente.nombre), forma: 'cuadrado' },
+      avatar: { texto: inicialesDe(fila.cliente.nombre) },
     },
     celdas: [
       <span className="cifra">{fila.numero}</span>,
-      <span className="cifra whitespace-nowrap">{formatearMoneda(fila.valor)}</span>,
       <div className="flex flex-col gap-0.5">
         <span className="cifra text-caption whitespace-nowrap">
           {formatearFecha(fila.fechaVencimiento)}
         </span>
         <Plazo fecha={fila.fechaVencimiento} />
       </div>,
-      <span className="cifra font-semibold whitespace-nowrap">
-        {formatearMoneda(fila.pendiente)}
+      <span className="flex flex-col items-end gap-0.5 whitespace-nowrap">
+        <span className="cifra font-semibold">{formatearMoneda(fila.pendiente)}</span>
+        {fila.pendiente !== fila.valor ? (
+          <span className="cifra hidden text-caption text-muted-foreground riel:inline">
+            de {formatearMoneda(fila.valor)}
+          </span>
+        ) : null}
       </span>,
       <DiasAtraso dias={fila.diasAtraso} />,
       <EstadoCuota fila={fila} />,
+      <Button asChild size="sm" variant="quiet" className="group/registrar">
+        <Link
+          viewTransition
+          to={`/pagos?nuevo=1&polizaId=${fila.poliza.id}`}
+          aria-label={`Registrar pago de la cuota ${fila.numero} de ${fila.cliente.nombre}`}
+        >
+          <Plus
+            aria-hidden="true"
+            className="transition-transform duration-150 group-hover/registrar:rotate-90 [tr:hover_&]:rotate-90"
+          />
+          Registrar pago
+        </Link>
+      </Button>,
     ],
   }));
 
@@ -192,107 +273,123 @@ export function CarteraPage() {
     <div className="grid gap-5">
       <Encabezado
         titulo="Cartera"
+        icono={CalendarClock}
         descripcion="Cuotas que vencen en los próximos 7 días y cuotas vencidas, para gestionar el cobro."
+        meta={
+          carteraTotal ? (
+            <span data-testid="total-cartera">
+              {formatearMoneda(carteraTotal.vencida)} vencido ·{' '}
+              {formatearMoneda(carteraTotal.porVencer)} vence esta semana
+            </span>
+          ) : undefined
+        }
       />
 
       <FranjaCifras
+        nombre="Vista de la cartera"
         cifras={[
           {
             clave: 'POR_VENCER',
             etiqueta: VISTAS.POR_VENCER.texto,
             valor: porVencer.data?.meta.total ?? 0,
+            icono: CalendarClock,
           },
           {
             clave: 'VENCIDAS',
             etiqueta: VISTAS.VENCIDAS.texto,
             valor: vencidas.data?.meta.total ?? 0,
-            noche: true,
+            icono: CalendarX,
+            atencion: true,
           },
-          { clave: 'TODAS', etiqueta: VISTAS.TODAS.texto, valor: todas.data?.meta.total ?? 0 },
+          {
+            clave: 'TODAS',
+            etiqueta: VISTAS.TODAS.texto,
+            valor: todas.data?.meta.total ?? 0,
+            icono: CalendarRange,
+            detalle: 'Cuotas pendientes de cobro',
+            proporcion: todas.data?.meta.total ? 1 : 0,
+          },
         ]}
+        total={todas.data?.meta.total}
         activa={vista}
         alCambiar={cambiarCifra}
       />
 
       <LeyendaEstados dominio="cuota" />
 
-      <div className="flex flex-wrap items-start gap-3">
-        <div className="grid w-full gap-2 sm:w-64">
-          <Label htmlFor="filtro-cliente-cartera">Cliente</Label>
-          <SelectorCliente
-            key={`cliente-${generacion}`}
-            id="filtro-cliente-cartera"
-            valorInicial={clienteId}
-            onChange={(id) => filtrar({ clienteId: id })}
-          />
-        </div>
-        <div className="grid w-full gap-2 sm:w-56">
-          <Label htmlFor="filtro-aseguradora-cartera">Aseguradora</Label>
-          <Select
-            value={aseguradoraId ?? TODAS}
-            onValueChange={(valor) =>
-              filtrar({ aseguradoraId: valor === TODAS ? undefined : valor })
-            }
-          >
-            <SelectTrigger id="filtro-aseguradora-cartera">
-              <SelectValue placeholder="Aseguradora" />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value={TODAS}>Todas las aseguradoras</SelectItem>
-              {(aseguradoras.data?.data ?? []).map((aseguradora) => (
-                <SelectItem key={aseguradora.id} value={aseguradora.id}>
-                  {aseguradora.nombre}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-        </div>
-        <div className="w-full sm:w-44">
-          <Campo id="filtro-desde-cartera" label="Vence desde">
-            {(atributos) => (
-              <Input
-                {...atributos}
-                type="date"
-                value={desde ?? ''}
-                onChange={(evento) => filtrar({ desde: evento.target.value })}
-              />
-            )}
-          </Campo>
-        </div>
-        <div className="w-full sm:w-44">
-          <Campo
-            id="filtro-hasta-cartera"
-            label="Vence hasta"
-            error={rangoInvalido ? ERROR_RANGO : undefined}
-          >
-            {(atributos) => (
-              <Input
-                {...atributos}
-                type="date"
-                value={hasta ?? ''}
-                min={desde}
-                onChange={(evento) => filtrar({ hasta: evento.target.value })}
-              />
-            )}
-          </Campo>
-        </div>
-        {filtrosActivos ? (
-          <Button
-            type="button"
-            variant="quiet"
-            className="self-end sm:mt-[30px] sm:self-start"
-            onClick={limpiarFiltros}
-          >
-            Limpiar filtros
-          </Button>
-        ) : null}
-      </div>
-
       <Card className="min-w-0">
         <CardHeader className="pb-3">
-          <p className="text-label font-semibold" data-testid="conteo-cartera">
-            {meta ? `${meta.total} cuotas` : 'Cuotas'}
-          </p>
+          <BarraFiltros
+            conteo={
+              <p className="text-label font-semibold" data-testid="conteo-cartera">
+                {meta ? `${meta.total} cuotas` : 'Cuotas'}
+              </p>
+            }
+            activos={FILTROS.filter((clave) => filtros.leer(clave)).length}
+            hayFiltros={filtrosActivos}
+            resultados={meta?.total}
+            alLimpiar={limpiarFiltros}
+          >
+            <div className="grid w-full gap-2 sm:w-64">
+              <Label htmlFor="filtro-cliente-cartera">Cliente</Label>
+              <SelectorCliente
+                key={`cliente-${generacion}`}
+                id="filtro-cliente-cartera"
+                valorInicial={clienteId}
+                onChange={(id) => filtrar({ clienteId: id })}
+              />
+            </div>
+            <div className="grid w-full gap-2 sm:w-56">
+              <Label htmlFor="filtro-aseguradora-cartera">Aseguradora</Label>
+              <Select
+                value={aseguradoraId ?? TODAS}
+                onValueChange={(valor) =>
+                  filtrar({ aseguradoraId: valor === TODAS ? undefined : valor })
+                }
+              >
+                <SelectTrigger id="filtro-aseguradora-cartera">
+                  <SelectValue placeholder="Aseguradora" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value={TODAS}>Todas las aseguradoras</SelectItem>
+                  {(aseguradoras.data?.data ?? []).map((aseguradora) => (
+                    <SelectItem key={aseguradora.id} value={aseguradora.id}>
+                      {aseguradora.nombre}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+            <div className="w-full sm:w-44">
+              <Campo id="filtro-desde-cartera" label="Vence desde">
+                {(atributos) => (
+                  <Input
+                    {...atributos}
+                    type="date"
+                    value={desde ?? ''}
+                    onChange={(evento) => filtrar({ desde: evento.target.value })}
+                  />
+                )}
+              </Campo>
+            </div>
+            <div className="w-full sm:w-44">
+              <Campo
+                id="filtro-hasta-cartera"
+                label="Vence hasta"
+                error={rangoInvalido ? ERROR_RANGO : undefined}
+              >
+                {(atributos) => (
+                  <Input
+                    {...atributos}
+                    type="date"
+                    value={hasta ?? ''}
+                    min={desde}
+                    onChange={(evento) => filtrar({ hasta: evento.target.value })}
+                  />
+                )}
+              </Campo>
+            </div>
+          </BarraFiltros>
         </CardHeader>
         <CardContent>
           {consulta.isLoading ? (

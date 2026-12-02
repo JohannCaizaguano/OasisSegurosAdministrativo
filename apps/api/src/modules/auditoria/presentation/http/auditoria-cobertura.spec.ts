@@ -63,6 +63,8 @@ describe('cobertura de @Auditar', () => {
       'MisRecibosController.imprimible',
       'PagosController.obtener',
       'CarteraController.listar',
+      'IndicadoresController.obtener',
+      'MisIndicadoresController.obtener',
     ];
     const rutas = rutasDeclaradas().filter((ruta) => lecturas.includes(ruta.clave));
 

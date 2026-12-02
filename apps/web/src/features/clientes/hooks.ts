@@ -1,6 +1,8 @@
-import type { ActualizarClienteInput, CrearClienteInput } from '@oasis/shared';
+import type { ActualizarClienteInput, Cliente, CrearClienteInput } from '@oasis/shared';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
+
+import { usePolizas } from '@/features/polizas/hooks';
 
 import { clientesApi, type FiltrosClientes } from './api';
 
@@ -65,4 +67,14 @@ export function useReactivarCliente() {
       void queryClient.invalidateQueries({ queryKey: ['clientes'] });
     },
   });
+}
+
+/**
+ * Pólizas del cliente para su fila (ramos apilados) y su detalle: la misma clave de consulta, así
+ * que desplegar no vuelve a la red. Un cliente sin pólizas no consulta.
+ * ponytail: una consulta por fila visible (8 por página); si la cartera crece, `GET /clientes`
+ * debería traer los ramos y el conteo de pólizas de cada cliente.
+ */
+export function usePolizasDelCliente(cliente: Cliente) {
+  return usePolizas({ clienteId: cliente.id, pageSize: 20 }, cliente.tienePolizas);
 }

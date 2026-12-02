@@ -76,9 +76,40 @@ describe('LoginPage', () => {
 
     enviarCredenciales();
 
-    await waitFor(() => {
-      expect(errorToast).toHaveBeenCalledWith('Credenciales inválidas');
-    });
+    const aviso = await screen.findByTestId('error-login');
+    expect(aviso).toHaveAttribute('role', 'alert');
+    expect(aviso).toHaveTextContent('Credenciales inválidas');
+    expect(errorToast).not.toHaveBeenCalled();
+    expect(useAuthStore.getState().autenticado).toBe(false);
+  });
+
+  it('confirma el ingreso en el botón y después abre la sesión', async () => {
+    login.mockResolvedValue({
+      accessToken: 'token',
+      usuario: {
+        id: '11111111-1111-1111-1111-111111111111',
+        email: 'operador@oasis.com',
+        rol: 'OPERADOR',
+        nombre: 'Operador Oasis',
+        clienteId: null,
+      },
+    } as Awaited<ReturnType<typeof authApi.login>>);
+    montar();
+
+    enviarCredenciales();
+
+    expect(await screen.findByTestId('boton-login')).toHaveTextContent('Listo');
+    await waitFor(() => expect(useAuthStore.getState().autenticado).toBe(true));
+  });
+
+  it('muestra los campos con su icono y la franja de confianza', () => {
+    montar();
+
+    expect(screen.getByLabelText('Correo electrónico')).toBeInTheDocument();
+    expect(screen.getByLabelText('Contraseña')).toBeInTheDocument();
+    expect(screen.getByText('Recibos verificables')).toBeInTheDocument();
+    expect(screen.getByText('Datos protegidos')).toBeInTheDocument();
+    expect(screen.getByText('Soporte de Oasis Seguros')).toBeInTheDocument();
   });
 
   it('muestra el aviso de cierre por inactividad', () => {

@@ -1,17 +1,15 @@
 import type { UsuarioSesion } from '@oasis/shared';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { cleanup, render, screen } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { carteraApi } from '@/features/cartera/api';
-import { pagosApi } from '@/features/pagos/api';
+import { dashboardApi } from '@/features/dashboard/api';
 import { useAuthStore } from '@/lib/auth-store';
 
 import { CabeceraPersonal } from './CabeceraPersonal';
 
-vi.mock('@/features/pagos/api', () => ({ pagosApi: { porValidar: vi.fn() } }));
-vi.mock('@/features/cartera/api', () => ({ carteraApi: { listar: vi.fn() } }));
+vi.mock('@/features/dashboard/api', () => ({ dashboardApi: { indicadores: vi.fn() } }));
 vi.mock('@/features/clientes/api', () => ({ clientesApi: { listar: vi.fn() } }));
 
 const USUARIO: UsuarioSesion = {
@@ -22,12 +20,24 @@ const USUARIO: UsuarioSesion = {
   clienteId: null,
 };
 
-function montar() {
+function escritorio() {
+  vi.spyOn(window, 'matchMedia').mockImplementation(
+    (consulta: string) =>
+      ({
+        matches: consulta.includes('760px'),
+        media: consulta,
+        addEventListener: () => undefined,
+        removeEventListener: () => undefined,
+      }) as unknown as MediaQueryList,
+  );
+}
+
+function montar(ruta = '/') {
   useAuthStore.setState({ accessToken: 'token', usuario: USUARIO, autenticado: true });
   const cliente = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   return render(
     <QueryClientProvider client={cliente}>
-      <MemoryRouter>
+      <MemoryRouter initialEntries={[ruta]}>
         <CabeceraPersonal />
       </MemoryRouter>
     </QueryClientProvider>,
@@ -35,31 +45,74 @@ function montar() {
 }
 
 beforeEach(() => {
-  const paginado = { data: [], meta: { page: 1, pageSize: 1, total: 0, totalPages: 1 } };
-  vi.mocked(pagosApi.porValidar).mockResolvedValue(paginado);
-  vi.mocked(carteraApi.listar).mockResolvedValue(paginado);
+  vi.mocked(dashboardApi.indicadores).mockReturnValue(new Promise(() => undefined));
 });
 
 afterEach(() => {
   cleanup();
+  vi.restoreAllMocks();
   vi.clearAllMocks();
+  vi.useRealTimers();
   useAuthStore.setState({ accessToken: null, usuario: null, autenticado: false });
 });
 
 describe('CabeceraPersonal', () => {
-  it('pone el buscador a la izquierda y los avisos y la cuenta a la derecha', () => {
+  it('en escritorio pone el buscador a la izquierda y los avisos a la derecha', () => {
+    escritorio();
     const { container } = montar();
 
     const cabecera = container.querySelector('[data-cabecera="personal"]');
     expect(cabecera).toBeInTheDocument();
     expect(screen.getByRole('combobox', { name: 'Buscar cliente' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Avisos' })).toBeInTheDocument();
-    expect(screen.getByTestId('menu-usuario')).toBeInTheDocument();
+  });
+
+  it('en el teléfono abre el buscador desde «Buscar»', () => {
+    montar();
+
+    expect(screen.queryByRole('combobox')).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Buscar' }));
+    expect(screen.getByRole('combobox', { name: 'Buscar cliente' })).toBeInTheDocument();
   });
 
   it('toma el nombre de la sesión y no lo escribe a mano', () => {
     montar();
 
     expect(screen.getByTestId('menu-usuario')).toHaveTextContent('Cuenta de Ana Villacís');
+  });
+
+  it('en el teléfono lleva la cuenta; en escritorio la cuenta vive en el riel', () => {
+    montar();
+    expect(screen.getByTestId('menu-usuario')).toBeInTheDocument();
+    cleanup();
+
+    escritorio();
+    montar();
+    expect(screen.queryByTestId('menu-usuario')).not.toBeInTheDocument();
+  });
+
+  it('en escritorio da la fecha de hoy en Guayaquil', () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date('2026-11-30T15:00:00Z'));
+    escritorio();
+    montar();
+
+    expect(screen.getByText('lunes 30 nov')).toBeInTheDocument();
+  });
+
+  it('en una subpágina pone las migas con el tramo anterior como enlace', () => {
+    escritorio();
+    montar('/polizas/abc');
+
+    const migas = screen.getByRole('navigation', { name: 'Migas de pan' });
+    expect(migas).toHaveTextContent('Detalle de póliza');
+    expect(screen.getByRole('link', { name: 'Pólizas' })).toHaveAttribute('href', '/polizas');
+  });
+
+  it('una página principal no lleva migas', () => {
+    escritorio();
+    montar('/pagos');
+
+    expect(screen.queryByRole('navigation', { name: 'Migas de pan' })).not.toBeInTheDocument();
   });
 });

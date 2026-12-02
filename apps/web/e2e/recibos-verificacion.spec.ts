@@ -144,7 +144,9 @@ test('el operador ve «En proceso» pasar a «Verificable» sin recargar, y abre
   );
 
   await page.emulateMedia({ media: 'print' });
-  await expect(page.locator('[data-no-imprimir]')).toBeHidden();
+  for (const parte of await page.locator('[data-no-imprimir]').all()) {
+    await expect(parte).toBeHidden();
+  }
   for (const barra of await page.locator('[data-barra]').all()) {
     await expect(barra).toBeHidden();
   }

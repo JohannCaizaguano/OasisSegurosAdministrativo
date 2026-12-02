@@ -9,11 +9,12 @@ import {
   sumarMontos,
 } from '@oasis/shared';
 import { zodResolver } from '@hookform/resolvers/zod';
-import { useState } from 'react';
+import { useState, type CSSProperties } from 'react';
 import { useFieldArray, useForm, useWatch } from 'react-hook-form';
 
 import { AvisoError, EsqueletoTabla } from '@/components/DataState';
 import { EstadoInsignia } from '@/components/EstadoInsignia';
+import { CLASES_TONO, presentacionDe } from '@/components/estados';
 import { Button } from '@/components/ui/button';
 import {
   Dialog,
@@ -38,6 +39,7 @@ import { formatearFecha, formatearMoneda } from '@/lib/format';
 import { cn } from '@/lib/utils';
 
 import { useCuotas, useDefinirCuotas } from '../hooks';
+import { LineaCuotas } from './LineaCuotas';
 
 interface Props {
   poliza: Poliza;
@@ -83,6 +85,8 @@ export function PlanCuotasDialog({ poliza, abierto, alCambiarAbierto }: Props) {
     filas.map((fila) => fila.valor),
     poliza.primaTotal,
   );
+  const pagado = sumarMontos((consulta.data ?? []).map((cuota) => cuota.valorPagado));
+  const avance = Math.min(aCentavos(pagado) / Math.max(aCentavos(poliza.primaTotal), 1), 1);
   const n = Number(numero);
   const numeroValido = Number.isInteger(n) && n >= 1 && n <= MAX_CUOTAS_PLAN;
 
@@ -108,32 +112,68 @@ export function PlanCuotasDialog({ poliza, abierto, alCambiarAbierto }: Props) {
           ) : consulta.isError ? (
             <AvisoError error={consulta.error} alReintentar={() => void consulta.refetch()} />
           ) : (
-            <Table>
-              <TableHeader>
-                <TableRow>
-                  <TableHead>N.º</TableHead>
-                  <TableHead className="text-right">Valor</TableHead>
-                  <TableHead>Vencimiento</TableHead>
-                  <TableHead>Estado</TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {(consulta.data ?? []).map((cuota) => (
-                  <TableRow key={cuota.id}>
-                    <TableCell className="cifra">{cuota.numero}</TableCell>
-                    <TableCell className="cifra text-right font-semibold">
-                      {formatearMoneda(cuota.valor)}
-                    </TableCell>
-                    <TableCell className="cifra">
-                      {formatearFecha(cuota.fechaVencimiento)}
-                    </TableCell>
-                    <TableCell>
-                      <EstadoInsignia dominio="cuota" estado={cuota.estado} />
-                    </TableCell>
+            <div className="grid gap-4">
+              <div className="grid gap-2 rounded-lg bg-background p-4">
+                <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
+                  <p className="cifra text-label font-semibold">
+                    Pagado {formatearMoneda(pagado)} de {formatearMoneda(poliza.primaTotal)}
+                  </p>
+                  <p className="text-caption text-muted-foreground">
+                    {(consulta.data ?? []).length === 1
+                      ? '1 cuota'
+                      : `${(consulta.data ?? []).length} cuotas`}
+                  </p>
+                </div>
+                <span
+                  aria-hidden="true"
+                  className="block h-1.5 overflow-hidden rounded-full bg-secondary"
+                >
+                  <span
+                    className="block h-full origin-left animate-crecer-x rounded-full bg-foreground"
+                    style={{ width: `${Math.round(avance * 100)}%` }}
+                  />
+                </span>
+              </div>
+              <Table>
+                <TableHeader>
+                  <TableRow>
+                    <TableHead>N.º</TableHead>
+                    <TableHead className="text-right">Valor</TableHead>
+                    <TableHead>Vencimiento</TableHead>
+                    <TableHead>Estado</TableHead>
                   </TableRow>
-                ))}
-              </TableBody>
-            </Table>
+                </TableHeader>
+                <TableBody>
+                  {(consulta.data ?? []).map((cuota, posicion) => (
+                    <TableRow
+                      key={cuota.id}
+                      style={{ '--i': posicion } as CSSProperties}
+                      className="animate-fila escalonado"
+                    >
+                      <TableCell>
+                        <span
+                          className={cn(
+                            'cifra grid size-6 place-items-center rounded-full text-mini font-bold',
+                            CLASES_TONO[presentacionDe('cuota', cuota.estado).tono],
+                          )}
+                        >
+                          {cuota.numero}
+                        </span>
+                      </TableCell>
+                      <TableCell className="cifra text-right font-semibold">
+                        {formatearMoneda(cuota.valor)}
+                      </TableCell>
+                      <TableCell className="cifra">
+                        {formatearFecha(cuota.fechaVencimiento)}
+                      </TableCell>
+                      <TableCell>
+                        <EstadoInsignia dominio="cuota" estado={cuota.estado} />
+                      </TableCell>
+                    </TableRow>
+                  ))}
+                </TableBody>
+              </Table>
+            </div>
           ))}
 
         {!editando && soloLectura && (
@@ -196,39 +236,41 @@ export function PlanCuotasDialog({ poliza, abierto, alCambiarAbierto }: Props) {
 
             {fields.length > 0 && (
               <>
-                <ol className="grid gap-2">
-                  {fields.map((campo, i) => {
+                <LineaCuotas
+                  etiqueta="Cuotas propuestas"
+                  pasos={fields.map((campo, i) => {
                     const errorFecha = formulario.formState.errors.cuotas?.[i]?.fechaVencimiento;
-                    return (
-                      <li
-                        key={campo.id}
-                        className="grid grid-cols-[2rem_1fr_1fr] items-start gap-2"
-                      >
-                        <span className="cifra pt-3 text-muted-foreground">{i + 1}</span>
-                        <Input
-                          aria-label={`Valor de la cuota ${i + 1}`}
-                          inputMode="decimal"
-                          {...formulario.register(`cuotas.${i}.valor`)}
-                        />
-                        <div className="grid gap-1">
+                    return {
+                      clave: campo.id,
+                      numero: i + 1,
+                      contenido: (
+                        <div className="grid grid-cols-2 items-start gap-2">
                           <Input
-                            type="date"
-                            aria-label={`Vencimiento de la cuota ${i + 1}`}
-                            min={poliza.fechaInicio}
-                            max={poliza.fechaFin}
-                            aria-invalid={errorFecha ? true : undefined}
-                            {...formulario.register(`cuotas.${i}.fechaVencimiento`)}
+                            aria-label={`Valor de la cuota ${i + 1}`}
+                            inputMode="decimal"
+                            className="cifra"
+                            {...formulario.register(`cuotas.${i}.valor`)}
                           />
-                          {errorFecha && (
-                            <p role="alert" className="text-caption font-medium text-destructive">
-                              {errorFecha.message}
-                            </p>
-                          )}
+                          <div className="grid gap-1">
+                            <Input
+                              type="date"
+                              aria-label={`Vencimiento de la cuota ${i + 1}`}
+                              min={poliza.fechaInicio}
+                              max={poliza.fechaFin}
+                              aria-invalid={errorFecha ? true : undefined}
+                              {...formulario.register(`cuotas.${i}.fechaVencimiento`)}
+                            />
+                            {errorFecha && (
+                              <p role="alert" className="text-caption font-medium text-destructive">
+                                {errorFecha.message}
+                              </p>
+                            )}
+                          </div>
                         </div>
-                      </li>
-                    );
+                      ),
+                    };
                   })}
-                </ol>
+                />
                 <p
                   role="status"
                   className={cn(

@@ -12,7 +12,9 @@ export async function iniciarSesion(page: Page, email: string, password: string)
   await page.getByLabel('Correo electrónico').fill(email);
   await page.getByLabel('Contraseña').fill(password);
   await page.getByTestId('boton-login').click();
-  await expect(page.getByRole('heading', { name: /Hola,/ })).toBeVisible();
+  await expect(
+    page.getByRole('heading', { name: /^(Hola|Buenos días|Buenas tardes|Buenas noches),/ }),
+  ).toBeVisible();
 }
 
 /** Espera a que la página deje de mostrar esqueletos de carga. */

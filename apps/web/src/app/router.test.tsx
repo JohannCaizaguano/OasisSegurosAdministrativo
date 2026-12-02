@@ -1,6 +1,6 @@
 import type { Rol } from '@oasis/shared';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { act, cleanup, render, screen } from '@testing-library/react';
+import { act, cleanup, render, screen, waitFor } from '@testing-library/react';
 import { createMemoryRouter, RouterProvider } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -66,7 +66,7 @@ afterEach(() => {
 describe('rutas de verificación (HU-28)', () => {
   it('sin sesión, la URL del QR lleva al login y, tras entrar, vuelve a ese código', async () => {
     const router = montar(`/recibos/verificar/${CODIGO}`);
-    expect(router.state.location.pathname).toBe('/login');
+    await waitFor(() => expect(router.state.location.pathname).toBe('/login'));
     expect(verificacionApi.obtener).not.toHaveBeenCalled();
 
     act(() => entrar('CLIENTE'));
@@ -100,5 +100,18 @@ describe('ruta del hub Admin. (D2)', () => {
 
     expect(await screen.findByText('Panel de inicio')).toBeInTheDocument();
     expect(router.state.location.pathname).toBe('/');
+  });
+});
+
+describe('ruta desconocida', () => {
+  it('muestra la página 404 con identidad y la salida al inicio', async () => {
+    montar('/no-existe');
+
+    expect(
+      await screen.findByRole('heading', { level: 1, name: 'Página no encontrada' }),
+    ).toBeInTheDocument();
+    expect(screen.getByText('404')).toBeInTheDocument();
+    expect(screen.getByRole('img', { name: 'Oasis Seguros' })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Ir al inicio' })).toHaveAttribute('href', '/');
   });
 });

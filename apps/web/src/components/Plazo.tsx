@@ -42,11 +42,17 @@ function describirPlazo(dias: number): { texto: string; clase: string; Icono: Lu
 }
 
 /** Plazo en texto (DESIGN.md §Lista de datos): el texto es el dato; el icono solo lo refuerza. */
-export function Plazo({ fecha }: { fecha: string }) {
+export function Plazo({ fecha, className }: { fecha: string; className?: string }) {
   const { texto, clase, Icono } = describirPlazo(diasHasta(fecha, fechaEnGuayaquil(new Date())));
 
   return (
-    <span className={cn('inline-flex items-center gap-1.5 text-caption whitespace-nowrap', clase)}>
+    <span
+      className={cn(
+        'inline-flex items-center gap-1.5 text-caption whitespace-nowrap',
+        clase,
+        className,
+      )}
+    >
       <Icono aria-hidden="true" className="size-[13px] shrink-0" />
       {texto}
     </span>

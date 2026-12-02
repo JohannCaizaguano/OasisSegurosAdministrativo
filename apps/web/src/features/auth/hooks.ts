@@ -21,11 +21,10 @@ const EVENTOS_ACTIVIDAD = [
 /** `pointermove` llega decenas de veces por segundo: la actividad se comparte cada 5 s como mucho. */
 const ESCRITURA_ACTIVIDAD_MS = 5_000;
 
+/** Solo autentica: la página abre la sesión tras mostrar la confirmación en el botón. */
 export function useLogin() {
-  const establecerSesion = useAuthStore((estado) => estado.establecerSesion);
   return useMutation({
     mutationFn: (datos: LoginInput) => authApi.login(datos),
-    onSuccess: establecerSesion,
   });
 }
 

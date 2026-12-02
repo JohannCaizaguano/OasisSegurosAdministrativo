@@ -183,3 +183,28 @@ describe('FormularioCliente', () => {
     );
   });
 });
+
+describe('FormularioCliente — validación en vivo', () => {
+  it('agrupa los campos en secciones con título', () => {
+    montar();
+
+    expect(screen.getByRole('group', { name: 'Datos de identificación' })).toBeInTheDocument();
+    expect(screen.getByRole('group', { name: 'Datos de contacto' })).toBeInTheDocument();
+  });
+
+  it('al salir de un campo marca con icono si es válido o tiene error', async () => {
+    montar();
+    const correo = screen.getByLabelText('Correo electrónico');
+
+    fireEvent.change(correo, { target: { value: 'ana@' } });
+    fireEvent.blur(correo);
+    await waitFor(() => expect(correo).toHaveAttribute('aria-invalid', 'true'));
+    expect(correo.parentElement?.querySelector('[data-validez="error"]')).not.toBeNull();
+
+    fireEvent.change(correo, { target: { value: 'ana@example.com' } });
+    await waitFor(() =>
+      expect(correo.parentElement?.querySelector('[data-validez="ok"]')).not.toBeNull(),
+    );
+    expect(correo).not.toHaveAttribute('aria-invalid');
+  });
+});

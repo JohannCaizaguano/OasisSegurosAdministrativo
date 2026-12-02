@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 
@@ -105,5 +105,23 @@ describe('CambiarContrasenaPage', () => {
       actual: 'Actual.123',
       nueva: 'Nueva.Clave1',
     });
+  });
+
+  it('marca los requisitos en vivo y mide la fuerza de la nueva contraseña', () => {
+    montar();
+    const requisitos = screen.getByRole('list', { name: 'Requisitos de la contraseña' });
+    expect(within(requisitos).getByText('Un número').closest('li')).toHaveAttribute(
+      'data-cumple',
+      'false',
+    );
+
+    fireEvent.change(screen.getByLabelText('Nueva contraseña'), {
+      target: { value: 'Nueva.Clave12' },
+    });
+
+    for (const item of within(requisitos).getAllByRole('listitem')) {
+      expect(item).toHaveAttribute('data-cumple', 'true');
+    }
+    expect(screen.getByTestId('fuerza-contrasena')).toHaveTextContent('Fuerte');
   });
 });

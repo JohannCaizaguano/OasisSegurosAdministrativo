@@ -131,6 +131,36 @@ describe('PolizaDetallePage (HU-51, HU-36)', () => {
     ).toHaveTextContent('$40,00');
   });
 
+  it('resume prima, pagado y saldo con su avance en la cabecera', async () => {
+    montar();
+    const resumen = await screen.findByTestId('resumen-poliza');
+
+    expect(within(resumen).getByText('$240,00')).toBeInTheDocument();
+    expect(await within(resumen).findByText('$160,00')).toBeInTheDocument();
+    expect(within(resumen).getByText('$80,00')).toBeInTheDocument();
+    expect(
+      within(resumen).getByRole('progressbar', { name: 'Pagado de la prima' }),
+    ).toHaveAttribute('aria-valuenow', '67');
+  });
+
+  it('«Registrar pago» abre el formulario de Pagos con la póliza', async () => {
+    montar();
+
+    expect(await screen.findByRole('link', { name: /Registrar pago/ })).toHaveAttribute(
+      'href',
+      `/pagos?nuevo=1&polizaId=${POLIZA_ID}`,
+    );
+  });
+
+  it('una póliza no vigente no ofrece registrar pago ni editar, y dice por qué', async () => {
+    vi.mocked(polizasApi.obtener).mockResolvedValue({ ...POLIZA, estado: 'CANCELADA' });
+    montar();
+
+    expect(await screen.findByText(/no está vigente/)).toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: /Registrar pago/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Editar' })).not.toBeInTheDocument();
+  });
+
   it('lista los pagos de la póliza', async () => {
     montar();
     expect(await screen.findByText('DB-0009')).toBeInTheDocument();

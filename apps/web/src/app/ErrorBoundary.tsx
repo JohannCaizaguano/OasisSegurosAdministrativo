@@ -1,8 +1,10 @@
 import { Component, type ErrorInfo, type ReactNode } from 'react';
+import { House, RefreshCw } from 'lucide-react';
 import { Link } from 'react-router-dom';
 
-import { AvisoError } from '@/components/DataState';
 import { Button } from '@/components/ui/button';
+
+import { PaginaSistema } from './PaginaSistema';
 
 interface Estado {
   error: Error | null;
@@ -28,16 +30,29 @@ export class ErrorBoundary extends Component<{ children: ReactNode }, Estado> {
       return this.props.children;
     }
 
+    const mensaje =
+      error.message || 'Ocurrió un error inesperado. Puede reintentar o volver al inicio.';
     return (
-      <div className="mx-auto grid min-h-screen max-w-lg content-center gap-4 p-6">
-        <h1 className="text-xl font-semibold">Algo salió mal en la interfaz</h1>
-        <AvisoError error={error} alReintentar={() => this.setState({ error: null })} />
-        <div className="flex gap-2">
-          <Button asChild variant="secondary" size="sm">
-            <Link to="/">Ir al inicio</Link>
-          </Button>
-        </div>
-      </div>
+      <PaginaSistema
+        cifra="Ups"
+        titulo="Algo salió mal en la interfaz"
+        frase={
+          <p role="alert" className="mx-auto max-w-prose">
+            {mensaje}
+          </p>
+        }
+      >
+        <Button type="button" onClick={() => this.setState({ error: null })}>
+          <RefreshCw aria-hidden="true" />
+          Reintentar
+        </Button>
+        <Button asChild variant="secondary">
+          <Link viewTransition to="/">
+            <House aria-hidden="true" />
+            Ir al inicio
+          </Link>
+        </Button>
+      </PaginaSistema>
     );
   }
 }

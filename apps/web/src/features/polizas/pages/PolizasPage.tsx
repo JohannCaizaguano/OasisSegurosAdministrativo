@@ -1,9 +1,22 @@
 import type { EstadoPoliza, OrdenPoliza, Poliza } from '@oasis/shared';
 import { ESTADOS_POLIZA } from '@oasis/shared';
-import { ArrowDown, ArrowUp, ArrowUpDown, MoreHorizontal, Plus } from 'lucide-react';
+import { fechaEnGuayaquil } from '@oasis/shared';
+import {
+  ArrowDown,
+  ArrowUp,
+  ArrowUpDown,
+  Ban,
+  CalendarRange,
+  CalendarX,
+  MoreHorizontal,
+  Plus,
+  ShieldCheck,
+  ShieldOff,
+} from 'lucide-react';
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
 
+import { BarraFiltros, type ChipFiltro } from '@/components/BarraFiltros';
 import { AvisoError, AvisoVacio, EsqueletoTabla } from '@/components/DataState';
 import { EstadoInsignia } from '@/components/EstadoInsignia';
 import { FranjaCifras } from '@/components/FranjaCifras';
@@ -11,8 +24,8 @@ import { LeyendaEstados } from '@/components/LeyendaEstados';
 import { ListaDatos, type ColumnaLista, type FilaLista } from '@/components/ListaDatos';
 import { Paginacion } from '@/components/Paginacion';
 import { Plazo } from '@/components/Plazo';
-import { RamosApilados } from '@/components/RamosApilados';
 import { presentacionDe } from '@/components/estados';
+import { iconoDeRamo } from '@/components/ramos';
 import { Encabezado } from '@/components/layout/Encabezado';
 import {
   AlertDialog,
@@ -48,12 +61,17 @@ import {
   SelectValue,
 } from '@/components/ui/select';
 import { SelectorCliente } from '@/features/clientes/components/SelectorCliente';
+import { useCliente } from '@/features/clientes/hooks';
+import { nombreCliente } from '@/features/clientes/nombre-cliente';
+import { useIndicadores } from '@/features/dashboard/hooks';
 import { inicialesDe } from '@/features/clientes/nombre-cliente';
 import { formatearFecha, formatearMoneda } from '@/lib/format';
+import { useAbiertoDesdeUrl } from '@/lib/use-abierto-desde-url';
 
 import { FormularioPoliza } from '../components/FormularioPoliza';
 import { PlanCuotasDialog } from '../components/PlanCuotasDialog';
 import { useCambiarEstadoPoliza, useCatalogoAseguradoras, usePolizas } from '../hooks';
+import { transcursoVigencia } from '../vigencia';
 
 const TODAS = 'TODAS';
 
@@ -74,6 +92,57 @@ const CONFIRMACIONES: Record<
   },
 };
 
+/** Ramo en una casilla neutra: el icono acelera la lectura y el nombre es el dato accesible. */
+function RamoCasilla({ codigo, nombre }: { codigo: string; nombre: string }) {
+  const { icono: Icono, clave } = iconoDeRamo(codigo);
+  return (
+    <span
+      role="img"
+      aria-label={nombre}
+      title={nombre}
+      data-ramo={clave}
+      className="grid size-9 place-items-center rounded-md bg-secondary text-foreground transition-colors duration-150 group-hover:bg-card"
+    >
+      <Icono aria-hidden="true" className="size-[18px]" />
+    </span>
+  );
+}
+
+/** Fechas, barra fina de lo transcurrido y plazo en texto (el texto es el dato). */
+function Vigencia({ poliza, hoy }: { poliza: Poliza; hoy: string }) {
+  const transcurso = transcursoVigencia(poliza.fechaInicio, poliza.fechaFin, hoy);
+  return (
+    <div className="flex w-44 flex-col gap-1">
+      <span className="cifra text-caption whitespace-nowrap text-muted-foreground">
+        {formatearFecha(poliza.fechaInicio)} – {formatearFecha(poliza.fechaFin)}
+      </span>
+      <span
+        aria-hidden="true"
+        data-transcurso
+        className="block h-1 w-full overflow-hidden rounded-full bg-secondary"
+      >
+        <span
+          className={`block h-full origin-left animate-crecer-x rounded-full ${
+            poliza.estado === 'VIGENTE' ? 'bg-foreground' : 'bg-input'
+          }`}
+          style={{ width: `${Math.round(transcurso * 100)}%` }}
+        />
+      </span>
+      {poliza.estado === 'VIGENTE' ? (
+        <Plazo fecha={poliza.fechaFin} />
+      ) : (
+        <span className="text-caption text-muted-foreground">
+          {presentacionDe('poliza', poliza.estado).texto}
+        </span>
+      )}
+    </div>
+  );
+}
+
+function textoPorcentaje(parte: number, total: number): string | undefined {
+  return total > 0 ? `${Math.round((parte / total) * 100)} % del total` : undefined;
+}
+
 const ICONOS_ORDEN = { ascending: ArrowUp, descending: ArrowDown, none: ArrowUpDown } as const;
 
 export function PolizasPage() {
@@ -83,7 +152,7 @@ export function PolizasPage() {
   const [estado, setEstado] = useState<EstadoPoliza | typeof TODAS>(TODAS);
   const [orden, setOrden] = useState<OrdenPoliza>('recientes');
   const [pagina, setPagina] = useState(1);
-  const [formularioAbierto, setFormularioAbierto] = useState(false);
+  const [formularioAbierto, setFormularioAbierto] = useAbiertoDesdeUrl();
   const [enEdicion, setEnEdicion] = useState<Poliza | null>(null);
   const [planDe, setPlanDe] = useState<Poliza | null>(null);
   const [confirmacion, setConfirmacion] = useState<{
@@ -114,6 +183,63 @@ export function PolizasPage() {
     orden === 'fechaFinAsc' ? 'ascending' : orden === 'fechaFinDesc' ? 'descending' : 'none';
   const IconoOrden = ICONOS_ORDEN[ariaSort];
   const hayFiltros = clienteId !== undefined || aseguradoraId !== TODAS || estado !== TODAS;
+  const hoy = fechaEnGuayaquil(new Date());
+  const clienteElegido = useCliente(clienteId);
+  // Las cifras globales del inicio solo valen sin filtro de cliente ni de aseguradora.
+  const indicadores = useIndicadores();
+  const resumenGlobal =
+    clienteId === undefined && aseguradoraFiltro === undefined
+      ? indicadores.data?.polizas
+      : undefined;
+  const totalVigentes = vigentes.data?.meta.total;
+  const totalVencidas = vencidas.data?.meta.total;
+  const totalCanceladas = canceladas.data?.meta.total;
+  const totalPolizas =
+    totalVigentes !== undefined && totalVencidas !== undefined && totalCanceladas !== undefined
+      ? totalVigentes + totalVencidas + totalCanceladas
+      : undefined;
+  const nombreAseguradora = aseguradoras.data?.data.find(
+    (aseguradora) => aseguradora.id === aseguradoraFiltro,
+  )?.nombre;
+  const chips: ChipFiltro[] = [
+    ...(clienteId
+      ? [
+          {
+            clave: 'cliente',
+            etiqueta: `Cliente: ${clienteElegido.data ? nombreCliente(clienteElegido.data) : 'elegido'}`,
+            alQuitar: () => {
+              setClienteId(undefined);
+              setPagina(1);
+              setGeneracionCliente((valor) => valor + 1);
+            },
+          },
+        ]
+      : []),
+    ...(aseguradoraFiltro
+      ? [
+          {
+            clave: 'aseguradora',
+            etiqueta: `Aseguradora: ${nombreAseguradora ?? 'elegida'}`,
+            alQuitar: () => {
+              setAseguradoraId(TODAS);
+              setPagina(1);
+            },
+          },
+        ]
+      : []),
+    ...(estado !== TODAS
+      ? [
+          {
+            clave: 'estado',
+            etiqueta: `Estado: ${presentacionDe('poliza', estado).texto}`,
+            alQuitar: () => cambiarCifra(null),
+          },
+        ]
+      : []),
+  ];
+  const detalleVigentes = resumenGlobal
+    ? `${formatearMoneda(resumenGlobal.primaVigente)} en primas · ${resumenGlobal.enMora} en mora`
+    : undefined;
 
   const columnas: ColumnaLista[] = [
     { clave: 'ramo', encabezado: 'Ramo', oculta: 'medio' },
@@ -143,7 +269,11 @@ export function PolizasPage() {
     id: poliza.id,
     identidad: {
       titulo: (
-        <Link to={`/polizas/${poliza.id}`} className="text-link underline underline-offset-3">
+        <Link
+          viewTransition
+          to={`/polizas/${poliza.id}`}
+          className="cifra text-link underline underline-offset-3 transition-[text-decoration-thickness] hover:decoration-2"
+        >
           {poliza.numero}
         </Link>
       ),
@@ -151,26 +281,35 @@ export function PolizasPage() {
       apoyo: poliza.clienteNombre ?? '—',
       avatar: { texto: inicialesDe(poliza.clienteNombre ?? poliza.numero), forma: 'circulo' },
     },
-    celdas: [
-      <RamosApilados ramos={[{ codigo: poliza.ramoCodigo, nombre: poliza.ramo }]} />,
-      poliza.aseguradoraNombre ?? '—',
+    resumen: (
       <div className="flex flex-col gap-0.5">
-        <span className="text-caption whitespace-nowrap text-muted-foreground">
-          {formatearFecha(poliza.fechaInicio)} – {formatearFecha(poliza.fechaFin)}
+        <span className="cifra text-label font-semibold whitespace-nowrap text-foreground">
+          {formatearMoneda(poliza.primaTotal)}
         </span>
-        <Plazo fecha={poliza.fechaFin} />
-      </div>,
+        <Plazo fecha={poliza.fechaFin} className="items-start whitespace-normal" />
+      </div>
+    ),
+    celdas: [
+      <RamoCasilla codigo={poliza.ramoCodigo} nombre={poliza.ramo} />,
+      <span
+        className="block max-w-[11rem] truncate text-label whitespace-nowrap"
+        title={poliza.aseguradoraNombre ?? undefined}
+      >
+        {poliza.aseguradoraNombre ?? '—'}
+      </span>,
+      <Vigencia poliza={poliza} hoy={hoy} />,
       <span className="cifra font-semibold whitespace-nowrap">
         {formatearMoneda(poliza.primaTotal)}
       </span>,
-      <div className="flex flex-col gap-1.5">
-        <div className="flex flex-wrap gap-1.5">
+      <div className="flex min-w-36 flex-col gap-1.5 max-riel:min-w-0 max-riel:items-end">
+        <div className="flex flex-wrap gap-1.5 max-riel:flex-col max-riel:items-end">
           <EstadoInsignia dominio="poliza" estado={poliza.estado} />
           {poliza.enMora ? <EstadoInsignia dominio="poliza" estado="EN_MORA" /> : null}
         </div>
         {poliza.estado !== 'VIGENTE' ? (
-          <p className="text-caption whitespace-normal text-muted-foreground">
-            Solo lectura: la póliza ya no está vigente
+          <p className="text-caption whitespace-nowrap text-muted-foreground">
+            Solo lectura
+            <span className="sr-only">: la póliza ya no está vigente</span>
           </p>
         ) : null}
       </div>,
@@ -181,8 +320,10 @@ export function PolizasPage() {
           aria-label={`Plan de cuotas de ${poliza.numero}`}
           data-testid={`boton-cuotas-${poliza.id}`}
           onClick={() => setPlanDe(poliza)}
+          className="max-riel:w-control max-riel:px-0"
         >
-          Cuotas
+          <CalendarRange aria-hidden="true" className="riel:hidden" />
+          <span className="max-riel:sr-only">Cuotas</span>
         </Button>
         {poliza.estado === 'VIGENTE' ? (
           <DropdownMenu>
@@ -252,7 +393,13 @@ export function PolizasPage() {
     <div className="grid gap-5">
       <Encabezado
         titulo="Pólizas"
+        icono={ShieldCheck}
         descripcion="Pólizas colocadas por el bróker y su estado de vigencia."
+        meta={
+          totalPolizas !== undefined
+            ? `${totalPolizas} pólizas · ${totalVigentes} vigentes`
+            : undefined
+        }
       >
         <Button data-testid="boton-nueva-poliza" onClick={() => abrirFormulario(null)}>
           <Plus aria-hidden="true" />
@@ -262,22 +409,53 @@ export function PolizasPage() {
 
       {/* ponytail: falta un filtro `enMora` en `GET /polizas`; la tarjeta de noche vuelve cuando el API lo exponga. */}
       <FranjaCifras
+        nombre="Filtrar pólizas por estado"
         cifras={[
-          { clave: 'VIGENTE', etiqueta: 'Vigentes', valor: vigentes.data?.meta.total ?? 0 },
-          { clave: 'VENCIDA', etiqueta: 'Vencidas', valor: vencidas.data?.meta.total ?? 0 },
-          { clave: 'CANCELADA', etiqueta: 'Canceladas', valor: canceladas.data?.meta.total ?? 0 },
+          {
+            clave: 'VIGENTE',
+            etiqueta: 'Vigentes',
+            valor: totalVigentes ?? 0,
+            icono: ShieldCheck,
+            detalle: detalleVigentes ?? textoPorcentaje(totalVigentes ?? 0, totalPolizas ?? 0),
+            proporcion: totalPolizas ? (totalVigentes ?? 0) / totalPolizas : undefined,
+          },
+          {
+            clave: 'VENCIDA',
+            etiqueta: 'Vencidas',
+            valor: totalVencidas ?? 0,
+            icono: CalendarX,
+            detalle: textoPorcentaje(totalVencidas ?? 0, totalPolizas ?? 0),
+            proporcion: totalPolizas ? (totalVencidas ?? 0) / totalPolizas : undefined,
+          },
+          {
+            clave: 'CANCELADA',
+            etiqueta: 'Canceladas',
+            valor: totalCanceladas ?? 0,
+            icono: Ban,
+            detalle: textoPorcentaje(totalCanceladas ?? 0, totalPolizas ?? 0),
+            proporcion: totalPolizas ? (totalCanceladas ?? 0) / totalPolizas : undefined,
+          },
         ]}
         activa={estado === TODAS ? null : estado}
         alCambiar={cambiarCifra}
       />
 
+      <LeyendaEstados dominio="poliza" />
+
       <Card className="min-w-0">
         <CardHeader className="pb-3">
-          <div className="flex flex-wrap items-end gap-3">
-            <p className="mr-auto text-label font-semibold" data-testid="conteo-polizas">
-              {meta ? `${meta.total} pólizas` : 'Pólizas'}
-            </p>
-
+          <BarraFiltros
+            conteo={
+              <p className="text-label font-semibold" data-testid="conteo-polizas">
+                {meta ? `${meta.total} pólizas` : 'Pólizas'}
+              </p>
+            }
+            activos={[clienteId, aseguradoraFiltro, estado !== TODAS].filter(Boolean).length}
+            hayFiltros={hayFiltros}
+            resultados={meta?.total}
+            alLimpiar={limpiarFiltros}
+            chips={chips}
+          >
             <div className="grid w-full gap-1.5 sm:w-64">
               <Label htmlFor="filtro-cliente-polizas">Cliente</Label>
               <SelectorCliente
@@ -329,11 +507,7 @@ export function PolizasPage() {
                 </SelectContent>
               </Select>
             </div>
-
-            <Button type="button" variant="quiet" onClick={limpiarFiltros}>
-              Limpiar filtros
-            </Button>
-          </div>
+          </BarraFiltros>
         </CardHeader>
         <CardContent>
           {consulta.isLoading ? (
@@ -344,6 +518,7 @@ export function PolizasPage() {
             <ListaDatos columnas={columnas} filas={filas} etiqueta="Pólizas" />
           ) : (
             <AvisoVacio
+              icono={ShieldOff}
               descripcion={
                 hayFiltros
                   ? 'Pruebe con otro cliente, otra aseguradora u otro estado.'
@@ -372,8 +547,6 @@ export function PolizasPage() {
           alCambiar={setPagina}
         />
       )}
-
-      <LeyendaEstados dominio="poliza" />
 
       <Dialog
         open={formularioAbierto}

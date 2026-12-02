@@ -24,3 +24,10 @@ export function avatarCliente(cliente: Pick<Cliente, 'nombres' | 'apellidos' | '
     forma: cliente.razonSocial ? 'cuadrado' : 'circulo',
   };
 }
+
+/** Nombre del tipo de identificación para mostrarlo junto al número. */
+export const NOMBRES_IDENTIFICACION: Record<Cliente['tipoIdentificacion'], string> = {
+  CEDULA: 'Cédula',
+  RUC: 'RUC',
+  PASAPORTE: 'Pasaporte',
+};

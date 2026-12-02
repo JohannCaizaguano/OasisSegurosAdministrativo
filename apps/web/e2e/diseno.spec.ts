@@ -44,7 +44,12 @@ const titulo = (nombre: string | RegExp) => (page: Page) =>
 
 const PANTALLAS: Pantalla[] = [
   { nombre: 'inicio de sesión', ruta: '/login', rol: null, lista: titulo('Iniciar sesión') },
-  { nombre: 'inicio del personal', ruta: '/', rol: 'OPERADOR', lista: titulo(/Hola,/) },
+  {
+    nombre: 'inicio del personal',
+    ruta: '/',
+    rol: 'OPERADOR',
+    lista: titulo(/^(Buenos días|Buenas tardes|Buenas noches),/),
+  },
   { nombre: 'inicio del cliente', ruta: '/', rol: 'CLIENTE', lista: titulo(/Hola,/) },
   { nombre: 'pagos', ruta: '/pagos', rol: 'OPERADOR', lista: titulo('Pagos') },
   {
@@ -74,6 +79,26 @@ const PANTALLAS: Pantalla[] = [
     ruta: '/aseguradoras',
     rol: 'ADMIN',
     lista: titulo(/aseguradoras/i),
+  },
+  {
+    nombre: 'admin con la bitácora',
+    ruta: '/admin?pestana=bitacora',
+    rol: 'ADMIN',
+    lista: (page) =>
+      page.getByRole('link', { name: /^Bitácora/ }).and(page.locator('[aria-current]')),
+  },
+  {
+    nombre: 'admin con las aseguradoras',
+    ruta: '/admin?pestana=aseguradoras',
+    rol: 'ADMIN',
+    lista: (page) =>
+      page.getByRole('link', { name: /^Aseguradoras/ }).and(page.locator('[aria-current]')),
+  },
+  {
+    nombre: 'página no encontrada',
+    ruta: '/esta-ruta-no-existe',
+    rol: null,
+    lista: titulo('Página no encontrada'),
   },
   { nombre: 'usuarios', ruta: '/usuarios', rol: 'ADMIN', lista: titulo(/usuarios/i) },
   { nombre: 'bitácora', ruta: '/bitacora', rol: 'ADMIN', lista: titulo('Bitácora') },
@@ -333,9 +358,19 @@ async function sinViolacionesAxe(page: Page, contexto: string): Promise<void> {
   expect.soft(resumen, `violaciones de axe en ${contexto}`).toEqual([]);
 }
 
+/**
+ * Espera a que terminen las animaciones de entrada. El parpadeo del icono de «En mora»
+ * (DESIGN.md) es infinito por diseño: se ignora para no esperarlo jamás.
+ */
 const enReposo = (page: Page) =>
   page.waitForFunction(() =>
-    document.getAnimations().every((animacion) => animacion.playState !== 'running'),
+    document
+      .getAnimations()
+      .every(
+        (animacion) =>
+          animacion.playState !== 'running' ||
+          animacion.effect?.getTiming().iterations === Number.POSITIVE_INFINITY,
+      ),
   );
 
 /** Se ejecuta en el navegador: no puede usar nada de este módulo. */
@@ -525,10 +560,13 @@ test('el riel se recorre con el teclado: Tab hasta un ítem y Enter navega (HT-1
   await page.keyboard.press('Enter');
   await expect(page.locator('main#contenido')).toBeFocused();
 
-  // Desde el inicio del documento, Tab hasta «Pagos» del riel y Enter.
+  // Desde el inicio del documento, Tab hasta «Pagos» del riel y Enter. `blur()` no mueve el punto
+  // de partida de la tabulación (sigue en `main`); enfocar `body` con `tabindex="-1"` sí lo hace.
   await page.evaluate(() => {
-    (document.activeElement as HTMLElement | null)?.blur();
+    document.body.setAttribute('tabindex', '-1');
+    document.body.focus();
   });
+  await page.evaluate(() => document.body.removeAttribute('tabindex'));
   const pagos = riel.getByRole('link', { name: ENLACE_PAGOS });
   let alcanzado = false;
   for (let paso = 0; paso < 20 && !alcanzado; paso++) {

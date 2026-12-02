@@ -12,7 +12,11 @@ export function Migas({
     <nav aria-label="Migas de pan" className="text-label text-muted-foreground">
       <ol className="flex flex-wrap items-center gap-1.5">
         <li>
-          <Link to={anterior.a} className="font-semibold text-link underline underline-offset-3">
+          <Link
+            viewTransition
+            to={anterior.a}
+            className="font-semibold text-link underline underline-offset-3"
+          >
             {anterior.texto}
           </Link>
         </li>

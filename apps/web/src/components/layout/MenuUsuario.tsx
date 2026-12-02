@@ -1,58 +1,194 @@
+import { ChevronDown, ChevronsUpDown, KeyRound, LogOut } from 'lucide-react';
+import type { CSSProperties, ComponentProps } from 'react';
 import { Link } from 'react-router-dom';
 
 import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
-  DropdownMenuLabel,
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
 import { useLogout } from '@/features/auth/hooks';
 import { useAuthStore } from '@/lib/auth-store';
+import { cn } from '@/lib/utils';
 
-function iniciales(nombre: string): string {
-  const partes = nombre.trim().split(/\s+/).filter(Boolean);
-  const letras = partes.length > 1 ? [partes[0], partes[partes.length - 1]] : partes;
-  return letras.map((parte) => parte.charAt(0).toUpperCase()).join('') || '?';
+import { iniciales, ROL_EN_PALABRAS } from './cuenta';
+
+const AVATAR = {
+  // El oro solo vive sobre la noche; sobre el lienzo el avatar va en tinta.
+  noche: 'bg-sidebar-primary text-sidebar-primary-foreground',
+  claro: 'bg-primary text-primary-foreground',
+};
+
+function useCuenta() {
+  const usuario = useAuthStore((estado) => estado.usuario);
+  const nombre = usuario?.nombre ?? 'Usuario';
+  return {
+    nombre,
+    email: usuario?.email ?? '',
+    rol: usuario ? ROL_EN_PALABRAS[usuario.rol] : '',
+    iniciales: iniciales(nombre),
+  };
 }
 
-/** Avatar con el menú de la cuenta; vive sobre la noche (riel o cabecera del portal). */
-export function MenuUsuario() {
-  const usuario = useAuthStore((estado) => estado.usuario);
+const ICONO_ITEM =
+  'grid size-8 shrink-0 place-items-center rounded-md bg-secondary text-muted-foreground transition-colors duration-150';
+
+/** Lo que abre cualquier disparador de la cuenta: cabecera con avatar, contraseña y salida. */
+function ContenidoCuenta(props: ComponentProps<typeof DropdownMenuContent>) {
+  const { nombre, email, rol, iniciales: letras } = useCuenta();
   const logout = useLogout();
-  const nombre = usuario?.nombre ?? 'Usuario';
+
+  return (
+    <DropdownMenuContent
+      {...props}
+      className={cn('w-[min(300px,calc(100vw-32px))]', props.className)}
+    >
+      <div className="flex items-center gap-3 px-3 pt-3 pb-3.5">
+        <span
+          aria-hidden="true"
+          className="grid size-12 shrink-0 place-items-center rounded-full bg-primary text-title font-bold text-primary-foreground ring-4 ring-secondary"
+        >
+          {letras}
+        </span>
+        <div className="min-w-0">
+          <p className="truncate text-cuerpo leading-tight font-semibold">{nombre}</p>
+          <p className="truncate text-caption text-muted-foreground">{email}</p>
+          <p className="mt-1 inline-flex rounded-full bg-secondary px-2 py-px text-mini font-semibold text-muted-foreground">
+            {rol}
+          </p>
+        </div>
+      </div>
+      <DropdownMenuSeparator />
+      <DropdownMenuItem
+        asChild
+        className="group animate-fila escalonado gap-3"
+        style={{ '--i': 1 } as CSSProperties}
+      >
+        <Link viewTransition to="/cuenta/contrasena" data-testid="enlace-cambiar-contrasena">
+          <span className={cn(ICONO_ITEM, 'group-focus:bg-card group-focus:text-foreground')}>
+            <KeyRound aria-hidden="true" className="size-[18px]" />
+          </span>
+          Cambiar contraseña
+        </Link>
+      </DropdownMenuItem>
+      <DropdownMenuItem
+        data-testid="boton-logout"
+        className="group animate-fila escalonado gap-3 text-destructive focus:bg-estado-error-fondo"
+        style={{ '--i': 2 } as CSSProperties}
+        onSelect={() => {
+          // `useLogout` limpia el estado; el guard de ruta redirige solo.
+          logout.mutate(null);
+        }}
+      >
+        <span className={cn(ICONO_ITEM, 'text-destructive group-focus:bg-card')}>
+          <LogOut aria-hidden="true" className="size-[18px]" />
+        </span>
+        Cerrar sesión
+      </DropdownMenuItem>
+    </DropdownMenuContent>
+  );
+}
+
+/** Avatar con el menú de la cuenta; `superficie` dice si vive sobre la noche o sobre el lienzo. */
+export function MenuUsuario({ superficie = 'noche' }: { superficie?: 'noche' | 'claro' }) {
+  const { nombre, rol, iniciales: letras } = useCuenta();
 
   return (
     <DropdownMenu>
       <DropdownMenuTrigger
-        className="grid size-control shrink-0 place-items-center rounded-full bg-sidebar-primary text-label font-bold text-sidebar-primary-foreground"
+        className="group flex min-h-control shrink-0 items-center gap-2.5 rounded-full outline-offset-2 riel:pr-2"
         data-testid="menu-usuario"
       >
-        <span aria-hidden="true">{iniciales(nombre)}</span>
+        <span
+          aria-hidden="true"
+          className={cn(
+            'grid size-control place-items-center rounded-full text-label font-bold transition-transform duration-150 group-active:scale-95',
+            AVATAR[superficie],
+          )}
+        >
+          {letras}
+        </span>
+        <span
+          aria-hidden="true"
+          className={cn(
+            'hidden min-w-0 max-w-[240px] text-left riel:block',
+            superficie === 'noche' ? 'text-sidebar-foreground' : 'text-foreground',
+          )}
+        >
+          <span className="block truncate text-label leading-tight font-semibold">{nombre}</span>
+          <span
+            className={cn(
+              'block text-caption leading-tight',
+              superficie === 'noche' ? 'text-sidebar-muted' : 'text-muted-foreground',
+            )}
+          >
+            {rol}
+          </span>
+        </span>
+        <ChevronDown
+          aria-hidden="true"
+          className={cn(
+            'hidden size-4 shrink-0 transition-transform duration-150 group-data-[state=open]:rotate-180 riel:block',
+            superficie === 'noche' ? 'text-sidebar-muted' : 'text-muted-foreground',
+          )}
+        />
         <span className="sr-only">Cuenta de {nombre}</span>
       </DropdownMenuTrigger>
-      <DropdownMenuContent align="end">
-        <DropdownMenuLabel>
-          {usuario?.email}
-          <span className="mt-0.5 block font-normal">{usuario?.rol}</span>
-        </DropdownMenuLabel>
-        <DropdownMenuSeparator />
-        <DropdownMenuItem asChild>
-          <Link to="/cuenta/contrasena" data-testid="enlace-cambiar-contrasena">
-            Cambiar contraseña
-          </Link>
-        </DropdownMenuItem>
-        <DropdownMenuItem
-          data-testid="boton-logout"
-          onSelect={() => {
-            // `useLogout` limpia el estado; el guard de ruta redirige solo.
-            logout.mutate(null);
-          }}
+      <ContenidoCuenta align="end" />
+    </DropdownMenu>
+  );
+}
+
+/**
+ * La cuenta al pie del riel de escritorio: tarjeta con avatar dorado, nombre y rol, o solo el
+ * avatar con el riel contraído. Abre el mismo menú que el avatar de la cabecera del teléfono.
+ */
+export function TarjetaUsuario({ contraido }: { contraido: boolean }) {
+  const { nombre, rol, iniciales: letras } = useCuenta();
+
+  return (
+    <DropdownMenu>
+      <DropdownMenuTrigger
+        data-testid="menu-usuario"
+        className={cn(
+          'group flex min-h-control items-center rounded-lg text-left transition-colors duration-150 hover:bg-sidebar-accent data-[state=open]:bg-sidebar-accent',
+          contraido
+            ? 'mx-auto size-control justify-center rounded-full'
+            : 'w-full gap-3 py-2 pr-3 pl-4',
+        )}
+      >
+        <span
+          aria-hidden="true"
+          className={cn(
+            'grid size-control shrink-0 place-items-center rounded-full text-label font-bold ring-2 ring-sidebar-accent transition-transform duration-150 group-hover:ring-sidebar-primary/40 group-active:scale-95',
+            AVATAR.noche,
+          )}
         >
-          Cerrar sesión
-        </DropdownMenuItem>
-      </DropdownMenuContent>
+          {letras}
+        </span>
+        {contraido ? (
+          <span className="sr-only">Cuenta de {nombre}</span>
+        ) : (
+          <>
+            <span className="min-w-0 flex-1 animate-[fade_200ms_ease_200ms_both]">
+              <span className="block truncate text-label leading-tight font-semibold text-sidebar-foreground">
+                <span className="sr-only">Cuenta de </span>
+                {nombre}
+              </span>
+              <span className="block truncate text-caption leading-tight text-sidebar-muted">
+                {rol}
+              </span>
+            </span>
+            <ChevronsUpDown
+              aria-hidden="true"
+              className="size-4 shrink-0 text-sidebar-muted transition-colors duration-150 group-hover:text-sidebar-foreground"
+            />
+          </>
+        )}
+      </DropdownMenuTrigger>
+      <ContenidoCuenta side="right" align="end" sideOffset={10} />
     </DropdownMenu>
   );
 }

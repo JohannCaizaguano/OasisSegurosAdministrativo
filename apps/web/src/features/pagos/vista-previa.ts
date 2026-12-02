@@ -9,8 +9,16 @@ import {
 import { ESTADOS } from '@/components/estados';
 import { formatearMoneda } from '@/lib/format';
 
+/** Una cuota que el pago tocaría, para dibujarla en la línea de tiempo del formulario. */
+export interface PasoVistaPrevia {
+  numero: number;
+  fechaVencimiento: string;
+  monto: string;
+  estado: 'PAGADA' | 'PARCIAL' | 'VENCIDA';
+}
+
 export type VistaPrevia =
-  | { tipo: 'aplicacion'; frase: string; fraseCondicional: string }
+  | { tipo: 'aplicacion'; frase: string; fraseCondicional: string; pasos: PasoVistaPrevia[] }
   | { tipo: 'supera-saldo'; pendiente: string };
 
 function enumerar(partes: string[]): string {
@@ -49,11 +57,19 @@ export function vistaPreviaAplicacion(
     throw error;
   }
 
-  const numero = new Map(cuotas.map((cuota) => [cuota.id, cuota.numero]));
+  const porId = new Map(cuotas.map((cuota) => [cuota.id, cuota]));
   const indicativo: string[] = [];
   const condicional: string[] = [];
+  const pasos: PasoVistaPrevia[] = [];
   resultado.cuotas.forEach(({ id, estado }, indice) => {
-    const nombre = `la cuota ${numero.get(id) ?? '?'}`;
+    const cuota = porId.get(id);
+    pasos.push({
+      numero: cuota?.numero ?? 0,
+      fechaVencimiento: cuota?.fechaVencimiento ?? '',
+      monto: resultado.aplicaciones[indice]?.monto ?? '0.00',
+      estado: estado === 'PAGADA' || estado === 'VENCIDA' ? estado : 'PARCIAL',
+    });
+    const nombre = `la cuota ${cuota?.numero ?? '?'}`;
     if (estado === 'PAGADA') {
       indicativo.push(`${nombre} queda Pagada`);
       condicional.push(`${nombre} quedaría Pagada`);
@@ -69,5 +85,20 @@ export function vistaPreviaAplicacion(
     tipo: 'aplicacion',
     frase: enumerar(indicativo),
     fraseCondicional: enumerar(condicional),
+    pasos,
   };
+}
+
+/** Lo pendiente de la primera cuota que el pago cubriría (mismo orden que `aplicarPagoACuotas`). */
+export function montoSugerido(cuotas: readonly Cuota[]): string | null {
+  const siguiente = cuotas
+    .filter((cuota) => cuota.estado !== 'PAGADA')
+    .map((cuota) => ({ cuota, pendiente: aCentavos(cuota.valor) - aCentavos(cuota.valorPagado) }))
+    .filter(({ pendiente }) => pendiente > 0)
+    .sort(
+      (a, b) =>
+        a.cuota.fechaVencimiento.localeCompare(b.cuota.fechaVencimiento) ||
+        a.cuota.numero - b.cuota.numero,
+    )[0];
+  return siguiente ? aMonto(siguiente.pendiente) : null;
 }

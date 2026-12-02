@@ -22,6 +22,7 @@ export function ReciboImprimiblePage() {
     <div className="grid gap-4">
       <div data-no-imprimir className="flex flex-wrap items-center justify-between gap-3">
         <Link
+          viewTransition
           to={volver.a}
           className="inline-flex min-h-control items-center gap-1.5 font-semibold text-link underline underline-offset-3"
         >

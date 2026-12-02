@@ -1,5 +1,11 @@
 import type { ActualizarPolizaInput, CrearPolizaInput, Poliza } from '@oasis/shared';
-import { actualizarPolizaSchema, crearPolizaSchema } from '@oasis/shared';
+import {
+  actualizarPolizaSchema,
+  crearPolizaSchema,
+  montoPositivoSchema,
+  proponerPlanCuotas,
+  sumarMontos,
+} from '@oasis/shared';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useController, useForm, useWatch, type Control, type Resolver } from 'react-hook-form';
 import { toast } from 'sonner';
@@ -17,6 +23,7 @@ import {
 } from '@/components/ui/select';
 import { SelectorCliente } from '@/features/clientes/components/SelectorCliente';
 import { ApiError } from '@/lib/api-client';
+import { formatearFecha } from '@/lib/format';
 import { cn } from '@/lib/utils';
 
 import {
@@ -26,6 +33,8 @@ import {
   useEditarPoliza,
   useRamos,
 } from '../hooks';
+import { duracionVigencia } from '../vigencia';
+import { LineaCuotas, type PasoCuota } from './LineaCuotas';
 
 const AYUDA_PRIMA_BLOQUEADA = 'No se puede modificar: la póliza tiene pagos validados';
 
@@ -42,6 +51,35 @@ interface DatosFormulario {
 }
 
 const MAX_TEXTO = 2000;
+
+const FECHA_ISO = /^\d{4}-\d{2}-\d{2}$/;
+
+/**
+ * Plan que quedará al guardar (ADR-020, D13 de S4): una cuota sigue a la prima y al inicio; con N
+ * cuotas se recalculan los valores con `proponerPlanCuotas` y se conservan sus fechas.
+ */
+function planPrevisto(
+  prima: string,
+  fechaInicio: string,
+  fechasActuales: string[],
+): PasoCuota[] | null {
+  if (!montoPositivoSchema.safeParse(prima).success || !FECHA_ISO.test(fechaInicio)) {
+    return null;
+  }
+  if (fechasActuales.length <= 1) {
+    return [{ clave: 'c1', numero: 1, valor: sumarMontos([prima]), fechaVencimiento: fechaInicio }];
+  }
+  const propuesta = proponerPlanCuotas(prima, fechasActuales.length, fechaInicio);
+  if (propuesta.length !== fechasActuales.length) {
+    return null;
+  }
+  return propuesta.map((cuota, indice) => ({
+    clave: `c${indice + 1}`,
+    numero: indice + 1,
+    valor: cuota.valor,
+    fechaVencimiento: fechasActuales[indice],
+  }));
+}
 
 /** «1 234 / 2 000»: el separador de miles es un espacio, como en los mensajes del esquema. */
 function conMiles(valor: number): string {
@@ -150,6 +188,19 @@ export function FormularioPoliza({ poliza, alGuardar }: FormularioPolizaProps) {
   const cuotas = useCuotas(esEdicion ? poliza.id : undefined);
   const primaEscrita = useWatch({ control: formulario.control, name: 'primaTotal' });
   const totalCuotas = cuotas.data?.length ?? 0;
+  const [inicioEscrito, finEscrito] = useWatch({
+    control: formulario.control,
+    name: ['fechaInicio', 'fechaFin'],
+  });
+  const plan = planPrevisto(
+    primaEscrita,
+    inicioEscrito,
+    (cuotas.data ?? []).map((cuota) => cuota.fechaVencimiento),
+  );
+  const vigencia =
+    FECHA_ISO.test(inicioEscrito) && FECHA_ISO.test(finEscrito) && finEscrito > inicioEscrito
+      ? `Vigencia de ${duracionVigencia(inicioEscrito, finEscrito)}, hasta el ${formatearFecha(finEscrito)}.`
+      : null;
   const avisoRecalculo =
     esEdicion && totalCuotas > 1 && Number(primaEscrita) !== Number(poliza.primaTotal)
       ? `Al guardar se recalcularán las ${totalCuotas} cuotas con la prima nueva; sus fechas se conservan.`
@@ -310,6 +361,23 @@ export function FormularioPoliza({ poliza, alGuardar }: FormularioPolizaProps) {
           {(atributos) => <Input {...atributos} type="date" {...formulario.register('fechaFin')} />}
         </Campo>
       </div>
+
+      {plan ? (
+        <section
+          aria-label="Vista previa del plan"
+          className="grid animate-aviso gap-3 rounded-lg bg-background p-4"
+        >
+          <div className="grid gap-0.5">
+            <h3 className="text-label font-semibold">
+              {plan.length === 1
+                ? 'Nace con una cuota por la prima'
+                : `Plan de ${plan.length} cuotas`}
+            </h3>
+            {vigencia ? <p className="text-caption text-muted-foreground">{vigencia}</p> : null}
+          </div>
+          <LineaCuotas etiqueta="Plan de cuotas previsto" pasos={plan} />
+        </section>
+      ) : null}
 
       <CampoTextoLargo
         control={formulario.control}

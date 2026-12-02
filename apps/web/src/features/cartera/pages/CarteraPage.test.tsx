@@ -5,12 +5,14 @@ import { MemoryRouter, useLocation } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { clientesApi } from '@/features/clientes/api';
+import { dashboardApi } from '@/features/dashboard/api';
 import { polizasApi } from '@/features/polizas/api';
 
 import { carteraApi, type FiltrosCartera } from '../api';
 import { CarteraPage } from './CarteraPage';
 
 vi.mock('../api', () => ({ carteraApi: { listar: vi.fn() } }));
+vi.mock('@/features/dashboard/api', () => ({ dashboardApi: { indicadores: vi.fn() } }));
 vi.mock('@/features/polizas/api', () => ({ polizasApi: { aseguradoras: vi.fn() } }));
 vi.mock('@/features/clientes/api', () => ({ clientesApi: { listar: vi.fn(), obtener: vi.fn() } }));
 
@@ -77,6 +79,9 @@ beforeEach(() => {
     data: [],
     meta: { page: 1, pageSize: 100, total: 0, totalPages: 0 },
   });
+  vi.mocked(dashboardApi.indicadores).mockResolvedValue({
+    cartera: { alDia: '500.00', porVencer: '230.00', vencida: '1240.50' },
+  } as unknown as Awaited<ReturnType<typeof dashboardApi.indicadores>>);
 });
 
 afterEach(cleanup);
@@ -96,8 +101,20 @@ describe('CarteraPage (HU-38)', () => {
     expect(filaTabla).toHaveTextContent('Venció hace');
     const atraso = within(filaTabla).getByTestId('dias-atraso');
     expect(atraso).toHaveTextContent('24 días');
-    expect(atraso).toHaveAttribute('data-tono', 'error');
+    // Un atraso de hasta 30 días es aviso; más, error (DESIGN.md §Estados).
+    expect(atraso).toHaveAttribute('data-tono', 'aviso');
+    expect(within(filaTabla).getByRole('link', { name: /Registrar pago/ })).toHaveAttribute(
+      'href',
+      '/pagos?nuevo=1&polizaId=55555555-5555-4555-8555-555555555555',
+    );
     expect(within(filaTabla).getByText('Vencida')).toHaveAttribute('data-estado', 'VENCIDA');
+  });
+
+  it('el encabezado dice cuánto está vencido y cuánto vence esta semana', async () => {
+    montar();
+    expect(await screen.findByTestId('total-cartera')).toHaveTextContent(
+      '$1.240,50 vencido · $230,00 vence esta semana',
+    );
   });
 
   it('una cuota que aún no vence no cuenta días de atraso', async () => {
@@ -122,10 +139,10 @@ describe('CarteraPage (HU-38)', () => {
   it('una parcial vencida dice cuánto se abonó (D11)', async () => {
     listar.mockResolvedValue(paginada([fila({ pendiente: '80.00' })]));
     montar();
-    expect(await screen.findByText(/abonado/)).toHaveTextContent('· abonado $40,00');
+    expect(await screen.findByText(/Abonado/)).toHaveTextContent('Abonado $40,00');
   });
 
-  it('la franja cuenta por vista y «Vencidas» es la tarjeta de noche', async () => {
+  it('la franja cuenta por vista y «Vencidas» es la cifra que pide atención', async () => {
     listar.mockImplementation(async (filtros) => {
       if (filtros.pageSize === 1) {
         const totales = { POR_VENCER: 3, VENCIDAS: 7, TODAS: 10 };
@@ -140,10 +157,12 @@ describe('CarteraPage (HU-38)', () => {
     montar();
 
     const vencidas = await screen.findByRole('button', { name: /Vencidas/ });
-    expect(vencidas).toHaveAttribute('data-noche', 'true');
+    expect(vencidas).toHaveAttribute('data-atencion', 'true');
     await waitFor(() => expect(vencidas).toHaveTextContent('7'));
-    expect(screen.getByRole('button', { name: /Por vencer/ })).toHaveTextContent('3');
-    expect(screen.getByRole('button', { name: /Todas/ })).toHaveTextContent('10');
+    await waitFor(() => {
+      expect(screen.getByRole('button', { name: /Por vencer/ })).toHaveTextContent('3');
+      expect(screen.getByRole('button', { name: /Todas/ })).toHaveTextContent('10');
+    });
 
     fireEvent.click(vencidas);
 

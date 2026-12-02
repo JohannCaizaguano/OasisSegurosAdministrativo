@@ -1,9 +1,20 @@
 import type { EstadoPago, Pago } from '@oasis/shared';
 import { ESTADOS_PAGO, ETIQUETAS_METODO_PAGO } from '@oasis/shared';
-import { MoreHorizontal, Plus } from 'lucide-react';
+import {
+  Check,
+  CircleCheck,
+  CircleX,
+  Clock,
+  FileText,
+  MoreHorizontal,
+  Plus,
+  TriangleAlert,
+  X,
+} from 'lucide-react';
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
 
+import { BarraFiltros } from '@/components/BarraFiltros';
 import { Campo } from '@/components/Campo';
 import { AvisoError, AvisoVacio, EsqueletoTabla } from '@/components/DataState';
 import { EstadoInsignia } from '@/components/EstadoInsignia';
@@ -37,15 +48,20 @@ import {
   SelectValue,
 } from '@/components/ui/select';
 import { SelectorCliente } from '@/features/clientes/components/SelectorCliente';
-import { formatearFecha, formatearMoneda } from '@/lib/format';
+import { useIndicadores } from '@/features/dashboard/hooks';
+import { formatearFecha, formatearMoneda, formatearSoloFecha } from '@/lib/format';
+import { cn } from '@/lib/utils';
 import { useFiltrosEnUrl } from '@/lib/use-filtros-url';
+import { useAbiertoDesdeUrl } from '@/lib/use-abierto-desde-url';
 
 import { DetallePagoSheet } from '../components/DetallePagoSheet';
 import { FormularioPago } from '../components/FormularioPago';
 import { SelectorPoliza } from '../components/SelectorPoliza';
 import { RechazarPagoDialog } from '../components/RechazarPagoDialog';
 import { ValidarPagoDialog } from '../components/ValidarPagoDialog';
+import { esperaDesde } from '../espera';
 import { usePagos, useRechazarPago, useValidarPago } from '../hooks';
+import { ICONOS_METODO } from '../metodos';
 
 type AccionPago = 'validar' | 'rechazar';
 
@@ -70,6 +86,51 @@ type ClaveFiltro = 'estado' | 'desde' | 'hasta' | 'polizaId' | 'clienteId';
 
 const ERROR_RANGO = 'La fecha «hasta» no puede ser anterior a «desde»';
 
+/** Método con su icono en una casilla: se reconoce de un vistazo al recorrer la lista. */
+function Metodo({ metodo }: { metodo: Pago['metodo'] }) {
+  const Icono = ICONOS_METODO[metodo];
+  return (
+    <span className="inline-flex items-center gap-2 whitespace-nowrap">
+      <span className="grid size-7 shrink-0 place-items-center rounded-md bg-secondary text-foreground">
+        <Icono aria-hidden="true" className="size-4" />
+      </span>
+      {ETIQUETAS_METODO_PAGO[metodo]}
+    </span>
+  );
+}
+
+/** El estado y, debajo, cuánto lleva esperando (por validar) o cuándo se resolvió. */
+function EstadoPagoCelda({ pago, ahora }: { pago: Pago; ahora: Date }) {
+  if (pago.estado !== 'REGISTRADO') {
+    return (
+      <span className="flex flex-col items-start gap-1">
+        <EstadoInsignia dominio="pago" estado={pago.estado} />
+        <span className="cifra text-caption whitespace-nowrap text-muted-foreground">
+          el {formatearSoloFecha(pago.validadoEn ?? pago.rechazadoEn)}
+        </span>
+      </span>
+    );
+  }
+  const espera = esperaDesde(pago.createdAt, ahora);
+  const Icono = espera.demorado ? TriangleAlert : Clock;
+  return (
+    <span className="flex flex-col items-start gap-1">
+      <EstadoInsignia dominio="pago" estado={pago.estado} />
+      <span
+        data-testid="espera-pago"
+        data-demorado={espera.demorado ? 'true' : undefined}
+        className={cn(
+          'inline-flex items-center gap-1 text-caption whitespace-nowrap',
+          espera.demorado ? 'font-semibold text-estado-aviso' : 'text-muted-foreground',
+        )}
+      >
+        <Icono aria-hidden="true" className="size-[13px] shrink-0" />
+        {espera.texto}
+      </span>
+    </span>
+  );
+}
+
 export function PagosPage() {
   const filtros = useFiltrosEnUrl<ClaveFiltro>();
   const parametro = filtros.leer('estado');
@@ -84,7 +145,7 @@ export function PagosPage() {
   const [generacion, setGeneracion] = useState(0);
   const [pendiente, setPendiente] = useState<{ pago: Pago; accion: AccionPago } | null>(null);
   const [detalleDe, setDetalleDe] = useState<string | null>(null);
-  const [registrando, setRegistrando] = useState(false);
+  const [registrando, setRegistrando] = useAbiertoDesdeUrl();
 
   const validar = useValidarPago();
   const rechazar = useRechazarPago();
@@ -112,62 +173,73 @@ export function PagosPage() {
   const validados = usePagos({ ...filtrosConteo, estado: 'VALIDADO' });
   const rechazados = usePagos({ ...filtrosConteo, estado: 'RECHAZADO' });
 
+  // Monto por validar de toda la cartera (HU-30): `GET /pagos` solo cuenta, no suma.
+  const indicadores = useIndicadores();
+  const resumenPorValidar = indicadores.data?.porValidar;
+  const masAntiguo = resumenPorValidar?.antiguos[0];
+
   const enCurso = validar.isPending || rechazar.isPending;
   const meta = consulta.data?.meta;
   const pagos = consulta.data?.data ?? [];
 
+  const ahora = new Date();
   const filas: FilaLista[] = pagos.map((pago) => ({
     id: pago.id,
     identidad: {
-      // ponytail: `GET /pagos` no devuelve el cliente; la identidad es la póliza y el avatar
-      // con iniciales del cliente espera a que el API lo exponga (fuera de esta frontera).
+      // ponytail: `GET /pagos` no devuelve el cliente; la identidad es la póliza y el nombre del
+      // cliente aparece en el detalle y en la mesa de validación (consultan la póliza).
+      // El número abre el detalle del pago, no la póliza: se revisa el pago sin salir de la lista.
       titulo: (
-        <Link
-          to={`/polizas/${pago.polizaId}`}
-          className="cifra text-link underline underline-offset-3"
+        <button
+          type="button"
+          aria-label={`Ver detalle del pago ${pago.referencia ?? formatearFecha(pago.fechaPago)}`}
+          onClick={() => setDetalleDe(pago.id)}
+          className="cifra rounded-sm text-left text-link underline underline-offset-3 transition-[text-decoration-thickness] hover:decoration-2"
         >
           {pago.numeroPoliza ?? '—'}
-        </Link>
+        </button>
       ),
       tituloTexto: pago.numeroPoliza ?? '—',
-      // El monto pierde su columna en el teléfono: va en el apoyo para no perderlo.
       apoyo: (
         <>
-          {formatearFecha(pago.fechaPago)}
-          <span className="hidden riel:inline">
-            {' · '}
-            {pago.referencia ?? 'Sin referencia'}
-          </span>
-          <span className="riel:hidden"> · {formatearMoneda(pago.monto)}</span>
+          Pagado el <span className="cifra">{formatearFecha(pago.fechaPago)}</span>
+          <span className="riel:hidden"> · {pago.referencia ?? 'Sin referencia'}</span>
         </>
       ),
+      apoyoTexto: `Pagado el ${formatearFecha(pago.fechaPago)} · ${pago.referencia ?? 'Sin referencia'}`,
+      avatar: { icono: FileText },
     },
+    alPulsar: () => setDetalleDe(pago.id),
+    resumen: (
+      <span className="cifra block truncate text-title font-bold text-foreground">
+        {formatearMoneda(pago.monto)}
+      </span>
+    ),
     celdas: [
-      pago.referencia ?? '—',
-      ETIQUETAS_METODO_PAGO[pago.metodo],
-      <span className="cifra font-semibold whitespace-nowrap">{formatearMoneda(pago.monto)}</span>,
-      <EstadoInsignia dominio="pago" estado={pago.estado} />,
+      <span
+        className="block max-w-[18ch] truncate font-mono text-caption text-muted-foreground tabular-nums"
+        title={pago.referencia ?? undefined}
+      >
+        {pago.referencia ?? '—'}
+      </span>,
+      <Metodo metodo={pago.metodo} />,
+      <span className="cifra text-title font-bold whitespace-nowrap">
+        {formatearMoneda(pago.monto)}
+      </span>,
+      <EstadoPagoCelda pago={pago} ahora={ahora} />,
       <>
         <div className="hidden items-center justify-end gap-1.5 whitespace-nowrap riel:flex">
-          <Button
-            type="button"
-            size="sm"
-            variant="quiet"
-            aria-label={`Ver detalle del pago ${pago.referencia ?? formatearFecha(pago.fechaPago)}`}
-            onClick={() => setDetalleDe(pago.id)}
-          >
-            Revisar
-          </Button>
           {pago.estado === 'REGISTRADO' ? (
             <>
               <Button
                 type="button"
                 size="sm"
-                variant="quiet"
+                variant="secondary"
                 data-testid={`boton-validar-${pago.id}`}
                 disabled={enCurso}
                 onClick={() => setPendiente({ pago, accion: 'validar' })}
               >
+                <Check aria-hidden="true" className="text-estado-exito" />
                 Validar
               </Button>
               <Button
@@ -178,14 +250,11 @@ export function PagosPage() {
                 disabled={enCurso}
                 onClick={() => setPendiente({ pago, accion: 'rechazar' })}
               >
+                <X aria-hidden="true" />
                 Rechazar
               </Button>
             </>
-          ) : (
-            <span className="text-caption text-muted-foreground">
-              {formatearFecha(pago.validadoEn ?? pago.rechazadoEn)}
-            </span>
-          )}
+          ) : null}
         </div>
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
@@ -257,7 +326,19 @@ export function PagosPage() {
     <div className="grid gap-5">
       <Encabezado
         titulo="Pagos"
+        icono={FileText}
         descripcion="Registre los pagos notificados y valídelos para emitir su recibo."
+        meta={
+          resumenPorValidar && resumenPorValidar.total > 0 ? (
+            <span data-testid="resumen-por-validar">
+              {formatearMoneda(resumenPorValidar.monto)} por validar en {resumenPorValidar.total}{' '}
+              {resumenPorValidar.total === 1 ? 'pago' : 'pagos'}
+              {masAntiguo && masAntiguo.diasEspera > 0
+                ? ` · el más antiguo espera ${masAntiguo.diasEspera} ${masAntiguo.diasEspera === 1 ? 'día' : 'días'}`
+                : ''}
+            </span>
+          ) : undefined
+        }
       >
         <Button data-testid="boton-nuevo-pago" onClick={() => setRegistrando(true)}>
           <Plus aria-hidden="true" />
@@ -266,106 +347,119 @@ export function PagosPage() {
       </Encabezado>
 
       <FranjaCifras
+        nombre="Filtrar pagos por estado"
         cifras={[
           {
             clave: 'REGISTRADO',
             etiqueta: 'Por validar',
             valor: porValidar.data?.meta.total ?? 0,
-            noche: true,
+            icono: Clock,
+            atencion: true,
           },
-          { clave: 'VALIDADO', etiqueta: 'Validados', valor: validados.data?.meta.total ?? 0 },
-          { clave: 'RECHAZADO', etiqueta: 'Rechazados', valor: rechazados.data?.meta.total ?? 0 },
+          {
+            clave: 'VALIDADO',
+            etiqueta: 'Validados',
+            valor: validados.data?.meta.total ?? 0,
+            icono: CircleCheck,
+          },
+          {
+            clave: 'RECHAZADO',
+            etiqueta: 'Rechazados',
+            valor: rechazados.data?.meta.total ?? 0,
+            icono: CircleX,
+          },
         ]}
+        total={
+          (porValidar.data?.meta.total ?? 0) +
+          (validados.data?.meta.total ?? 0) +
+          (rechazados.data?.meta.total ?? 0)
+        }
         activa={estado === 'TODOS' ? null : estado}
         alCambiar={cambiarCifra}
       />
-
-      <div className="flex flex-wrap items-start gap-3">
-        <div className="grid w-full gap-2 sm:w-52">
-          <Label htmlFor="filtro-estado-pagos">Filtrar por estado</Label>
-          <Select
-            value={estado}
-            onValueChange={(valor) => cambiarEstado(valor as EstadoPago | 'TODOS')}
-          >
-            <SelectTrigger id="filtro-estado-pagos" data-testid="filtro-estado-pagos">
-              <SelectValue placeholder="Estado" />
-            </SelectTrigger>
-            <SelectContent>
-              {ESTADOS.map((opcion) => (
-                <SelectItem key={opcion.valor} value={opcion.valor}>
-                  {opcion.texto}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-        </div>
-        <div className="w-full sm:w-44">
-          <Campo id="filtro-desde-pagos" label="Desde">
-            {(atributos) => (
-              <Input
-                {...atributos}
-                type="date"
-                value={desde ?? ''}
-                onChange={(evento) => filtrar({ desde: evento.target.value })}
-              />
-            )}
-          </Campo>
-        </div>
-        <div className="w-full sm:w-44">
-          <Campo
-            id="filtro-hasta-pagos"
-            label="Hasta"
-            error={rangoInvalido ? ERROR_RANGO : undefined}
-          >
-            {(atributos) => (
-              <Input
-                {...atributos}
-                type="date"
-                value={hasta ?? ''}
-                min={desde}
-                onChange={(evento) => filtrar({ hasta: evento.target.value })}
-              />
-            )}
-          </Campo>
-        </div>
-        <div className="grid w-full gap-2 sm:w-60">
-          <Label htmlFor="filtro-poliza-pagos">Póliza</Label>
-          <SelectorPoliza
-            key={`poliza-${generacion}`}
-            id="filtro-poliza-pagos"
-            soloVigentes={false}
-            valorInicial={polizaId}
-            onChange={(id) => filtrar({ polizaId: id })}
-          />
-        </div>
-        <div className="grid w-full gap-2 sm:w-64">
-          <Label htmlFor="filtro-cliente-pagos">Cliente</Label>
-          <SelectorCliente
-            key={`cliente-${generacion}`}
-            id="filtro-cliente-pagos"
-            valorInicial={clienteId}
-            onChange={(id) => filtrar({ clienteId: id })}
-          />
-        </div>
-        {filtros.hayFiltros ? (
-          <Button
-            type="button"
-            variant="quiet"
-            className="self-end sm:mt-[30px] sm:self-start"
-            onClick={limpiarFiltros}
-          >
-            Limpiar filtros
-          </Button>
-        ) : null}
-      </div>
 
       <LeyendaEstados dominio="pago" />
 
       <Card className="min-w-0">
         <CardHeader className="pb-3">
-          <p className="text-label font-semibold" data-testid="conteo-pagos">
-            {meta ? `${meta.total} pagos` : 'Pagos'}
-          </p>
+          <BarraFiltros
+            conteo={
+              <p className="text-label font-semibold" data-testid="conteo-pagos">
+                {meta ? `${meta.total} pagos` : 'Pagos'}
+              </p>
+            }
+            activos={[estado !== 'TODOS', desde, hasta, polizaId, clienteId].filter(Boolean).length}
+            hayFiltros={filtros.hayFiltros}
+            resultados={meta?.total}
+            alLimpiar={limpiarFiltros}
+          >
+            <div className="grid w-full gap-2 sm:w-52">
+              <Label htmlFor="filtro-estado-pagos">Filtrar por estado</Label>
+              <Select
+                value={estado}
+                onValueChange={(valor) => cambiarEstado(valor as EstadoPago | 'TODOS')}
+              >
+                <SelectTrigger id="filtro-estado-pagos" data-testid="filtro-estado-pagos">
+                  <SelectValue placeholder="Estado" />
+                </SelectTrigger>
+                <SelectContent>
+                  {ESTADOS.map((opcion) => (
+                    <SelectItem key={opcion.valor} value={opcion.valor}>
+                      {opcion.texto}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+            <div className="w-full sm:w-44">
+              <Campo id="filtro-desde-pagos" label="Desde">
+                {(atributos) => (
+                  <Input
+                    {...atributos}
+                    type="date"
+                    value={desde ?? ''}
+                    onChange={(evento) => filtrar({ desde: evento.target.value })}
+                  />
+                )}
+              </Campo>
+            </div>
+            <div className="w-full sm:w-44">
+              <Campo
+                id="filtro-hasta-pagos"
+                label="Hasta"
+                error={rangoInvalido ? ERROR_RANGO : undefined}
+              >
+                {(atributos) => (
+                  <Input
+                    {...atributos}
+                    type="date"
+                    value={hasta ?? ''}
+                    min={desde}
+                    onChange={(evento) => filtrar({ hasta: evento.target.value })}
+                  />
+                )}
+              </Campo>
+            </div>
+            <div className="grid w-full gap-2 sm:w-60">
+              <Label htmlFor="filtro-poliza-pagos">Póliza</Label>
+              <SelectorPoliza
+                key={`poliza-${generacion}`}
+                id="filtro-poliza-pagos"
+                soloVigentes={false}
+                valorInicial={polizaId}
+                onChange={(id) => filtrar({ polizaId: id })}
+              />
+            </div>
+            <div className="grid w-full gap-2 sm:w-64">
+              <Label htmlFor="filtro-cliente-pagos">Cliente</Label>
+              <SelectorCliente
+                key={`cliente-${generacion}`}
+                id="filtro-cliente-pagos"
+                valorInicial={clienteId}
+                onChange={(id) => filtrar({ clienteId: id })}
+              />
+            </div>
+          </BarraFiltros>
         </CardHeader>
         <CardContent>
           {consulta.isLoading ? (
@@ -405,7 +499,7 @@ export function PagosPage() {
 
       <p className="text-muted-foreground">
         ¿Necesita ver un recibo?{' '}
-        <Link className="font-semibold text-link underline" to="/recibos">
+        <Link viewTransition className="font-semibold text-link underline" to="/recibos">
           Ir a Recibos
         </Link>
       </p>
@@ -430,11 +524,21 @@ export function PagosPage() {
               saldo pendiente.
             </DialogDescription>
           </DialogHeader>
-          {registrando && <FormularioPago alGuardar={() => setRegistrando(false)} />}
+          {registrando && (
+            <FormularioPago polizaId={polizaId} alGuardar={() => setRegistrando(false)} />
+          )}
         </DialogContent>
       </Dialog>
 
-      <DetallePagoSheet pagoId={detalleDe} alCerrar={() => setDetalleDe(null)} />
+      <DetallePagoSheet
+        pagoId={detalleDe}
+        alCerrar={() => setDetalleDe(null)}
+        enCurso={enCurso}
+        alDecidir={(pago, accion) => {
+          setDetalleDe(null);
+          setPendiente({ pago, accion });
+        }}
+      />
 
       {pendiente?.accion === 'validar' && (
         <ValidarPagoDialog

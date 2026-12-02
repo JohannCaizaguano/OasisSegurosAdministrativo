@@ -26,6 +26,7 @@ import { ClientesModule } from './modules/clientes/clientes.module';
 import { PagosModule } from './modules/pagos/pagos.module';
 import { PolizasModule } from './modules/polizas/polizas.module';
 import { RecibosModule } from './modules/recibos/recibos.module';
+import { ReportesModule } from './modules/reportes/reportes.module';
 import { UsuariosModule } from './modules/usuarios/usuarios.module';
 
 /** Acepta un `x-request-id` entrante solo si es un UUID válido. */
@@ -92,6 +93,7 @@ export function opcionesLogger() {
     PolizasModule,
     PagosModule,
     RecibosModule,
+    ReportesModule,
     AuditoriaModule,
   ],
   providers: [

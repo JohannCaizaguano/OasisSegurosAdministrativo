@@ -1,10 +1,11 @@
 import type { EstadoRecibo } from '@oasis/shared';
 import { ESTADOS_RECIBO } from '@oasis/shared';
-import { ShieldCheck } from 'lucide-react';
-import { useState } from 'react';
-import { Link } from 'react-router-dom';
+import { ArrowRight, Ban, Clock, Receipt, Search, ShieldCheck, TriangleAlert } from 'lucide-react';
+import { useState, type FormEvent } from 'react';
+import { Link, useNavigate } from 'react-router-dom';
 
 import { AvisoError, AvisoVacio, EsqueletoTabla } from '@/components/DataState';
+import { BarraFiltros } from '@/components/BarraFiltros';
 import { EstadoInsignia } from '@/components/EstadoInsignia';
 import { FranjaCifras } from '@/components/FranjaCifras';
 import { LeyendaEstados } from '@/components/LeyendaEstados';
@@ -13,6 +14,8 @@ import { Paginacion } from '@/components/Paginacion';
 import { Encabezado } from '@/components/layout/Encabezado';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader } from '@/components/ui/card';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
 import { acortarHash, formatearFecha } from '@/lib/format';
 
 import { useRecibos } from '../hooks';
@@ -21,11 +24,68 @@ const PAGE_SIZE = 8;
 const TODOS = 'TODOS';
 
 const COLUMNAS: ColumnaLista[] = [
-  { clave: 'anclado', encabezado: 'Anclado', oculta: 'medio' },
-  { clave: 'registro', encabezado: 'Registro', oculta: 'angosta' },
+  { clave: 'anclado', encabezado: 'Registrado', oculta: 'medio' },
+  { clave: 'registro', encabezado: 'Transacción', oculta: 'angosta' },
   { clave: 'estado', encabezado: 'Estado' },
   { clave: 'acciones', encabezado: 'Acciones', alineacion: 'derecha' },
 ];
+
+/** El verificador vive arriba de Recibos (DESIGN.md §Navigation): código y a la verificación. */
+function Verificador() {
+  const navegar = useNavigate();
+  const [codigo, setCodigo] = useState('');
+
+  function enviar(evento: FormEvent) {
+    evento.preventDefault();
+    const limpio = codigo.trim().toUpperCase();
+    navegar(limpio ? `/recibos/verificar/${encodeURIComponent(limpio)}` : '/recibos/verificar', {
+      viewTransition: true,
+    });
+  }
+
+  return (
+    <Card className="min-w-0 animate-panel">
+      <CardContent className="pt-5">
+        <form
+          role="search"
+          aria-label="Verificar un recibo"
+          onSubmit={enviar}
+          className="grid items-end gap-x-5 gap-y-3 riel:grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)]"
+        >
+          <div className="flex items-start gap-3.5">
+            <span className="grid size-11 shrink-0 place-items-center rounded-lg bg-secondary text-foreground">
+              <ShieldCheck aria-hidden="true" className="size-[22px]" />
+            </span>
+            <div className="grid gap-0.5">
+              <h2 className="text-title font-bold">Verificar un recibo</h2>
+              <p className="text-caption text-muted-foreground">
+                Escriba el código impreso en el recibo; el QR lleva al mismo resultado.
+              </p>
+            </div>
+          </div>
+          <div className="grid gap-1.5">
+            <Label htmlFor="verificador-codigo">Código del recibo</Label>
+            <div className="flex flex-wrap gap-2.5">
+              <Input
+                id="verificador-codigo"
+                value={codigo}
+                onChange={(evento) => setCodigo(evento.target.value)}
+                placeholder="RC-XXXXXXXXXXXX"
+                autoComplete="off"
+                spellCheck={false}
+                className="flex-[1_1_200px] font-mono uppercase placeholder:normal-case"
+              />
+              <Button type="submit" variant="secondary" className="min-h-input max-riel:flex-1">
+                <Search aria-hidden="true" />
+                Verificar
+              </Button>
+            </div>
+          </div>
+        </form>
+      </CardContent>
+    </Card>
+  );
+}
 
 export function RecibosPage() {
   const [estado, setEstado] = useState<EstadoRecibo | typeof TODOS>(TODOS);
@@ -52,28 +112,39 @@ export function RecibosPage() {
       // en la fecha de emisión hasta que el API los exponga (fuera de esta frontera).
       titulo: (
         <Link
+          viewTransition
           to={`/recibos/${recibo.id}`}
           data-testid={`enlace-recibo-${recibo.codigo}`}
-          className="cifra text-link underline underline-offset-3"
+          className="cifra text-link underline underline-offset-3 transition-[text-decoration-thickness] hover:decoration-2"
         >
           {recibo.codigo}
         </Link>
       ),
       tituloTexto: recibo.codigo,
       apoyo: `Emitido el ${formatearFecha(recibo.creadoEn)}`,
+      avatar: { icono: Receipt },
     },
+    resumen: recibo.ancladoEn ? `Registrado el ${formatearFecha(recibo.ancladoEn)}` : undefined,
     celdas: [
       <span className="cifra whitespace-nowrap">{formatearFecha(recibo.ancladoEn)}</span>,
       <span
-        className="font-mono text-caption text-muted-foreground"
+        className="font-mono text-caption whitespace-nowrap text-muted-foreground"
         title={recibo.txHash ?? undefined}
       >
         {acortarHash(recibo.txHash)}
       </span>,
       <EstadoInsignia dominio="recibo" estado={recibo.estado} />,
-      <Button asChild size="sm" variant="quiet">
-        <Link to={`/recibos/${recibo.id}`} aria-label={`Ver detalle del recibo ${recibo.codigo}`}>
+      <Button asChild size="sm" variant="quiet" className="group/detalle">
+        <Link
+          viewTransition
+          to={`/recibos/${recibo.id}`}
+          aria-label={`Ver detalle del recibo ${recibo.codigo}`}
+        >
           Ver detalle
+          <ArrowRight
+            aria-hidden="true"
+            className="transition-transform duration-150 group-hover/detalle:translate-x-0.5 [tr:hover_&]:translate-x-0.5"
+          />
         </Link>
       </Button>,
     ],
@@ -88,38 +159,51 @@ export function RecibosPage() {
     <div className="grid gap-5">
       <Encabezado
         titulo="Recibos"
+        icono={Receipt}
         descripcion="Recibos emitidos y el estado de su registro verificable. La lista se actualiza sola."
-      >
-        {/* ponytail: el verificador incrustado en Recibos llega con la ventana de detalle (D3);
-            hasta entonces el botón lleva a la página que ya existe. */}
-        <Button asChild variant="secondary">
-          <Link to="/recibos/verificar" data-testid="enlace-verificar-recibo">
-            <ShieldCheck aria-hidden="true" />
-            Verificar recibo
-          </Link>
-        </Button>
-      </Encabezado>
+      />
+
+      <Verificador />
 
       <FranjaCifras
+        nombre="Filtrar recibos por estado"
         cifras={[
-          { clave: 'ANCLADO', etiqueta: 'Anclados', valor: anclados.data?.meta.total ?? 0 },
+          {
+            clave: 'ANCLADO',
+            etiqueta: 'Anclados',
+            valor: anclados.data?.meta.total ?? 0,
+            icono: ShieldCheck,
+          },
           // ponytail: `GET /recibos` filtra por un solo estado; ENVIADO comparte «En proceso» y
           // aparece al quitar el filtro. La tarjeta con dos estados llega si el API la admite.
           {
             clave: 'PENDIENTE_ANCLAJE',
             etiqueta: 'En proceso',
             valor: enProceso.data?.meta.total ?? 0,
+            icono: Clock,
           },
-          // La de noche es «Fallidos»: su estado pide atención y solo un administrador puede
-          // reintentar; los pendientes se reanclan solos.
+          // «Fallidos» pide atención: solo un administrador puede reintentar; los pendientes se
+          // reanclan solos.
           {
             clave: 'FALLIDO',
             etiqueta: 'Fallidos',
             valor: fallidos.data?.meta.total ?? 0,
-            noche: true,
+            icono: TriangleAlert,
+            atencion: true,
           },
-          { clave: 'ANULADO', etiqueta: 'Anulados', valor: anulados.data?.meta.total ?? 0 },
+          {
+            clave: 'ANULADO',
+            etiqueta: 'Anulados',
+            valor: anulados.data?.meta.total ?? 0,
+            icono: Ban,
+          },
         ]}
+        total={
+          (anclados.data?.meta.total ?? 0) +
+          (enProceso.data?.meta.total ?? 0) +
+          (fallidos.data?.meta.total ?? 0) +
+          (anulados.data?.meta.total ?? 0)
+        }
         activa={estado === TODOS ? null : estado}
         alCambiar={cambiarCifra}
       />
@@ -128,9 +212,16 @@ export function RecibosPage() {
 
       <Card className="min-w-0">
         <CardHeader className="pb-3">
-          <p className="text-label font-semibold" data-testid="conteo-recibos">
-            {meta ? `${meta.total} recibos` : 'Recibos'}
-          </p>
+          <BarraFiltros
+            conteo={
+              <p className="text-label font-semibold" data-testid="conteo-recibos">
+                {meta ? `${meta.total} recibos` : 'Recibos'}
+              </p>
+            }
+            activos={0}
+            hayFiltros={estado !== TODOS}
+            alLimpiar={() => cambiarCifra(null)}
+          />
         </CardHeader>
         <CardContent>
           {consulta.isLoading ? (
@@ -144,6 +235,7 @@ export function RecibosPage() {
               descripcion="Cada pago validado emite un recibo."
               accion={
                 <Link
+                  viewTransition
                   to="/pagos"
                   className="inline-flex min-h-control items-center font-semibold text-link underline underline-offset-3"
                 >

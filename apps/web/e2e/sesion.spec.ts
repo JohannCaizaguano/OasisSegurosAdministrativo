@@ -24,7 +24,7 @@ test('volver atrás después de cerrar sesión no muestra datos protegidos', asy
   await page.goBack();
 
   await expect(page).toHaveURL(/\/login/);
-  await expect(page.getByText(/Hola,/)).toHaveCount(0);
+  await expect(page.getByText(/^(Hola|Buenos días|Buenas tardes|Buenas noches),/)).toHaveCount(0);
   await expect(page.getByRole('heading', { name: 'Pagos', exact: true })).toHaveCount(0);
 });
 
@@ -57,5 +57,7 @@ test('Continuar mantiene la sesión', async ({ page }) => {
 
   await page.clock.fastForward('01:00');
   await expect(page).not.toHaveURL(/\/login/);
-  await expect(page.getByRole('heading', { name: /Hola,/ })).toBeVisible();
+  await expect(
+    page.getByRole('heading', { name: /^(Hola|Buenos días|Buenas tardes|Buenas noches),/ }),
+  ).toBeVisible();
 });

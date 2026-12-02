@@ -40,7 +40,7 @@ describe('Button (Claroscuro v2)', () => {
     }
   });
 
-  it('solo el héroe de noche del portal monta la variante dorada', () => {
+  it('solo los paneles de noche (héroe del portal, por validar y resumen de la póliza) montan la variante dorada', () => {
     const needle = `variant="${DORADO}"`;
     const archivos = import.meta.glob<string>('/src/**/*.{ts,tsx}', {
       query: '?raw',
@@ -50,6 +50,10 @@ describe('Button (Claroscuro v2)', () => {
     const conDorado = Object.entries(archivos)
       .filter(([, contenido]) => contenido.includes(needle))
       .map(([ruta]) => ruta);
-    expect(conDorado).toEqual(['/src/features/dashboard/components/PanelCliente.tsx']);
+    expect(conDorado.sort()).toEqual([
+      '/src/features/dashboard/components/HeroePortal.tsx',
+      '/src/features/dashboard/components/PorValidar.tsx',
+      '/src/features/polizas/pages/PolizaDetallePage.tsx',
+    ]);
   });
 });

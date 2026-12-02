@@ -14,6 +14,7 @@ import { toast } from 'sonner';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { clientesApi } from '@/features/clientes/api';
+import { dashboardApi } from '@/features/dashboard/api';
 import { polizasApi } from '@/features/polizas/api';
 
 import { pagosApi, type FiltrosPagos } from '../api';
@@ -32,6 +33,7 @@ vi.mock('@/features/polizas/api', () => ({
   polizasApi: { listar: vi.fn(), cuotas: vi.fn(), obtener: vi.fn() },
 }));
 vi.mock('@/features/clientes/api', () => ({ clientesApi: { listar: vi.fn(), obtener: vi.fn() } }));
+vi.mock('@/features/dashboard/api', () => ({ dashboardApi: { indicadores: vi.fn() } }));
 vi.mock('sonner', () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
 
 const listar = vi.mocked(pagosApi.listar);
@@ -121,6 +123,22 @@ beforeEach(() => {
     },
   ]);
   vi.mocked(clientesApi.listar).mockResolvedValue(paginada([CLIENTE]));
+  vi.mocked(dashboardApi.indicadores).mockResolvedValue({
+    porValidar: {
+      total: 2,
+      monto: '240.50',
+      antiguos: [
+        {
+          id: PAGO.id,
+          numeroPoliza: 'POL-0001',
+          cliente: 'Ana Pérez',
+          monto: '120.50',
+          fechaPago: '2026-10-20',
+          diasEspera: 5,
+        },
+      ],
+    },
+  } as unknown as Awaited<ReturnType<typeof dashboardApi.indicadores>>);
 });
 
 afterEach(cleanup);
@@ -186,7 +204,7 @@ describe('PagosPage (HU-16, HU-18, HU-19)', () => {
     );
     montar();
 
-    expect(await screen.findByText('21/10/2026, 10:30')).toBeInTheDocument();
+    expect(await screen.findByText('el 21/10/2026')).toBeInTheDocument();
   });
 
   it('muestra el método con su etiqueta y abre el formulario con «Registrar pago»', async () => {
@@ -240,7 +258,7 @@ describe('PagosPage (HU-16, HU-18, HU-19)', () => {
 });
 
 describe('PagosPage — franja de cifras y paginación (D2)', () => {
-  it('la franja muestra los conteos reales y «Por validar» es la tarjeta de noche', async () => {
+  it('la franja muestra los conteos reales y «Por validar» es la cifra que pide atención', async () => {
     listar.mockImplementation(async (filtros) => {
       if (filtros.pageSize === 1) {
         const totales: Record<string, number> = { REGISTRADO: 4, VALIDADO: 9, RECHAZADO: 2 };
@@ -251,12 +269,14 @@ describe('PagosPage — franja de cifras y paginación (D2)', () => {
     montar();
 
     const porValidar = await screen.findByRole('button', { name: /Por validar/ });
-    expect(porValidar).toHaveAttribute('data-noche', 'true');
+    expect(porValidar).toHaveAttribute('data-atencion', 'true');
     await waitFor(() => expect(porValidar).toHaveTextContent('4'));
     await waitFor(() =>
       expect(screen.getByRole('button', { name: /Validados/ })).toHaveTextContent('9'),
     );
-    expect(screen.getByRole('button', { name: /Rechazados/ })).toHaveTextContent('2');
+    await waitFor(() =>
+      expect(screen.getByRole('button', { name: /Rechazados/ })).toHaveTextContent('2'),
+    );
     await waitFor(() =>
       expect(listar).toHaveBeenCalledWith(
         expect.objectContaining({ pageSize: 1, estado: 'REGISTRADO' }),
@@ -313,7 +333,7 @@ describe('PagosPage — franja de cifras y paginación (D2)', () => {
     expect(screen.getByTestId('filtro-estado-pagos')).toHaveTextContent('Todos los estados');
   });
 
-  it('la lista pagina de 8 en 8 con «Mostrando a–b de n» y sin la línea «Página X de Y»', async () => {
+  it('la lista pagina de 8 en 8 con «Mostrando a–b de n» y con «Página n de N» solo en el teléfono', async () => {
     listar.mockResolvedValue(
       paginada([PAGO], { page: 1, pageSize: 8, total: 128, totalPages: 16 }),
     );
@@ -321,7 +341,7 @@ describe('PagosPage — franja de cifras y paginación (D2)', () => {
 
     expect(await screen.findByText('128 pagos')).toBeInTheDocument();
     expect(screen.getByText(/Mostrando/)).toHaveTextContent('Mostrando 1–8 de 128');
-    expect(screen.queryByText(/Página 1 de/)).not.toBeInTheDocument();
+    expect(screen.getByText('Página 1 de 16')).toHaveClass('riel:hidden');
     expect(llamadasDeLista()[0]).toMatchObject({ page: 1, pageSize: 8 });
   });
 });
@@ -417,6 +437,35 @@ describe('PagosPage — filtros y detalle (HU-20, HU-36)', () => {
       `/recibos/${RECIBO_ID}`,
     );
     expect(pagosApi.obtener).toHaveBeenCalledWith(PAGO.id);
+  });
+});
+
+describe('PagosPage — contexto para decidir', () => {
+  afterEach(() => vi.useRealTimers());
+
+  it('el encabezado dice cuánto dinero espera validación y cuánto lleva el más antiguo', async () => {
+    montar();
+    expect(await screen.findByTestId('resumen-por-validar')).toHaveTextContent(
+      '$240,50 por validar en 2 pagos · el más antiguo espera 5 días',
+    );
+  });
+
+  it('un pago por validar dice hace cuánto se registró y avisa desde el cuarto día', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date('2026-10-25T15:00:00.000Z'));
+    montar();
+    const espera = await screen.findByTestId('espera-pago');
+    expect(espera).toHaveTextContent('Registrado hace 5 días');
+    expect(espera).toHaveAttribute('data-demorado', 'true');
+  });
+
+  it('desde el detalle, «Validar» abre la mesa de validación del mismo pago', async () => {
+    vi.mocked(pagosApi.obtener).mockResolvedValue({ ...PAGO, aplicaciones: [], recibo: null });
+    montar();
+    fireEvent.click(await screen.findByRole('button', { name: 'Ver detalle del pago DB-0009' }));
+    const hoja = await screen.findByRole('dialog', { name: 'Detalle del pago' });
+    fireEvent.click(await within(hoja).findByRole('button', { name: 'Validar' }));
+    expect(await screen.findByRole('dialog', { name: 'Validar pago' })).toBeInTheDocument();
   });
 });
 
@@ -524,14 +573,14 @@ describe('PagosPage — acciones y monto en el teléfono (D2)', () => {
     montar();
     const disparador = await screen.findByTestId(`menu-acciones-pago-${PAGO.id}`);
     const fila = disparador.closest('tr') as HTMLElement;
-    const identidad = fila.children[0] as HTMLElement;
+    const resumen = fila.children[1] as HTMLElement;
 
     const encabezadoMonto = screen.getByRole('columnheader', { name: 'Monto' });
     expect(encabezadoMonto).toHaveClass('hidden');
     expect(encabezadoMonto).toHaveClass('riel:table-cell');
 
-    // El monto sigue visible en el teléfono, en la segunda línea de la identidad.
-    const montoEnApoyo = within(identidad).getByText(/\$120,50/);
-    expect(montoEnApoyo).toHaveClass('riel:hidden');
+    // El monto sigue visible en el teléfono, en el resumen de la tarjeta.
+    expect(within(resumen).getByText('$120,50')).toBeInTheDocument();
+    expect(resumen).toHaveClass('riel:hidden');
   });
 });

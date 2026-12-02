@@ -6,6 +6,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { PolizasPage } from './PolizasPage';
 import { clientesApi } from '@/features/clientes/api';
+import { dashboardApi } from '@/features/dashboard/api';
+import type { IndicadoresPersonal } from '@oasis/shared';
 import { polizasApi, type FiltrosPolizas } from '../api';
 
 vi.mock('../api', () => ({
@@ -22,7 +24,11 @@ vi.mock('../api', () => ({
 }));
 
 vi.mock('@/features/clientes/api', () => ({
-  clientesApi: { listar: vi.fn() },
+  clientesApi: { listar: vi.fn(), obtener: vi.fn() },
+}));
+
+vi.mock('@/features/dashboard/api', () => ({
+  dashboardApi: { indicadores: vi.fn() },
 }));
 
 const listar = vi.mocked(polizasApi.listar);
@@ -138,6 +144,10 @@ beforeEach(() => {
   ramos.mockResolvedValue([RAMO]);
   listarClientes.mockResolvedValue(paginada([CLIENTE]));
   vi.mocked(polizasApi.cuotas).mockResolvedValue([]);
+  vi.mocked(clientesApi.obtener).mockResolvedValue(CLIENTE);
+  vi.mocked(dashboardApi.indicadores).mockResolvedValue({
+    polizas: { vigentes: 12, enMora: 2, primaVigente: '18400.00', clientesActivos: 9 },
+  } as IndicadoresPersonal);
 });
 
 afterEach(cleanup);
@@ -235,8 +245,8 @@ describe('PolizasPage', () => {
 
     expect(within(fila).getByRole('img', { name: 'Vehículos' })).toBeInTheDocument();
     expect(within(fila).getByText('Aseguradora del Pacífico C.A.')).toBeInTheDocument();
-    expect(within(fila).getByText('$1.500,50')).toBeInTheDocument();
-    expect(within(fila).getByText(/Vence|Venció/)).toBeInTheDocument();
+    expect(within(fila).getAllByText('$1.500,50')).toHaveLength(2);
+    expect(within(fila).getAllByText(/Vence|Venció/)).toHaveLength(2);
   });
 
   it('la identidad muestra las iniciales del cliente en un círculo', async () => {
@@ -357,7 +367,7 @@ describe('PolizasPage', () => {
     await elegirEnSelect('Estado', 'Cancelada');
     await waitFor(() => expect(ultimaConsultaPrincipal()).toMatchObject({ estado: 'CANCELADA' }));
 
-    fireEvent.click(screen.getByRole('button', { name: 'Limpiar filtros' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Limpiar todo' }));
 
     expect(screen.getByRole('combobox', { name: 'Cliente' })).toHaveValue('');
     await waitFor(() => {
@@ -407,11 +417,11 @@ describe('PolizasPage', () => {
     listar.mockResolvedValue(paginada([{ ...POLIZA, estado: 'VENCIDA' }]));
     const { unmount } = montar();
     const fila = (await screen.findByText('POL-0001')).closest('tr') as HTMLElement;
-    const explicacion = within(fila).getByText('Solo lectura: la póliza ya no está vigente');
-    expect(explicacion).toBeInTheDocument();
-    // Nunca recortada: en el teléfono baja bajo el estado y envuelve en varias líneas.
+    const explicacion = within(fila).getByText(/^Solo lectura/);
+    expect(explicacion).toHaveTextContent('Solo lectura: la póliza ya no está vigente');
+    // Nunca recortada ni apilada en una columna estrecha: la frase larga es solo para lectores.
     expect(explicacion).toHaveClass('text-caption');
-    expect(explicacion).toHaveClass('whitespace-normal');
+    expect(explicacion).toHaveClass('whitespace-nowrap');
     expect(explicacion).not.toHaveClass('truncate');
     unmount();
 
@@ -481,5 +491,67 @@ describe('PolizasPage', () => {
     await waitFor(() =>
       expect(cambiarEstado).toHaveBeenCalledWith(POLIZA.id, { estado: 'CANCELADA' }),
     );
+  });
+});
+
+describe('PolizasPage — contexto de la lista', () => {
+  function conConteos() {
+    listar.mockImplementation((filtros = {}) => {
+      if (filtros.pageSize === 1) {
+        const total = filtros.estado === 'VIGENTE' ? 12 : filtros.estado === 'VENCIDA' ? 3 : 1;
+        return Promise.resolve(paginada([], { pageSize: 1, total, totalPages: total }));
+      }
+      return Promise.resolve(paginada([POLIZA]));
+    });
+  }
+
+  it('el encabezado resume la cartera y la franja suma la prima vigente y la mora', async () => {
+    conConteos();
+    montar();
+    await screen.findByText('POL-0001');
+
+    expect(await screen.findByText('16 pólizas · 12 vigentes')).toBeInTheDocument();
+    await waitFor(() =>
+      expect(screen.getByRole('button', { name: 'Vigentes 12' })).toHaveAccessibleDescription(
+        '$18.400,00 en primas · 2 en mora',
+      ),
+    );
+    expect(screen.getByRole('button', { name: 'Vencidas 3' })).toHaveAccessibleDescription(
+      '19 % del total',
+    );
+  });
+
+  it('con un filtro de cliente la franja no muestra cifras globales', async () => {
+    conConteos();
+    montar();
+    await screen.findByText('POL-0001');
+
+    await elegirCliente('Ana Pérez');
+    await waitFor(() => expect(ultimaConsultaPrincipal()).toMatchObject({ clienteId: CLIENTE_ID }));
+    expect(screen.getByRole('button', { name: 'Vigentes 12' })).not.toHaveAccessibleDescription(
+      /primas/,
+    );
+    expect(
+      await screen.findByRole('button', { name: 'Quitar filtro Cliente: Ana Pérez' }),
+    ).toBeInTheDocument();
+  });
+
+  it('la vigencia muestra una barra fina de lo transcurrido', async () => {
+    montar();
+    const fila = (await screen.findByText('POL-0001')).closest('tr') as HTMLElement;
+
+    const barra = fila.querySelector('[data-transcurso]') as HTMLElement;
+    expect(barra).toHaveAttribute('aria-hidden', 'true');
+    expect(barra.firstElementChild).toHaveAttribute('style', expect.stringMatching(/width: \d/));
+  });
+
+  it('un chip de estado quita solo ese filtro', async () => {
+    montar();
+    await screen.findByText('POL-0001');
+
+    await elegirEnSelect('Estado', 'Cancelada');
+    fireEvent.click(await screen.findByRole('button', { name: 'Quitar filtro Estado: Cancelada' }));
+
+    await waitFor(() => expect(ultimaConsultaPrincipal()?.estado).toBeUndefined());
   });
 });

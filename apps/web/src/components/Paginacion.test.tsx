@@ -1,4 +1,4 @@
-import { cleanup, render, screen } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { Paginacion } from './Paginacion';
@@ -89,5 +89,34 @@ describe('Paginacion', () => {
     screen.getAllByRole('button').forEach((boton) => {
       expect(boton).toBeDisabled();
     });
+  });
+
+  it('en el teléfono muestra «Página n de N» entre las flechas y oculta los números', () => {
+    render(<Paginacion pagina={1} pageSize={8} total={128} alCambiar={vi.fn()} />);
+
+    expect(screen.getByText('Página 1 de 16')).toHaveClass('riel:hidden');
+    expect(screen.getByRole('button', { name: 'Página siguiente' })).toHaveClass(
+      'max-riel:min-h-control',
+      'max-riel:min-w-control',
+    );
+    expect(screen.getByRole('button', { name: 'Página 2' })).toHaveClass('max-riel:hidden');
+  });
+
+  it('al cambiar de página vuelve al inicio de la lista', () => {
+    const alCambiar = vi.fn();
+    const scrollIntoView = vi.fn();
+    const { container } = render(
+      <div>
+        <section>Lista</section>
+        <Paginacion pagina={1} pageSize={8} total={24} alCambiar={alCambiar} />
+      </div>,
+    );
+    const lista = container.querySelector('section') as HTMLElement;
+    lista.scrollIntoView = scrollIntoView;
+
+    fireEvent.click(screen.getByRole('button', { name: 'Página siguiente' }));
+
+    expect(alCambiar).toHaveBeenCalledWith(2);
+    expect(scrollIntoView).toHaveBeenCalledWith({ behavior: 'smooth', block: 'start' });
   });
 });

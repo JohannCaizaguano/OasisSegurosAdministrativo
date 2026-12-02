@@ -1,8 +1,10 @@
 import type { Cliente, FiltroEstadoCliente } from '@oasis/shared';
 import { FILTROS_ESTADO_CLIENTE } from '@oasis/shared';
-import { MoreHorizontal, Plus } from 'lucide-react';
+import { Mail, MoreHorizontal, Phone, Plus, SearchX, UserCheck, UserX, Users } from 'lucide-react';
 import { useState } from 'react';
+import { Link, useSearchParams } from 'react-router-dom';
 
+import { BarraFiltros, type ChipFiltro } from '@/components/BarraFiltros';
 import { CampoBusqueda } from '@/components/CampoBusqueda';
 import { AvisoError, AvisoVacio, EsqueletoTabla } from '@/components/DataState';
 import { EstadoInsignia } from '@/components/EstadoInsignia';
@@ -46,9 +48,19 @@ import {
 import { formatearFecha } from '@/lib/format';
 import { useDebounce } from '@/lib/use-debounce';
 
+import { PolizasEnFila } from '../components/DetalleCliente';
 import { FormularioCliente } from '../components/FormularioCliente';
 import { avatarCliente, nombreCliente } from '../nombre-cliente';
 import { useClientes, useDesactivarCliente, useReactivarCliente } from '../hooks';
+
+/** «75 % del total», redondeado; sin total no hay proporción. */
+function porcentaje(parte: number, total: number): number | undefined {
+  return total > 0 ? parte / total : undefined;
+}
+
+function textoPorcentaje(proporcion: number | undefined): string | undefined {
+  return proporcion === undefined ? undefined : `${Math.round(proporcion * 100)} % del total`;
+}
 
 const ETIQUETAS_ESTADO: Record<FiltroEstadoCliente, string> = {
   ACTIVOS: 'Activos',
@@ -57,8 +69,8 @@ const ETIQUETAS_ESTADO: Record<FiltroEstadoCliente, string> = {
 };
 
 const COLUMNAS: ColumnaLista[] = [
-  { clave: 'correo', encabezado: 'Correo', oculta: 'medio' },
-  { clave: 'telefono', encabezado: 'Teléfono', oculta: 'medio' },
+  { clave: 'contacto', encabezado: 'Contacto', oculta: 'medio' },
+  { clave: 'polizas', encabezado: 'Pólizas', oculta: 'angosta' },
   { clave: 'estado', encabezado: 'Estado' },
   { clave: 'registrado', encabezado: 'Registrado', oculta: 'angosta' },
   { clave: 'acciones', encabezado: 'Acciones', alineacion: 'derecha' },
@@ -84,7 +96,9 @@ const CONFIRMACIONES: Record<
 };
 
 export function ClientesPage() {
-  const [q, setQ] = useState('');
+  const [parametros] = useSearchParams();
+  // El buscador global abre la lista ya filtrada con `?q=`.
+  const [q, setQ] = useState(() => parametros.get('q') ?? '');
   const [estado, setEstado] = useState<FiltroEstadoCliente>('ACTIVOS');
   const [pagina, setPagina] = useState(1);
   const [formularioAbierto, setFormularioAbierto] = useState(false);
@@ -111,19 +125,70 @@ export function ClientesPage() {
   const meta = consulta.data?.meta;
   const confirmacionActual = confirmacion ? CONFIRMACIONES[confirmacion.accion] : null;
   const hayFiltros = q !== '' || estado !== 'TODOS';
+  const totalClientes = totales.data?.meta.total;
+  const totalActivos = activos.data?.meta.total;
+  const totalInactivos = inactivos.data?.meta.total;
+  const proporcionActivos = porcentaje(totalActivos ?? 0, totalClientes ?? 0);
+  const proporcionInactivos = porcentaje(totalInactivos ?? 0, totalClientes ?? 0);
+  const chips: ChipFiltro[] = [
+    ...(q
+      ? [
+          {
+            clave: 'q',
+            etiqueta: `Búsqueda: ${q}`,
+            alQuitar: () => {
+              setQ('');
+              setPagina(1);
+            },
+          },
+        ]
+      : []),
+    ...(estado !== 'TODOS'
+      ? [
+          {
+            clave: 'estado',
+            etiqueta: `Estado: ${ETIQUETAS_ESTADO[estado]}`,
+            alQuitar: () => cambiarCifra(null),
+          },
+        ]
+      : []),
+  ];
 
   const filas: FilaLista[] = clientes.map((cliente) => ({
     id: cliente.id,
     identidad: {
-      titulo: nombreCliente(cliente),
+      titulo: (
+        <Link
+          viewTransition
+          to={`/clientes/${cliente.id}`}
+          className="text-link underline underline-offset-3 transition-[text-decoration-thickness] hover:decoration-2"
+        >
+          {nombreCliente(cliente)}
+        </Link>
+      ),
+      tituloTexto: nombreCliente(cliente),
       apoyo: cliente.identificacion,
       avatar: avatarCliente(cliente),
     },
+    resumen: <span className="block truncate">{cliente.email}</span>,
     celdas: [
-      cliente.email,
-      cliente.telefono ?? '—',
+      <div className="grid w-52 gap-0.5 text-caption min-[1180px]:w-60">
+        <span className="flex min-w-0 items-center gap-1.5">
+          <Mail aria-hidden="true" className="size-3.5 shrink-0 text-muted-foreground" />
+          <span className="truncate" title={cliente.email}>
+            {cliente.email}
+          </span>
+        </span>
+        <span className="flex items-center gap-1.5 text-muted-foreground">
+          <Phone aria-hidden="true" className="size-3.5 shrink-0" />
+          <span className="cifra whitespace-nowrap">{cliente.telefono ?? 'Sin teléfono'}</span>
+        </span>
+      </div>,
+      <PolizasEnFila cliente={cliente} />,
       <EstadoInsignia dominio="cliente" estado={cliente.activo ? 'ACTIVO' : 'DESACTIVADO'} />,
-      formatearFecha(cliente.createdAt),
+      <span className="cifra text-caption whitespace-nowrap text-muted-foreground">
+        {formatearFecha(cliente.createdAt)}
+      </span>,
       <DropdownMenu>
         <DropdownMenuTrigger asChild>
           <Button
@@ -191,7 +256,16 @@ export function ClientesPage() {
 
   return (
     <div className="grid gap-5">
-      <Encabezado titulo="Clientes" descripcion="Cartera de asegurados registrados en el bróker.">
+      <Encabezado
+        titulo="Clientes"
+        icono={Users}
+        descripcion="Cartera de asegurados registrados en el bróker."
+        meta={
+          totalClientes !== undefined && totalActivos !== undefined
+            ? `${totalClientes} clientes · ${totalActivos} activos`
+            : undefined
+        }
+      >
         <Button data-testid="boton-nuevo-cliente" onClick={() => abrirFormulario(null)}>
           <Plus aria-hidden="true" />
           Nuevo cliente
@@ -199,10 +273,32 @@ export function ClientesPage() {
       </Encabezado>
 
       <FranjaCifras
+        nombre="Filtrar clientes por estado"
         cifras={[
-          { clave: 'TODOS', etiqueta: 'Total', valor: totales.data?.meta.total ?? 0 },
-          { clave: 'ACTIVOS', etiqueta: 'Activos', valor: activos.data?.meta.total ?? 0 },
-          { clave: 'INACTIVOS', etiqueta: 'Inactivos', valor: inactivos.data?.meta.total ?? 0 },
+          {
+            clave: 'TODOS',
+            etiqueta: 'Total',
+            valor: totalClientes ?? 0,
+            icono: Users,
+            detalle: 'Personas y sociedades',
+            proporcion: totalClientes ? 1 : 0,
+          },
+          {
+            clave: 'ACTIVOS',
+            etiqueta: 'Activos',
+            valor: totalActivos ?? 0,
+            icono: UserCheck,
+            detalle: textoPorcentaje(proporcionActivos),
+            proporcion: proporcionActivos,
+          },
+          {
+            clave: 'INACTIVOS',
+            etiqueta: 'Inactivos',
+            valor: totalInactivos ?? 0,
+            icono: UserX,
+            detalle: textoPorcentaje(proporcionInactivos),
+            proporcion: proporcionInactivos,
+          },
         ]}
         activa={estado}
         alCambiar={cambiarCifra}
@@ -210,29 +306,33 @@ export function ClientesPage() {
 
       <Card className="min-w-0">
         <CardHeader className="pb-3">
-          <div className="flex flex-wrap items-end gap-3">
-            <p className="mr-auto text-label font-semibold" data-testid="conteo-clientes">
-              {meta ? `${meta.total} clientes` : 'Clientes'}
-            </p>
-            <CampoBusqueda
-              aria-label="Buscar clientes"
-              placeholder="Buscar por nombre o identificación"
-              value={q}
-              onChange={(evento) => {
-                setQ(evento.target.value);
-                setPagina(1);
-              }}
-              claseCampo="h-10"
-              className="sm:w-64"
-            />
+          <BarraFiltros
+            conteo={
+              <p className="text-label font-semibold" data-testid="conteo-clientes">
+                {meta ? `${meta.total} clientes` : 'Clientes'}
+              </p>
+            }
+            buscador={
+              <CampoBusqueda
+                aria-label="Buscar clientes"
+                placeholder="Buscar por nombre o identificación"
+                value={q}
+                onChange={(evento) => {
+                  setQ(evento.target.value);
+                  setPagina(1);
+                }}
+                className="sm:w-80"
+              />
+            }
+            activos={estado === 'TODOS' ? 0 : 1}
+            hayFiltros={hayFiltros}
+            resultados={meta?.total}
+            alLimpiar={limpiarFiltros}
+            chips={chips}
+          >
             <div className="grid w-full gap-1.5 sm:w-44">
               <Label htmlFor="filtro-estado-clientes">Estado</Label>
-              <Select
-                value={estado}
-                onValueChange={(valor) => {
-                  cambiarCifra(valor);
-                }}
-              >
+              <Select value={estado} onValueChange={cambiarCifra}>
                 <SelectTrigger id="filtro-estado-clientes">
                   <SelectValue />
                 </SelectTrigger>
@@ -245,7 +345,7 @@ export function ClientesPage() {
                 </SelectContent>
               </Select>
             </div>
-          </div>
+          </BarraFiltros>
         </CardHeader>
         <CardContent>
           {consulta.isLoading ? (
@@ -256,6 +356,7 @@ export function ClientesPage() {
             <ListaDatos columnas={COLUMNAS} filas={filas} etiqueta="Clientes" />
           ) : (
             <AvisoVacio
+              icono={q ? SearchX : Users}
               descripcion={
                 hayFiltros
                   ? 'Ajuste la búsqueda o quite el filtro para ver toda la cartera.'

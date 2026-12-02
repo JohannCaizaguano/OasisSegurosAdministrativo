@@ -84,6 +84,18 @@ describe('VerificacionPage (HU-28)', () => {
     },
   );
 
+  it('solo «Auténtico» lleva el sello con el check trazado', async () => {
+    vi.mocked(verificacionApi.obtener).mockResolvedValue(verificacion('AUTENTICO'));
+    montar('CLIENTE');
+    expect(await screen.findByTestId('sello-autentico')).toBeInTheDocument();
+    cleanup();
+
+    vi.mocked(verificacionApi.obtener).mockResolvedValue(verificacion('NO_COINCIDE'));
+    montar('CLIENTE');
+    await screen.findByTestId('resultado-verificacion');
+    expect(screen.queryByTestId('sello-autentico')).not.toBeInTheDocument();
+  });
+
   it('el CLIENTE no ve hashes, contrato ni «Detalles técnicos»', async () => {
     vi.mocked(verificacionApi.obtener).mockResolvedValue(
       verificacion('AUTENTICO', { hashOnchain: undefined, contractAddress: undefined }),

@@ -107,6 +107,29 @@ describe('BitacoraPage', () => {
     );
   });
 
+  it('agrupa los eventos por día en una línea de tiempo', async () => {
+    listar.mockResolvedValue(respuesta([REGISTRO]));
+    montar();
+
+    expect(
+      await screen.findByRole('heading', { level: 3, name: '01/10/2026' }),
+    ).toBeInTheDocument();
+    expect(screen.getByRole('list', { name: 'Eventos del 01/10/2026' })).toBeInTheDocument();
+  });
+
+  it('despliega el detalle del evento con su IP y sus datos extra', async () => {
+    listar.mockResolvedValue(respuesta([REGISTRO]));
+    montar();
+
+    const boton = await screen.findByRole('button', { name: /Ver detalle/ });
+    expect(boton).toHaveAttribute('aria-expanded', 'false');
+    fireEvent.click(boton);
+
+    expect(boton).toHaveAttribute('aria-expanded', 'true');
+    expect(screen.getByText('req-1')).toBeVisible();
+    expect(screen.getByText('10.0.0.1')).toBeInTheDocument();
+  });
+
   it('muestra el aviso cuando no hay registros', async () => {
     listar.mockResolvedValue(respuesta([]));
     montar();

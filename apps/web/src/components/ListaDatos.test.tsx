@@ -1,5 +1,5 @@
-import { cleanup, render, screen } from '@testing-library/react';
-import { afterEach, describe, expect, it } from 'vitest';
+import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { EstadoInsignia } from './EstadoInsignia';
 import { ListaDatos, type ColumnaLista, type FilaLista } from './ListaDatos';
@@ -150,7 +150,7 @@ describe('ListaDatos', () => {
     const celda = screen.getByText('POL-2026-0001').closest('td') as HTMLElement;
     expect(celda).toHaveClass('w-full');
     expect(celda).toHaveClass('min-w-0');
-    expect(celda).toHaveClass('col-span-2');
+    expect(celda).toHaveClass('col-span-3');
     // En escritorio la identidad no ensancha la tabla: toma el sobrante y trunca.
     expect(celda).toHaveClass('riel:max-w-0');
 
@@ -199,7 +199,7 @@ describe('ListaDatos', () => {
     expect(cabecera).toHaveClass('riel:table-header-group');
 
     const cuerpo = container.querySelector('tbody') as HTMLElement;
-    expect(cuerpo).toHaveClass('block');
+    expect(cuerpo).toHaveClass('grid');
     expect(cuerpo).toHaveClass('riel:table-row-group');
 
     const fila = screen.getByText('POL-2026-0001').closest('tr') as HTMLElement;
@@ -243,5 +243,103 @@ describe('ListaDatos', () => {
     expect(visibles[1]).toHaveTextContent('Cancelada');
     expect(visibles[2]).toHaveTextContent('Cuotas');
     expect(visibles[2]).toHaveClass('justify-self-end');
+  });
+
+  it('el resumen ocupa la parte izquierda de la tarjeta del teléfono y no existe en escritorio', () => {
+    render(
+      <ListaDatos
+        columnas={COLUMNAS}
+        filas={[{ ...FILAS[0], resumen: <span>$120,00 resumen</span> }]}
+        etiqueta="Pólizas"
+      />,
+    );
+
+    expect(screen.getByText('$120,00 resumen').closest('td')).toHaveClass('riel:hidden');
+  });
+
+  it('las filas entran escalonadas con tope de 8 y responden al cursor y al presionar', () => {
+    const filas: FilaLista[] = Array.from({ length: 10 }, (_, indice) => ({
+      id: `fila-${indice}`,
+      identidad: { titulo: `Fila ${indice}` },
+      celdas: ['—', '—', '—', '—', '—'],
+    }));
+
+    render(<ListaDatos columnas={COLUMNAS} filas={filas} etiqueta="Pólizas" />);
+
+    const primera = screen.getByText('Fila 0').closest('tr') as HTMLElement;
+    const novena = screen.getByText('Fila 8').closest('tr') as HTMLElement;
+    const decima = screen.getByText('Fila 9').closest('tr') as HTMLElement;
+    expect(primera).toHaveClass('animate-fila', 'riel:hover:bg-background', 'active:bg-secondary');
+    expect(primera.style.animationDelay).toBe('0ms');
+    expect(novena.style.animationDelay).toBe('210ms');
+    expect(decima.style.animationDelay).toBe('210ms');
+  });
+
+  it('despliega bajo la fila el detalle con un botón que expone aria-expanded', () => {
+    render(
+      <ListaDatos
+        columnas={COLUMNAS}
+        filas={[{ ...FILAS[0], identidad: { titulo: 'Ana Pérez' }, detalle: <p>Dos pólizas</p> }]}
+        etiqueta="Clientes"
+      />,
+    );
+
+    const boton = screen.getByRole('button', { name: /Ana Pérez/ });
+    expect(boton).toHaveAttribute('aria-expanded', 'false');
+    expect(screen.queryByText('Dos pólizas')).not.toBeInTheDocument();
+
+    fireEvent.click(boton);
+    expect(boton).toHaveAttribute('aria-expanded', 'true');
+    const panel = screen.getByText('Dos pólizas');
+    expect(boton).toHaveAttribute('aria-controls', panel.closest('[id]')?.id);
+
+    fireEvent.click(boton);
+    expect(boton).toHaveAttribute('aria-expanded', 'false');
+  });
+
+  it('un clic en la fila también despliega, salvo si cae en un control', () => {
+    const alAccion = vi.fn();
+    render(
+      <ListaDatos
+        columnas={[{ clave: 'acciones', encabezado: 'Acciones' }]}
+        filas={[
+          {
+            id: 'c1',
+            identidad: { titulo: 'Ana Pérez' },
+            celdas: [
+              <button key="a" type="button" onClick={alAccion}>
+                Editar
+              </button>,
+            ],
+            detalle: <p>Detalle</p>,
+          },
+        ]}
+        etiqueta="Clientes"
+      />,
+    );
+
+    fireEvent.click(screen.getByRole('button', { name: 'Editar' }));
+    expect(alAccion).toHaveBeenCalledOnce();
+    expect(screen.queryByText('Detalle')).not.toBeInTheDocument();
+
+    fireEvent.click(screen.getByText('Ana Pérez').closest('tr') as HTMLElement);
+    expect(screen.getByText('Detalle')).toBeInTheDocument();
+  });
+
+  it('las acciones se atenúan en escritorio y vuelven al pasar el cursor o con el foco', () => {
+    render(
+      <ListaDatos
+        columnas={[{ clave: 'acciones', encabezado: 'Acciones', alineacion: 'derecha' }]}
+        filas={[{ id: 'c1', identidad: { titulo: 'Ana' }, celdas: ['Editar'] }]}
+        etiqueta="Clientes"
+      />,
+    );
+
+    const celda = screen.getByText('Editar').closest('td') as HTMLElement;
+    expect(celda.firstElementChild).toHaveClass(
+      'riel:[&_:is(button,a):not(.text-destructive)]:opacity-70',
+      'riel:group-hover:[&_:is(button,a):not(.text-destructive)]:opacity-100',
+      'riel:group-focus-within:[&_:is(button,a):not(.text-destructive)]:opacity-100',
+    );
   });
 });

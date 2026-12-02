@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 
 import { carteraApi } from '@/features/cartera/api';
+import { dashboardApi } from '@/features/dashboard/api';
 import { pagosApi } from '@/features/pagos/api';
 import { useAuthStore } from '@/lib/auth-store';
 
@@ -12,6 +13,20 @@ import { AppLayout } from './AppLayout';
 
 vi.mock('@/features/pagos/api', () => ({ pagosApi: { porValidar: vi.fn() } }));
 vi.mock('@/features/cartera/api', () => ({ carteraApi: { listar: vi.fn() } }));
+vi.mock('@/features/dashboard/api', () => ({ dashboardApi: { indicadores: vi.fn() } }));
+
+/** Escritorio ancho (≥ 1280 px): riel expandido y la cuenta al pie del riel. */
+function escritorio(si = true) {
+  vi.spyOn(window, 'matchMedia').mockImplementation(
+    (consulta: string) =>
+      ({
+        matches: si && /760px|1280px/.test(consulta),
+        media: consulta,
+        addEventListener: () => undefined,
+        removeEventListener: () => undefined,
+      }) as unknown as MediaQueryList,
+  );
+}
 
 function paginado(total: number) {
   return { data: [], meta: { page: 1, pageSize: 1, total, totalPages: Math.max(total, 1) } };
@@ -74,11 +89,15 @@ function cabecera() {
 beforeEach(() => {
   porValidar(0);
   vi.mocked(carteraApi.listar).mockResolvedValue(paginado(0));
+  vi.mocked(dashboardApi.indicadores).mockReturnValue(new Promise(() => undefined));
+  escritorio();
 });
 
 afterEach(() => {
   cleanup();
+  vi.restoreAllMocks();
   vi.clearAllMocks();
+  localStorage.clear();
   useAuthStore.setState({ accessToken: null, usuario: null, autenticado: false });
 });
 
@@ -89,6 +108,18 @@ describe('AppLayout — cabecera del personal', () => {
     expect(cabecera()).toBeInTheDocument();
     expect(screen.getByRole('combobox', { name: 'Buscar cliente' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Avisos' })).toBeInTheDocument();
+    expect(cabecera()).not.toContainElement(screen.getByTestId('menu-usuario'));
+    expect(riel().getByTestId('menu-usuario')).toBeInTheDocument();
+  });
+
+  it('en el teléfono no monta el riel y la cuenta vuelve a la cabecera', () => {
+    escritorio(false);
+    montar('OPERADOR');
+
+    expect(
+      screen.queryByRole('navigation', { name: 'Navegación principal' }),
+    ).not.toBeInTheDocument();
+    expect(screen.getAllByTestId('menu-usuario')).toHaveLength(1);
     expect(cabecera()).toContainElement(screen.getByTestId('menu-usuario'));
   });
 
@@ -114,7 +145,7 @@ describe('AppLayout — menú por rol', () => {
     montar('ADMIN');
 
     expect(riel().getByRole('link', { name: 'Admin.' })).toBeInTheDocument();
-    for (const texto of ['Bitácora', 'Usuarios', 'Aseguradoras', 'Verificar recibo']) {
+    for (const texto of ['Bitácora', 'Usuarios', 'Aseguradoras']) {
       expect(
         riel().queryByRole('link', { name: new RegExp(texto) }),
         texto,
@@ -129,7 +160,7 @@ describe('AppLayout — menú por rol', () => {
       riel()
         .getAllByRole('link')
         .map((enlace) => enlace.textContent),
-    ).toEqual(['Inicio', 'Clientes', 'Pólizas', 'Pagos', 'Cartera', 'Recibos']);
+    ).toEqual(['Inicio', 'Clientes', 'Pólizas', 'Pagos', 'Cartera', 'Recibos', 'Verificar recibo']);
   });
 
   it('el nombre del usuario sale de la sesión', () => {
@@ -149,7 +180,7 @@ describe('AppLayout — menú por rol', () => {
 });
 
 describe('AppLayout — recorrido del teclado', () => {
-  it('va del salto al contenido al riel, y de ahí al buscador y a los avisos', () => {
+  it('va del salto al contenido al riel y su cuenta, y de ahí al buscador y a los avisos', () => {
     const { container } = montar('OPERADOR');
 
     const tabulables = Array.from(
@@ -157,17 +188,19 @@ describe('AppLayout — recorrido del teclado', () => {
     ).filter((elemento) => elemento.tabIndex >= 0 && !elemento.hasAttribute('disabled'));
 
     expect(tabulables[0]).toHaveTextContent('Saltar al contenido');
-    expect(tabulables.slice(1, 7).map((elemento) => elemento.textContent)).toEqual([
+    expect(tabulables.slice(1, 8).map((elemento) => elemento.textContent)).toEqual([
       'Inicio',
       'Clientes',
       'Pólizas',
       'Pagos',
       'Cartera',
       'Recibos',
+      'Verificar recibo',
     ]);
-    expect(tabulables[7]).toBe(screen.getByRole('combobox', { name: 'Buscar cliente' }));
-    expect(tabulables[8]).toBe(screen.getByTestId('menu-avisos'));
-    expect(tabulables[9]).toBe(screen.getByTestId('menu-usuario'));
+    expect(tabulables[8]).toBe(screen.getByTestId('menu-usuario'));
+    expect(tabulables[9]).toBe(screen.getByRole('button', { name: 'Contraer menú' }));
+    expect(tabulables[10]).toBe(screen.getByRole('combobox', { name: 'Buscar cliente' }));
+    expect(tabulables[11]).toBe(screen.getByTestId('menu-avisos'));
   });
 
   it('un ítem enfocado con el teclado lleva a su página', () => {

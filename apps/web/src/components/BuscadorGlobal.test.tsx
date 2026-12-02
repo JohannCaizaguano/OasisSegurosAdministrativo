@@ -36,8 +36,8 @@ function respondeCon(cantidad: number) {
 }
 
 function Ubicacion() {
-  const { pathname } = useLocation();
-  return <span data-testid="ubicacion">{pathname}</span>;
+  const { pathname, search } = useLocation();
+  return <span data-testid="ubicacion">{`${pathname}${search}`}</span>;
 }
 
 function montar() {
@@ -48,6 +48,7 @@ function montar() {
         <BuscadorGlobal />
         <Routes>
           <Route path="/" element={<p>Inicio</p>} />
+          <Route path="/clientes" element={<Ubicacion />} />
           <Route path="/clientes/:id" element={<Ubicacion />} />
         </Routes>
       </MemoryRouter>
@@ -157,7 +158,42 @@ describe('BuscadorGlobal', () => {
 
     fireEvent.keyDown(campo(), { key: 'Enter' });
 
-    expect(await screen.findByTestId('ubicacion')).toHaveTextContent(cliente(1).id);
+    expect(await screen.findByTestId('ubicacion')).toHaveTextContent(`/clientes/${cliente(1).id}`);
+  });
+
+  it('con el campo enfocado y vacío ofrece accesos rápidos que se recorren con el teclado', () => {
+    montar();
+
+    fireEvent.focus(campo());
+
+    const accesos = screen.getByRole('listbox', { name: 'Accesos rápidos' });
+    const opciones = within(accesos).getAllByRole('option');
+    [
+      'Pagos por validar',
+      'Registrar pago',
+      'Nueva póliza',
+      'Cartera vencida',
+      'Verificar recibo',
+    ].forEach((nombre, indice) => expect(opciones[indice]).toHaveAccessibleName(nombre));
+    expect(opciones[3]).toHaveAccessibleDescription('Cuotas que ya vencieron');
+    expect(within(accesos).getByRole('option', { name: 'Cartera vencida' })).toHaveAttribute(
+      'href',
+      '/cartera?vista=VENCIDAS',
+    );
+    fireEvent.keyDown(campo(), { key: 'ArrowDown' });
+    expect(within(accesos).getAllByRole('option')[0]).toHaveAttribute('aria-selected', 'true');
+  });
+
+  it('Ctrl K enfoca el buscador aunque el foco esté en un campo de texto', () => {
+    montar();
+    const otro = document.createElement('input');
+    document.body.appendChild(otro);
+    otro.focus();
+
+    fireEvent.keyDown(otro, { key: 'k', ctrlKey: true });
+
+    expect(campo()).toHaveFocus();
+    otro.remove();
   });
 
   it('avisa cuando no hay coincidencias', async () => {
@@ -174,5 +210,25 @@ describe('BuscadorGlobal', () => {
     fireEvent.change(campo(), { target: { value: 'ana' } });
 
     expect(await screen.findByRole('alert')).toHaveTextContent('No se pudo buscar');
+  });
+
+  it('resalta la parte del nombre que coincide y muestra la identificación', async () => {
+    respondeCon(1);
+    montar();
+    fireEvent.change(campo(), { target: { value: 'clie' } });
+
+    const opcion = await screen.findByRole('option', { name: /Cliente 0/ });
+    expect(within(opcion).getByText('Clie', { selector: 'mark' })).toBeInTheDocument();
+    expect(opcion).toHaveTextContent(cliente(0).identificacion);
+    expect(within(opcion).getByText('C0')).toHaveAttribute('aria-hidden', 'true');
+  });
+
+  it('en la cabecera explica el teclado al pie de la lista', () => {
+    montar();
+    fireEvent.focus(campo());
+
+    expect(screen.getByText(/para moverse/)).toHaveTextContent(
+      '↑↓ para moverse · Enter para abrir · Esc para cerrar',
+    );
   });
 });

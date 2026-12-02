@@ -120,4 +120,13 @@ describe('EstadoInsignia', () => {
 
     expect(screen.getByText('En mora')).toHaveClass('ml-2', 'bg-estado-error-fondo');
   });
+
+  it('«En mora» parpadea en opacidad solo su icono y con movimiento permitido', () => {
+    const { container, rerender } = render(<EstadoInsignia dominio="poliza" estado="EN_MORA" />);
+
+    expect(container.querySelector('svg')).toHaveClass('motion-safe:animate-pulso-breve');
+
+    rerender(<EstadoInsignia dominio="poliza" estado="VIGENTE" />);
+    expect(container.querySelector('svg')).not.toHaveClass('motion-safe:animate-pulso-breve');
+  });
 });

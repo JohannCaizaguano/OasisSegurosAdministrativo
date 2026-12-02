@@ -16,6 +16,7 @@ export * from './schemas/usuario.schema';
 export * from './schemas/cuota.schema';
 export * from './schemas/cartera.schema';
 export * from './schemas/operadora.schema';
+export * from './schemas/indicadores.schema';
 export * from './dominio/cuotas';
 export * from './dominio/aplicacion-pago';
 export * from './dominio/fechas';

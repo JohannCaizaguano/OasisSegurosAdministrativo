@@ -1,7 +1,7 @@
 import type { Cuota } from '@oasis/shared';
 import { describe, expect, it } from 'vitest';
 
-import { vistaPreviaAplicacion } from './vista-previa';
+import { montoSugerido, vistaPreviaAplicacion } from './vista-previa';
 
 const HOY = '2026-10-25';
 
@@ -21,7 +21,7 @@ function cuota(numero: number, cambios: Partial<Cuota> = {}): Cuota {
 describe('vistaPreviaAplicacion (D24)', () => {
   it('$160 sobre $120 y $120: la cuota 1 queda Pagada y la 2 recibe $40,00', () => {
     const vista = vistaPreviaAplicacion([cuota(1), cuota(2)], '160.00', HOY);
-    expect(vista).toEqual({
+    expect(vista).toMatchObject({
       tipo: 'aplicacion',
       frase: 'la cuota 1 queda Pagada y la cuota 2 recibe $40,00 (Pago parcial)',
       fraseCondicional: 'la cuota 1 quedaría Pagada y la cuota 2 recibiría $40,00 (Pago parcial)',
@@ -57,5 +57,44 @@ describe('vistaPreviaAplicacion (D24)', () => {
     expect(vistaPreviaAplicacion([cuota(1)], '', HOY)).toBeNull();
     expect(vistaPreviaAplicacion([cuota(1)], '0', HOY)).toBeNull();
     expect(vistaPreviaAplicacion([cuota(1)], 'abc', HOY)).toBeNull();
+  });
+});
+
+describe('pasos de la vista previa (línea de tiempo del formulario)', () => {
+  it('cada cuota tocada lleva su número, vencimiento, monto aplicado y estado resultante', () => {
+    const vista = vistaPreviaAplicacion([cuota(1), cuota(2)], '160.00', HOY);
+    expect(vista).toMatchObject({
+      pasos: [
+        { numero: 1, fechaVencimiento: '2026-11-01', monto: '120.00', estado: 'PAGADA' },
+        { numero: 2, fechaVencimiento: '2026-12-01', monto: '40.00', estado: 'PARCIAL' },
+      ],
+    });
+  });
+});
+
+describe('montoSugerido', () => {
+  it('propone lo pendiente de la primera cuota por cubrir, en el orden de aplicación', () => {
+    const cuotas = [
+      cuota(1, { estado: 'PAGADA', valorPagado: '120.00' }),
+      cuota(2, { valorPagado: '20.00', estado: 'PARCIAL' }),
+      cuota(3),
+    ];
+    expect(montoSugerido(cuotas)).toBe('100.00');
+  });
+
+  it('una cuota vencida va antes que una pendiente de número menor con fecha posterior', () => {
+    const cuotas = [cuota(1), cuota(2, { fechaVencimiento: '2026-09-01', estado: 'VENCIDA' })];
+    expect(montoSugerido(cuotas)).toBe('120.00');
+    expect(
+      montoSugerido([
+        cuota(1, { valor: '80.00' }),
+        cuota(2, { fechaVencimiento: '2026-09-01', valor: '55.50' }),
+      ]),
+    ).toBe('55.50');
+  });
+
+  it('sin cuotas por cubrir no propone nada', () => {
+    expect(montoSugerido([cuota(1, { estado: 'PAGADA', valorPagado: '120.00' })])).toBeNull();
+    expect(montoSugerido([])).toBeNull();
   });
 });

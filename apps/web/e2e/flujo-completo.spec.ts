@@ -41,7 +41,9 @@ test('flujo completo de validación, anclaje y verificación con sesión', async
   await page.getByLabel('Correo electrónico').fill(EMAIL);
   await page.getByLabel('Contraseña').fill(PASSWORD);
   await page.getByTestId('boton-login').click();
-  await expect(page.getByRole('heading', { name: /Hola,/ })).toBeVisible();
+  await expect(
+    page.getByRole('heading', { name: /^(Hola|Buenos días|Buenas tardes|Buenas noches),/ }),
+  ).toBeVisible();
 
   // 2. Validar el primer pago REGISTRADO
   await page.getByRole('link', { name: ENLACE_PAGOS }).click();

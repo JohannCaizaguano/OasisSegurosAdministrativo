@@ -7,7 +7,7 @@ import { polizasApi } from '@/features/polizas/api';
 
 import { ValidarPagoDialog } from './ValidarPagoDialog';
 
-vi.mock('@/features/polizas/api', () => ({ polizasApi: { cuotas: vi.fn() } }));
+vi.mock('@/features/polizas/api', () => ({ polizasApi: { cuotas: vi.fn(), obtener: vi.fn() } }));
 
 function cuota(numero: number): Cuota {
   return {
@@ -23,6 +23,10 @@ function cuota(numero: number): Cuota {
 
 beforeEach(() => {
   vi.mocked(polizasApi.cuotas).mockResolvedValue([cuota(1), cuota(2)]);
+  vi.mocked(polizasApi.obtener).mockResolvedValue({
+    estado: 'VIGENTE',
+    clienteNombre: 'Ana Pérez',
+  } as Awaited<ReturnType<typeof polizasApi.obtener>>);
 });
 
 const PAGO: Pago = {
@@ -135,5 +139,23 @@ describe('ValidarPagoDialog (HU-18, D10)', () => {
   it('la acción dorada dice «Validar y emitir recibo»', () => {
     montar();
     expect(screen.getByTestId('confirmar-validar')).toHaveTextContent('Validar y emitir recibo');
+  });
+});
+
+describe('ValidarPagoDialog — mesa de validación', () => {
+  it('comprueba la póliza vigente y el saldo, y nombra al cliente junto al monto', async () => {
+    montar();
+    expect(await screen.findByText('La póliza está vigente')).toBeInTheDocument();
+    expect(await screen.findByText('El monto cabe en el saldo de la póliza')).toBeInTheDocument();
+    expect(screen.getByText('Ana Pérez')).toBeInTheDocument();
+  });
+
+  it('una póliza que ya no está vigente se marca como falla', async () => {
+    vi.mocked(polizasApi.obtener).mockResolvedValue({
+      estado: 'CANCELADA',
+    } as Awaited<ReturnType<typeof polizasApi.obtener>>);
+    montar();
+    const comprobacion = await screen.findByText('La póliza ya no está vigente');
+    expect(comprobacion.closest('li')).toHaveAttribute('data-resultado', 'falla');
   });
 });
