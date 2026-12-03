@@ -41,6 +41,8 @@ describe('reciboDetalleSchema (HU-25, D6)', () => {
     contractAddress: '0x0000000000000000000000000000000000000001',
     intentos: 1,
     explorerUrl: 'https://amoy.polygonscan.com',
+    motivoAnulacion: null,
+    anuladoEn: null,
   };
 
   it('acepta el detalle sin datos internos', () => {

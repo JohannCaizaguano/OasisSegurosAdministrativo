@@ -37,10 +37,14 @@ interface Pantalla {
   preparar?: (page: Page) => Promise<void>;
   /** Un diálogo modal tapa las barras a propósito: no se mide el foco bajo ellas. */
   esDialogo?: boolean;
+  /** Las pantallas obligatorias van sin riel ni barra inferior: no hay barras que tapen el foco. */
+  sinBarras?: boolean;
 }
 
 const titulo = (nombre: string | RegExp) => (page: Page) =>
   page.getByRole('heading', { level: 1, name: nombre });
+
+const region = (nombre: string) => (page: Page) => page.getByRole('region', { name: nombre });
 
 const PANTALLAS: Pantalla[] = [
   { nombre: 'inicio de sesión', ruta: '/login', rol: null, lista: titulo('Iniciar sesión') },
@@ -50,7 +54,7 @@ const PANTALLAS: Pantalla[] = [
     rol: 'OPERADOR',
     lista: titulo(/^(Buenos días|Buenas tardes|Buenas noches),/),
   },
-  { nombre: 'inicio del cliente', ruta: '/', rol: 'CLIENTE', lista: titulo(/Hola,/) },
+  { nombre: 'inicio del cliente', ruta: '/portal', rol: 'CLIENTE', lista: titulo(/Hola,/) },
   { nombre: 'pagos', ruta: '/pagos', rol: 'OPERADOR', lista: titulo('Pagos') },
   {
     nombre: 'pagos con la leyenda de estados abierta',
@@ -66,19 +70,14 @@ const PANTALLAS: Pantalla[] = [
     rol: 'OPERADOR',
     lista: (page) => page.getByTestId('estado-recibo'),
   },
-  {
-    nombre: 'verificación',
-    ruta: '/recibos/verificar',
-    rol: 'OPERADOR',
-    lista: titulo('Verificar recibo'),
-  },
   { nombre: 'clientes', ruta: '/clientes', rol: 'OPERADOR', lista: titulo('Clientes') },
   { nombre: 'pólizas', ruta: '/polizas', rol: 'OPERADOR', lista: titulo('Pólizas') },
   {
-    nombre: 'aseguradoras',
-    ruta: '/aseguradoras',
+    nombre: 'admin con las usuarios',
+    ruta: '/admin',
     rol: 'ADMIN',
-    lista: titulo(/aseguradoras/i),
+    lista: (page) =>
+      page.getByRole('link', { name: /^Usuarios/ }).and(page.locator('[aria-current]')),
   },
   {
     nombre: 'admin con la bitácora',
@@ -100,20 +99,7 @@ const PANTALLAS: Pantalla[] = [
     rol: null,
     lista: titulo('Página no encontrada'),
   },
-  { nombre: 'usuarios', ruta: '/usuarios', rol: 'ADMIN', lista: titulo(/usuarios/i) },
-  { nombre: 'bitácora', ruta: '/bitacora', rol: 'ADMIN', lista: titulo('Bitácora') },
-  {
-    nombre: 'cambio de contraseña (personal)',
-    ruta: '/cuenta/contrasena',
-    rol: 'OPERADOR',
-    lista: titulo('Cambiar contraseña'),
-  },
-  {
-    nombre: 'cambio de contraseña (cliente)',
-    ruta: '/cuenta/contrasena',
-    rol: 'CLIENTE',
-    lista: titulo('Cambiar contraseña'),
-  },
+  { nombre: 'mi cuenta (personal)', ruta: '/cuenta', rol: 'OPERADOR', lista: titulo('Mi cuenta') },
   {
     nombre: 'inicio del administrador con el saldo de la operadora',
     ruta: '/',
@@ -169,11 +155,9 @@ const PANTALLAS: Pantalla[] = [
   },
   {
     nombre: 'detalle del pago',
-    ruta: rutaConPagoRegistrado,
+    ruta: rutaDetallePago,
     rol: 'OPERADOR',
-    preparar: (page) => accionDePago(page, 'Revisar'),
-    lista: dialogo('Detalle del pago'),
-    esDialogo: true,
+    lista: titulo(/^Pago /),
   },
   {
     nombre: 'recibo imprimible (personal)',
@@ -195,6 +179,45 @@ const PANTALLAS: Pantalla[] = [
     rol: 'CLIENTE',
     lista: (page) => page.getByTestId('resultado-verificacion'),
   },
+  {
+    nombre: 'ficha del cliente',
+    ruta: rutaDetalleCliente,
+    rol: 'OPERADOR',
+    lista: region('Cartera del cliente'),
+  },
+  { nombre: 'importación', ruta: '/importar', rol: 'OPERADOR', lista: titulo('Importar') },
+  {
+    nombre: 'solicitudes del titular',
+    ruta: '/solicitudes-titular',
+    rol: 'OPERADOR',
+    lista: titulo('Solicitudes del titular'),
+  },
+  {
+    nombre: 'política de datos',
+    ruta: '/politica',
+    rol: 'CLIENTE',
+    lista: titulo('Política de tratamiento de datos personales'),
+    sinBarras: true,
+  },
+  {
+    nombre: 'portal: pólizas',
+    ruta: '/portal/polizas',
+    rol: 'CLIENTE',
+    lista: titulo('Mis pólizas'),
+  },
+  {
+    nombre: 'portal: detalle de póliza',
+    ruta: rutaPortalPoliza,
+    rol: 'CLIENTE',
+    lista: titulo(/^Póliza /),
+  },
+  {
+    nombre: 'portal: recibos',
+    ruta: '/portal/recibos',
+    rol: 'CLIENTE',
+    lista: titulo('Mis recibos'),
+  },
+  { nombre: 'portal: cuenta', ruta: '/portal/cuenta', rol: 'CLIENTE', lista: titulo('Mi cuenta') },
 ];
 
 /** Póliza propia con cobertura y condiciones para el detalle (HU-51). */
@@ -205,6 +228,39 @@ async function rutaDetallePoliza(request: APIRequestContext, ip: string): Promis
     condiciones: 'Deducible del 10 %',
   });
   return `/polizas/${id}`;
+}
+
+/** Ficha de un cliente con su cartera: la póliza propia le da pólizas y saldo (T17). */
+async function rutaDetalleCliente(request: APIRequestContext, ip: string): Promise<string> {
+  const headers = await cabecerasDeSesion(request, ip, CUENTAS.OPERADOR);
+  const { clienteId } = await crearPolizaPropia(request, headers);
+  return `/clientes/${clienteId}`;
+}
+
+/** Pago REGISTRADO sobre una póliza propia (D22): su página es la que se mide. */
+async function rutaDetallePago(request: APIRequestContext, ip: string): Promise<string> {
+  const headers = await cabecerasDeSesion(request, ip, CUENTAS.OPERADOR);
+  const { id: polizaId } = await crearPolizaPropia(request, headers);
+  const pago = await request.post('/api/v1/pagos', {
+    headers,
+    data: {
+      polizaId,
+      monto: '10.00',
+      fechaPago: hoyEnGuayaquil(),
+      metodo: 'TRANSFERENCIA',
+      referencia: `E2E-DISENO-${randomUUID()}`,
+    },
+  });
+  expect(pago.ok(), await pago.text()).toBeTruthy();
+  return `/pagos/${((await pago.json()) as { id: string }).id}`;
+}
+
+/** Una póliza del cliente del seed, desde su propio portal (D19). */
+async function rutaPortalPoliza(request: APIRequestContext, ip: string): Promise<string> {
+  const headers = await cabecerasDeSesion(request, ip, CUENTAS.CLIENTE);
+  const respuesta = await request.get('/api/v1/mis-polizas?page=1&pageSize=1', { headers });
+  const { data } = (await respuesta.json()) as { data: Array<{ id: string }> };
+  return `/portal/polizas/${data[0].id}`;
 }
 
 /**
@@ -473,27 +529,26 @@ async function objetivosDe44(page: Page, contexto: string): Promise<void> {
     (document.activeElement as HTMLElement | null)?.blur();
   });
   await enReposo(page);
-  const pequenos: string[] = [];
-  for (const objetivo of await page.locator(INTERACTIVOS).all()) {
-    if (!(await objetivo.isVisible())) continue;
-    // `sr-only` recorta el elemento (`clip-path: inset(50%)`) hasta que recibe el foco: se mide
-    // enfocado, que es cuando se ve y se puede tocar.
-    const estaRecortado = await objetivo.evaluate((el) => {
-      const estilo = getComputedStyle(el);
-      return estilo.clipPath !== 'none' || estilo.clip !== 'auto';
-    });
-    if (estaRecortado) {
-      await objetivo.focus();
-      await enReposo(page);
+  // Una sola ida al navegador: el portal acumula pólizas entre corridas y medir de a un elemento
+  // agotaba el tiempo de la prueba. `sr-only` se mide enfocado, que es cuando recupera su tamaño.
+  const pequenos = await page.evaluate((selector) => {
+    const resultado: string[] = [];
+    for (const objetivo of document.querySelectorAll<HTMLElement>(selector)) {
+      const estilo = getComputedStyle(objetivo);
+      if (!objetivo.checkVisibility() || estilo.visibility === 'hidden') continue;
+      const recortado = estilo.clipPath !== 'none' || estilo.clip !== 'auto';
+      if (recortado) objetivo.focus();
+      const caja = objetivo.getBoundingClientRect();
+      if (recortado) objetivo.blur();
+      if (caja.width === 0 && caja.height === 0) continue;
+      if (caja.width < 44 || caja.height < 44) {
+        resultado.push(
+          `${Math.round(caja.width)}×${Math.round(caja.height)} ${objetivo.outerHTML.slice(0, 120)}`,
+        );
+      }
     }
-    const caja = await objetivo.boundingBox();
-    if (estaRecortado) await objetivo.blur();
-    if (!caja) continue;
-    if (caja.width < 44 || caja.height < 44) {
-      const html = await objetivo.evaluate((el) => el.outerHTML.slice(0, 120));
-      pequenos.push(`${Math.round(caja.width)}×${Math.round(caja.height)} ${html}`);
-    }
-  }
+    return resultado;
+  }, INTERACTIVOS);
   expect.soft(pequenos, `objetivos menores de 44 × 44 px en ${contexto}`).toEqual([]);
 }
 
@@ -531,7 +586,7 @@ PANTALLAS.forEach((pantalla, indice) => {
     await abrir(page, ruta, pantalla);
     await sinDesborde(page, `${pantalla.nombre} a 360 px`);
     await sinViolacionesAxe(page, `${pantalla.nombre} a 360 px`);
-    if (pantalla.rol && !pantalla.esDialogo) {
+    if (pantalla.rol && !pantalla.esDialogo && !pantalla.sinBarras) {
       await focoNoTapadoPorBarras(page, `${pantalla.nombre} a 360 px`);
     }
     if (pantalla.rol === 'CLIENTE') await objetivosDe44(page, `${pantalla.nombre} a 360 px`);

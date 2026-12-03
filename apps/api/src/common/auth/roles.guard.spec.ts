@@ -11,6 +11,8 @@ const USUARIO: UsuarioAutenticado = {
   rol: 'ADMIN',
   clienteId: null,
   sid: 'sid-1',
+  debeCambiarContrasena: false,
+  politicaPendiente: false,
 };
 
 function crearContexto(

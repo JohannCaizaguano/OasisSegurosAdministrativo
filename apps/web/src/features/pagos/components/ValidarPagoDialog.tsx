@@ -3,7 +3,7 @@ import { useForm, type Resolver } from 'react-hook-form';
 import { useId } from 'react';
 import { CircleCheck, CircleX, LoaderCircle, type LucideIcon } from 'lucide-react';
 import type { Pago } from '@oasis/shared';
-import { validarPagoSchema } from '@oasis/shared';
+import { aCentavos, aMonto, validarPagoSchema } from '@oasis/shared';
 
 import { Button } from '@/components/ui/button';
 import {
@@ -76,6 +76,10 @@ export function ValidarPagoDialog({
   const superaSaldo = vista?.tipo === 'supera-saldo';
   const poliza = usePoliza(pago.polizaId);
   const estadoPoliza = poliza.data?.estado;
+  // D24: lo que quedará por pagar si el pago se valida.
+  const saldo = poliza.data?.saldo;
+  const saldoTrasValidar =
+    saldo === undefined ? null : aMonto(Math.max(0, aCentavos(saldo) - aCentavos(pago.monto)));
   const errorConfirmado = formState.errors.confirmado?.message;
   const errorNota = formState.errors.nota?.message;
   const idConfirmado = `${baseId}-confirmado`;
@@ -141,6 +145,14 @@ export function ValidarPagoDialog({
               </span>
               {poliza.data?.clienteNombre ? (
                 <span className="text-label text-sidebar-muted">{poliza.data.clienteNombre}</span>
+              ) : null}
+              {saldoTrasValidar !== null ? (
+                <span data-testid="saldo-tras-validar" className="text-label text-sidebar-muted">
+                  Saldo tras validar:{' '}
+                  <span className="cifra font-semibold text-sidebar-foreground">
+                    {formatearMoneda(saldoTrasValidar)}
+                  </span>
+                </span>
               ) : null}
             </div>
             <AvisoVistaPrevia vista={vista} />

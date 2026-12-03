@@ -41,6 +41,8 @@ describe('JwtEstrategia', () => {
       email: 'admin@oasis.com',
       rol: 'ADMIN',
       clienteId: null,
+      debeCambiarContrasena: false,
+      politicaPendiente: false,
       sid: 'sid-1',
     });
     expect(almacen.tocar).toHaveBeenCalledWith(PAYLOAD.sub, 'sid-1');

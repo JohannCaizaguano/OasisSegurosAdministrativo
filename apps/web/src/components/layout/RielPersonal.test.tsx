@@ -26,15 +26,7 @@ function porValidar(total: number) {
   });
 }
 
-const ORDEN_BASE = [
-  'Inicio',
-  'Clientes',
-  'Pólizas',
-  'Pagos',
-  'Cartera',
-  'Recibos',
-  'Verificar recibo',
-];
+const ORDEN_BASE = ['Inicio', 'Clientes', 'Pólizas', 'Pagos', 'Cartera', 'Solicitudes', 'Recibos'];
 
 /** jsdom no tiene medios: cada prueba dice si la pantalla es ancha (≥ 1280 px). */
 function pantalla({ ancha }: { ancha: boolean }) {
@@ -134,7 +126,7 @@ describe('RielPersonal', () => {
     expect(nav).toHaveAttribute('data-contraido', 'true');
     expect(riel().getByRole('button', { name: 'Expandir menú' })).toBeInTheDocument();
     expect(localStorage.getItem('oasis:riel-contraido')).toBe('1');
-    expect(textos()).toEqual(ORDEN_BASE.slice(0, 7));
+    expect(textos()).toEqual(ORDEN_BASE);
   });
 
   it('entre 760 y 1279 px nace contraído', () => {
@@ -155,14 +147,11 @@ describe('RielPersonal', () => {
     expect(riel().getByRole('link', { name: 'Inicio' })).not.toHaveAttribute('aria-current');
   });
 
-  it('marca «Verificar recibo» en la verificación y deja libre «Recibos»', () => {
+  it('marca «Recibos» en la verificación, que ya no tiene ítem propio', () => {
     montar('ADMIN', '/recibos/verificar/RC-1');
 
-    expect(riel().getByRole('link', { name: 'Verificar recibo' })).toHaveAttribute(
-      'aria-current',
-      'page',
-    );
-    expect(riel().getByRole('link', { name: 'Recibos' })).not.toHaveAttribute('aria-current');
+    expect(riel().getByRole('link', { name: 'Recibos' })).toHaveAttribute('aria-current', 'page');
+    expect(riel().queryByRole('link', { name: 'Verificar recibo' })).not.toBeInTheDocument();
   });
 
   it('marca «Admin.» en todo el hub', () => {

@@ -113,7 +113,7 @@ beforeEach(() => {
   vi.mocked(pagosApi.obtener).mockResolvedValue(PAGO);
   vi.mocked(polizasApi.obtener).mockResolvedValue(POLIZA);
   vi.mocked(polizasApi.cuotas).mockResolvedValue(CUOTAS);
-  vi.mocked(clientesApi.obtener).mockResolvedValue(CLIENTE);
+  vi.mocked(clientesApi.obtener).mockResolvedValue({ ...CLIENTE, cuenta: null });
   entrar('OPERADOR');
 });
 

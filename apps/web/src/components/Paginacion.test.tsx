@@ -60,12 +60,12 @@ describe('Paginacion', () => {
     }
   });
 
-  it('mantiene los objetivos en 40 px y no parte sus etiquetas', () => {
+  it('mantiene los objetivos en 44 px y no parte sus etiquetas', () => {
     render(<Paginacion pagina={2} pageSize={8} total={96} alCambiar={vi.fn()} />);
 
     for (const boton of screen.getAllByRole('button')) {
-      expect(boton).toHaveClass('min-h-10');
-      expect(boton).toHaveClass('min-w-10');
+      expect(boton).toHaveClass('min-h-11');
+      expect(boton).toHaveClass('min-w-11');
       expect(boton).toHaveClass('whitespace-nowrap');
       expect(boton).toHaveClass('shrink-0');
     }
@@ -95,10 +95,6 @@ describe('Paginacion', () => {
     render(<Paginacion pagina={1} pageSize={8} total={128} alCambiar={vi.fn()} />);
 
     expect(screen.getByText('Página 1 de 16')).toHaveClass('riel:hidden');
-    expect(screen.getByRole('button', { name: 'Página siguiente' })).toHaveClass(
-      'max-riel:min-h-control',
-      'max-riel:min-w-control',
-    );
     expect(screen.getByRole('button', { name: 'Página 2' })).toHaveClass('max-riel:hidden');
   });
 

@@ -13,6 +13,7 @@ import {
   DialogTitle,
 } from '@/components/ui/dialog';
 import { Label } from '@/components/ui/label';
+import { Textarea } from '@/components/ui/textarea';
 import { cn } from '@/lib/utils';
 
 import { ResumenPago } from './ResumenPago';
@@ -103,7 +104,7 @@ export function RechazarPagoDialog({
             <Label htmlFor={idMotivo}>
               Motivo del rechazo <span aria-hidden="true">*</span>
             </Label>
-            <textarea
+            <Textarea
               id={idMotivo}
               value={motivo}
               maxLength={MAXIMO}
@@ -111,7 +112,6 @@ export function RechazarPagoDialog({
               required
               aria-describedby={idAyuda}
               onChange={(evento) => setMotivo(evento.target.value)}
-              className="min-h-24 w-full rounded-md border border-input bg-card px-[14px] py-3 text-base text-foreground placeholder:text-muted-foreground focus-visible:border-2 focus-visible:border-foreground focus-visible:px-[13px] focus-visible:py-[11px] focus-visible:shadow-[0_0_0_4px_var(--anillo-campo)] focus-visible:outline-none"
             />
             <p
               id={idAyuda}

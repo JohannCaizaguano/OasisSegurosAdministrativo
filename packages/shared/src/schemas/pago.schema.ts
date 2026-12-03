@@ -70,14 +70,24 @@ export const pagoClienteSchema = pagoSchema.extend({
 });
 export type PagoCliente = z.infer<typeof pagoClienteSchema>;
 
+const aplicacionDePagoSchema = z.object({
+  cuotaNumero: z.number().int().positive(),
+  monto: montoDecimalSchema,
+});
+
 /** `GET /pagos/:id` (D14): a qué cuotas se aplicó el pago y su recibo, si fue validado. */
 export const pagoDetalleSchema = pagoSchema.extend({
-  aplicaciones: z.array(
-    z.object({ cuotaNumero: z.number().int().positive(), monto: montoDecimalSchema }),
-  ),
+  aplicaciones: z.array(aplicacionDePagoSchema),
   recibo: z.object({ id: z.uuid(), codigo: z.string(), estado: estadoReciboSchema }).nullable(),
 });
 export type PagoDetalle = z.infer<typeof pagoDetalleSchema>;
+
+/** D19 de S6: el pago que ve su dueño, con las cuotas tocadas y el estado de su recibo. */
+export const miPagoDetalleSchema = pagoClienteSchema.extend({
+  aplicaciones: z.array(aplicacionDePagoSchema),
+  recibo: z.object({ id: z.uuid(), codigo: z.string(), estado: estadoReciboSchema }).nullable(),
+});
+export type MiPagoDetalle = z.infer<typeof miPagoDetalleSchema>;
 
 export const validarPagoResponseSchema = z.object({
   pago: pagoSchema,

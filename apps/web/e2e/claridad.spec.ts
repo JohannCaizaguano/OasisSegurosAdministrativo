@@ -70,6 +70,8 @@ test('el portal del CLIENTE muestra el seguimiento de un pago por registrar, val
   const clientes = (await (
     await request.get('/api/v1/clientes?q=Cabrera&page=1&pageSize=1', { headers: cabeceras })
   ).json()) as { data: Array<{ id: string }> };
+  // D8: la seed no escribe `busqueda`; sin backfill esta búsqueda vuelve vacía (bug reportado).
+  expect(clientes.data, 'la búsqueda del cliente del seed debe devolver una fila').toHaveLength(1);
   const poliza = await crearPolizaPropia(request, cabeceras, {
     clienteId: clientes.data[0].id,
     prima: '300.00',

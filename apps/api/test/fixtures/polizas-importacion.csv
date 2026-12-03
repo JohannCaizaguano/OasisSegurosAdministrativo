@@ -1,0 +1,3 @@
+numero,identificacionCliente,rucAseguradora,ramo,primaTotal,fechaInicio,fechaFin,numeroCuotas,cobertura,condiciones
+POL-IMP-T21-001,1710034065,0794540330001,VIDA,1200.00,01/01/2027,31/12/2027,2,Cobertura de prueba T21,Condiciones de prueba T21
+POL-IMP-T21-002,1735555557,0794540330001,VIDA,500.00,01/01/2027,31/12/2027,1,,

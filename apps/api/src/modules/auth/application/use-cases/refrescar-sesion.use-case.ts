@@ -3,6 +3,7 @@ import type { UsuarioCredenciales } from '../../domain/usuario-credenciales';
 import type { AlmacenSesionesPort } from '../ports/almacen-sesiones.port';
 import type { EmisorTokensPort, TokensEmitidos } from '../ports/emisor-tokens.port';
 import type { UsuarioAuthRepositoryPort } from '../ports/usuario-auth.repository.port';
+import { payloadAcceso } from './payload-sesion';
 
 export interface ResultadoRefresco {
   usuario: UsuarioCredenciales;
@@ -28,10 +29,11 @@ export class RefrescarSesionUseCase {
       throw new NoAutorizadoError('Usuario no disponible');
     }
 
-    const tokens = await this.emisor.emitir(
-      { sub: usuario.id, email: usuario.email, rol: usuario.rol, clienteId: usuario.clienteId },
-      { sid: payload.sid, expiraEn: payload.expiraEn },
-    );
+    // Los claims `dc` y `pp` se recalculan: el refresco es la vía por la que se apagan (D2 y D4).
+    const tokens = await this.emisor.emitir(payloadAcceso(usuario), {
+      sid: payload.sid,
+      expiraEn: payload.expiraEn,
+    });
     const rotacion = await this.sesiones.rotar(
       payload.sub,
       payload.sid,

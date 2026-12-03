@@ -5,7 +5,9 @@ import { LoggerModule } from 'nestjs-pino';
 import { randomUUID } from 'node:crypto';
 
 import { AllExceptionsFilter } from './common/filters/all-exceptions.filter';
+import { CambioPendienteGuard } from './common/auth/cambio-pendiente.guard';
 import { JwtAuthGuard } from './common/auth/jwt-auth.guard';
+import { PoliticaPendienteGuard } from './common/auth/politica-pendiente.guard';
 import { RolesGuard } from './common/auth/roles.guard';
 import { sinCache } from './common/middleware/sin-cache.middleware';
 import { AppConfig } from './config/app.config';
@@ -23,10 +25,13 @@ import { AseguradorasModule } from './modules/aseguradoras/aseguradoras.module';
 import { AuditoriaModule } from './modules/auditoria/auditoria.module';
 import { AuthModule } from './modules/auth/auth.module';
 import { ClientesModule } from './modules/clientes/clientes.module';
+import { ImportacionesModule } from './modules/importaciones/importaciones.module';
+import { NotificacionesModule } from './modules/notificaciones/notificaciones.module';
 import { PagosModule } from './modules/pagos/pagos.module';
 import { PolizasModule } from './modules/polizas/polizas.module';
 import { RecibosModule } from './modules/recibos/recibos.module';
 import { ReportesModule } from './modules/reportes/reportes.module';
+import { TitularesModule } from './modules/titulares/titulares.module';
 import { UsuariosModule } from './modules/usuarios/usuarios.module';
 
 /** Acepta un `x-request-id` entrante solo si es un UUID válido. */
@@ -93,8 +98,11 @@ export function opcionesLogger() {
     PolizasModule,
     PagosModule,
     RecibosModule,
+    NotificacionesModule,
     ReportesModule,
     AuditoriaModule,
+    ImportacionesModule,
+    TitularesModule,
   ],
   providers: [
     // El orden importa: Throttler primero para que el límite aplique también a
@@ -102,6 +110,9 @@ export function opcionesLogger() {
     { provide: APP_GUARD, useClass: ThrottlerGuard },
     { provide: APP_GUARD, useClass: JwtAuthGuard },
     { provide: APP_GUARD, useClass: RolesGuard },
+    // D2 y D4: después de los roles, para que un 403 de permiso no dependa de estos claims.
+    { provide: APP_GUARD, useClass: CambioPendienteGuard },
+    { provide: APP_GUARD, useClass: PoliticaPendienteGuard },
     { provide: APP_FILTER, useClass: AllExceptionsFilter },
     { provide: APP_INTERCEPTOR, useClass: MetricsInterceptor },
   ],

@@ -7,7 +7,8 @@ export const COLA_ANCLAJE = Symbol('ColaAnclajePort');
  */
 export interface ColaAnclajePort {
   encolarAnclaje(reciboId: string): Promise<void>;
-  encolarAnulacion(reciboId: string): Promise<void>;
+  /** D18: viaja con el `motivoHash` guardado, el mismo que se registra en el contrato. */
+  encolarAnulacion(reciboId: string, motivoHash: string): Promise<void>;
   /** Elimina el job del recibo, esté en espera, activo o ya finalizado. */
   desencolarAnclaje(reciboId: string): Promise<void>;
 }

@@ -30,6 +30,9 @@ function crearDobles(usuario: Usuario | null = crearUsuario()) {
     cambiarActivo: jest.fn().mockResolvedValue(usuario),
     cambiarHash: jest.fn().mockResolvedValue(usuario),
     actualizarSiNoEsUltimoAdmin: jest.fn().mockResolvedValue('ok'),
+    crearCuentaCliente: jest.fn(),
+    buscarPorClienteId: jest.fn(),
+    cambiarActivoDeCliente: jest.fn(),
   };
   const generador: GeneradorContrasenaPort = { generar: jest.fn().mockReturnValue('Temporal.123') };
   const hasher: HasherPort = {
@@ -57,6 +60,7 @@ describe('CrearUsuarioUseCase', () => {
       nombre: 'Nuevo Usuario',
       rol: 'OPERADOR',
       passwordHash: 'hash-temporal',
+      debeCambiarContrasena: true,
     });
   });
 

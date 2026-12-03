@@ -1,6 +1,6 @@
 # ADR-033 · Amplificación de Claroscuro v2
 
-- **Estado**: aceptado (implementación en curso en el S6)
+- **Estado**: implementado (S6, 27/11/2026)
 - **Fecha**: 2026-11
 - **Sprint**: S6
 
@@ -39,4 +39,4 @@ El ADR-031 sigue vigente en lo que no contradice a este.
 - Dependencias nuevas: ninguna; los enlaces llevan `viewTransition`.
 - Los e2e cambiaron de textos: saludo por la hora en lugar de «Hola,» para el personal, «Validar
   pagos» y el historial del portal condensado.
-- El inicio depende de `GET /indicadores` y `GET /mis-indicadores`, trabajo del API en curso.
+- El inicio usa `GET /indicadores` y `GET /mis-indicadores`, ya en el API.

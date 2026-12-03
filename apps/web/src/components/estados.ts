@@ -1,9 +1,12 @@
-import type {
-  EstadoCuota,
-  EstadoPago,
-  EstadoPoliza,
-  EstadoRecibo,
-  EstadoVerificacion,
+import {
+  ESTADOS_CUENTA,
+  type EstadoCuenta,
+  type EstadoCuota,
+  type EstadoPago,
+  type EstadoPoliza,
+  type EstadoRecibo,
+  type EstadoSolicitudTitular,
+  type EstadoVerificacion,
 } from '@oasis/shared';
 import {
   Ban,
@@ -15,11 +18,13 @@ import {
   CircleX,
   Clock,
   Hourglass,
+  KeyRound,
   SearchX,
   ShieldCheck,
   ShieldX,
   TriangleAlert,
   UserCheck,
+  UserRoundX,
   UserX,
   type LucideIcon,
 } from 'lucide-react';
@@ -44,9 +49,12 @@ export interface Presentacion {
   descripcion: string;
 }
 
-// El API expone el cliente y la cuenta con un booleano `activo`; la insignia los nombra aquí.
+// El API expone el cliente con un booleano `activo`; la insignia lo nombra aquí.
 export const ESTADOS_CLIENTE = ['ACTIVO', 'DESACTIVADO'] as const;
-export const ESTADOS_CUENTA = ['ACTIVA', 'DESACTIVADA'] as const;
+
+// D3 de S6: los cuatro estados de la cuenta viven en `@oasis/shared`; se reexportan para la
+// leyenda y las pruebas del vocabulario.
+export { ESTADOS_CUENTA };
 
 interface EstadosPorDominio {
   pago: EstadoPago;
@@ -56,7 +64,8 @@ interface EstadosPorDominio {
   cliente: (typeof ESTADOS_CLIENTE)[number];
   verificacion: EstadoVerificacion;
   cuota: EstadoCuota;
-  cuenta: (typeof ESTADOS_CUENTA)[number];
+  cuenta: EstadoCuenta;
+  solicitud: EstadoSolicitudTitular;
 }
 
 export type Dominio = keyof EstadosPorDominio;
@@ -106,6 +115,10 @@ export const ESTADOS: { [D in Dominio]: Record<EstadoDe<D>, Presentacion> } = {
       icono: CircleX,
       texto: 'Rechazado',
       descripcion: 'El pago no se pudo confirmar; el motivo aparece junto a él.',
+    },
+    ANULADO: {
+      ...ANULADO,
+      descripcion: 'El pago se anuló: ya no cuenta para el saldo de la póliza.',
     },
   },
   recibo: {
@@ -208,18 +221,50 @@ export const ESTADOS: { [D in Dominio]: Record<EstadoDe<D>, Presentacion> } = {
     },
     VENCIDA,
   },
+  solicitud: {
+    PENDIENTE: {
+      tono: 'aviso',
+      icono: Clock,
+      texto: 'Por resolver',
+      descripcion: 'El plazo para responderla sigue corriendo.',
+    },
+    RESUELTA: {
+      tono: 'exito',
+      icono: CircleCheck,
+      texto: 'Resuelta',
+      descripcion: 'Se respondió dentro del plazo y la resolución quedó en la bitácora.',
+    },
+    RECHAZADA: {
+      tono: 'error',
+      icono: CircleX,
+      texto: 'Rechazada',
+      descripcion: 'No se pudo atender la solicitud; el motivo consta en la bitácora.',
+    },
+  },
   cuenta: {
+    SIN_CUENTA: {
+      tono: 'neutro',
+      icono: UserRoundX,
+      texto: 'Sin cuenta',
+      descripcion: 'Todavía no tiene acceso al portal; puede crearse desde la ficha del cliente.',
+    },
+    PENDIENTE_PRIMER_INGRESO: {
+      tono: 'aviso',
+      icono: KeyRound,
+      texto: 'Pendiente de primer ingreso',
+      descripcion: 'Tiene una contraseña temporal y debe cambiarla en su primer ingreso al portal.',
+    },
     ACTIVA: {
       tono: 'exito',
       icono: UserCheck,
       texto: 'Activa',
-      descripcion: 'Puede usar el sistema.',
+      descripcion: 'Puede entrar al portal y consultar sus pólizas y sus recibos.',
     },
     DESACTIVADA: {
       tono: 'neutro',
       icono: UserX,
       texto: 'Desactivada',
-      descripcion: 'No puede iniciar sesión ni operar.',
+      descripcion: 'No puede iniciar sesión; vuelve a estar disponible al reactivar al cliente.',
     },
   },
 };

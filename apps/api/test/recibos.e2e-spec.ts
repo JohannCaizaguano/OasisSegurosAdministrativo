@@ -2,7 +2,6 @@ import { getQueueToken } from '@nestjs/bullmq';
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import { Test } from '@nestjs/testing';
 import { fechaEnGuayaquil, reciboImprimibleSchema } from '@oasis/shared';
-import { hash } from 'argon2';
 import type { Queue } from 'bullmq';
 import cookieParser from 'cookie-parser';
 import { randomUUID } from 'node:crypto';
@@ -18,7 +17,6 @@ import {
   COLA_ANCLAJE,
   type ColaAnclajePort,
 } from '../src/modules/recibos/application/ports/cola-anclaje.port';
-import { cedulaValida } from './identificaciones';
 import { crearPolizaDePrueba } from './polizas-de-prueba';
 
 /**
@@ -36,7 +34,6 @@ describe('Recibos: detalle, imprimible y reintento (e2e)', () => {
   let tokenOtroCliente: string;
   let adminId: string;
   let contadorIp = 0;
-  const sufijo = Date.now();
   const ID_INEXISTENTE = '00000000-0000-4000-8000-000000000000';
   const CLAVES_INTERNAS = [
     'sal',
@@ -135,25 +132,17 @@ describe('Recibos: detalle, imprimible y reintento (e2e)', () => {
     tokenCliente = await login('cliente@oasis.com', 'Cliente.Oasis1');
     adminId = (await prisma.usuario.findUniqueOrThrow({ where: { email: 'admin@oasis.com' } })).id;
 
-    const otro = await como(tokenOperador, 'post', '/api/v1/clientes')
-      .send({
-        tipoIdentificacion: 'CEDULA',
-        identificacion: cedulaValida(sufijo + 2525),
-        nombres: 'Otro',
-        apellidos: 'Imprimible',
-        email: `otro.imprimible.${sufijo}@example.com`,
-      })
-      .expect(201);
-    const usuario = await prisma.usuario.create({
-      data: {
-        email: `otro.imprimible.usuario.${sufijo}@example.com`,
-        passwordHash: await hash('Prueba.Oasis1'),
-        nombre: 'Otro Imprimible',
+    // D4: un CLIENTE del seed ya tiene la política aceptada; el caso no va de la política.
+    const otro = await prisma.usuario.findFirstOrThrow({
+      // Todos los clientes del seed comparten la clave y usan el dominio @correo.ec; las
+      // cuentas que crean otras suites usan @example.com o @invalid.local.
+      where: {
         rol: 'CLIENTE',
-        clienteId: otro.body.id as string,
+        email: { endsWith: '@correo.ec', not: 'cliente@oasis.com' },
       },
+      orderBy: { email: 'asc' },
     });
-    tokenOtroCliente = await login(usuario.email, 'Prueba.Oasis1');
+    tokenOtroCliente = await login(otro.email, 'Cliente.Oasis1');
   });
 
   afterAll(async () => {

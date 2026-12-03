@@ -53,6 +53,26 @@ mueve el código a la capa que corresponde.
 - Los casos de uso se prueban con **puertos simulados** (sin base de datos ni red).
 - Los e2e viven en `apps/api/test/` (Supertest) y usan los servicios reales.
 
+## Módulos del S6
+
+Tres módulos nuevos, con la misma regla de dependencias:
+
+- **`importaciones`** (HU-34, ADR-022): `domain/` (columnas, filas, límites y reglas de
+  importación), `application/ports/` (`LectorHojasPort`, `AlmacenVistaPreviaPort`,
+  `ImportacionesRepositoryPort`), `application/use-cases/` (vista previa, confirmar y plantilla),
+  `infrastructure/` con SheetJS, Redis y Prisma, y `presentation/http/`. No importa otros módulos:
+  resuelve clientes, pólizas, aseguradoras y ramos en su propio repositorio; el archivo se procesa
+  en memoria y la vista previa vive 30 minutos en Redis.
+- **`notificaciones`** (HU-39, ADR-023): sin `presentation/` ni casos de uso. `domain/plantillas/`
+  (HTML y texto), `application/ports/` (`NotificacionesPort` y `ColaNotificacionesPort`) e
+  `infrastructure/` con el adaptador SMTP de Nodemailer y el procesador de la cola. El API lo
+  importa solo para encolar (`ClientesModule` y `PagosModule`); el worker monta `NodemailerAdapter`
+  y `NotificacionesProcessor` y es el único que lee `SMTP_*` y `APP_PUBLIC_URL`.
+- **`titulares`** (HU-53, D12 y D13): `domain/` (solicitud, anonimización y errores),
+  `application/ports/`, `application/use-cases/` (registrar, listar, resolver, exportar y
+  anonimizar), `infrastructure/persistence/` y `presentation/http/`. Importa `AuthModule` para
+  cerrar sesiones y `AuditoriaModule` para escribir la entrada `ANONIMIZAR` desde el caso de uso.
+
 ## Auditoría (HU-45)
 
 - Todo endpoint que crea, modifica, elimina, valida, rechaza, anula, reintenta, importa o inicia
@@ -62,10 +82,16 @@ mueve el código a la capa que corresponde.
   descubre los controladores con `test/rutas-declaradas.ts` y las mutaciones exentas están en el
   `EXENTOS` del propio spec.
 - La bitácora es de solo inserción: no agregues métodos de edición ni de borrado a su puerto.
-- Las lecturas no se auditan. Las nuevas de S5 —`GET /recibos/:codigo/verificacion`,
+- Las lecturas no se auditan. Las de S5 —`GET /recibos/:codigo/verificacion`,
   `GET /recibos/:id/imprimible`, `GET /mis-recibos/:id/imprimible`, `GET /pagos/:id` y
-  `GET /cuotas`— están fijadas como GET y sin `@Auditar` en `auditoria-cobertura.spec.ts`; las de
-  la bitácora (`GET /bitacora` y `GET /bitacora/usuarios`, ADMIN) siguen la misma regla.
+  `GET /cuotas`— y las de S6 —`GET /solicitudes-titular`, `GET /solicitudes-titular/:id/exportacion`,
+  `GET /importaciones/plantillas/:tipo`, `GET /mis-polizas`, `GET /mis-pagos/:id` y
+  `GET /mis-recibos`— están fijadas como GET y sin `@Auditar` en `auditoria-cobertura.spec.ts`; las
+  de la bitácora (`GET /bitacora` y `GET /bitacora/usuarios`, ADMIN) siguen la misma regla.
+- Acciones del S6: `IMPORTAR`/`Importacion` al confirmar una importación, `ACEPTAR`/`Politica` al
+  aceptar la política, `CREAR`/`SolicitudTitular` y `RESOLVER`/`SolicitudTitular` en las
+  solicitudes, `ANONIMIZAR`/`Cliente` en la eliminación (además de su `RESOLVER`) y
+  `CREAR`/`Usuario` en `POST /clientes/:id/cuenta`; la anulación sigue siendo `ANULAR`/`Recibo`.
 - `PUT /polizas/:id/cuotas` se audita como `MODIFICAR` sobre `PlanCuotas` (con `entidadId` = la
   póliza). `GET /operadora/saldo` es una lectura y no se audita.
 - El filtro de usuarios de la bitácora se alimenta de `GET /bitacora/usuarios` (ADMIN), que lista
@@ -91,3 +117,7 @@ mueve el código a la capa que corresponde.
   handler: lectura para ADMIN y OPERADOR, escritura solo para ADMIN (D14).
 - `GET/PUT /polizas/:id/cuotas` es del personal (ADMIN y OPERADOR); `GET /operadora/saldo`, solo
   del ADMIN (lo que es del administrador se oculta al operador, DESIGN.md).
+- Rutas del S6: `importaciones` y `solicitudes-titular` declaran `@Roles('ADMIN', 'OPERADOR')` (las
+  plantillas y la exportación incluidas); `POST /clientes/:id/cuenta` es solo ADMIN;
+  `politica/aceptar` y `auth/me` admiten los tres roles con los guards de la cuenta; `mis-*` es del
+  CLIENTE y aplica RN-07 en el caso de uso.

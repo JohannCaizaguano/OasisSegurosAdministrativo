@@ -1,6 +1,7 @@
 import type { EstadoPoliza } from '@oasis/shared';
 
 import { Entity } from '../../../shared-kernel/entity';
+import type { CuotaProxima, CuotaVencida } from './avance-poliza';
 
 export interface PropsPoliza {
   id: string;
@@ -13,6 +14,8 @@ export interface PropsPoliza {
   /** Código estable del ramo: no cambia si el catálogo renombra el ramo. */
   ramoCodigo: string;
   primaTotal: string;
+  /** D6 de S6: prima total menos lo pagado y validado (ADR-020). */
+  saldo: string;
   fechaInicio: string;
   fechaFin: string;
   estado: EstadoPoliza;
@@ -25,6 +28,9 @@ export interface PropsPoliza {
   enMora: boolean;
   clienteNombre?: string;
   aseguradoraNombre?: string;
+  /** D25: solo las lecturas del portal cargan las cuotas; en el resto quedan en `null`. */
+  proximaCuota?: CuotaProxima | null;
+  cuotaVencida?: CuotaVencida | null;
   createdAt: string;
   updatedAt: string;
 }
@@ -66,6 +72,10 @@ export class Poliza extends Entity<PropsPoliza> {
     return this.props.primaTotal;
   }
 
+  get saldo(): string {
+    return this.props.saldo;
+  }
+
   get fechaInicio(): string {
     return this.props.fechaInicio;
   }
@@ -100,6 +110,14 @@ export class Poliza extends Entity<PropsPoliza> {
 
   get aseguradoraNombre(): string | undefined {
     return this.props.aseguradoraNombre;
+  }
+
+  get proximaCuota(): CuotaProxima | null {
+    return this.props.proximaCuota ?? null;
+  }
+
+  get cuotaVencida(): CuotaVencida | null {
+    return this.props.cuotaVencida ?? null;
   }
 
   get createdAt(): string {

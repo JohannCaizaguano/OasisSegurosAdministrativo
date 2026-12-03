@@ -1,4 +1,4 @@
-import type { Cliente, FilaCartera, RespuestaPaginada } from '@oasis/shared';
+import type { ClienteDetalle, FilaCartera, RespuestaPaginada } from '@oasis/shared';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { MemoryRouter, useLocation } from 'react-router-dom';
@@ -232,7 +232,7 @@ describe('CarteraPage (HU-38)', () => {
       id: '11111111-1111-4111-8111-111111111111',
       nombres: 'Ana',
       apellidos: 'Pérez',
-    } as unknown as Cliente);
+    } as unknown as ClienteDetalle);
     montar('/cartera?clienteId=11111111-1111-4111-8111-111111111111');
 
     const combobox = await screen.findByRole('combobox', { name: 'Cliente' });

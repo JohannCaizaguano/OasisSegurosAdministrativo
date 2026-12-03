@@ -1,6 +1,7 @@
 import { CircleUserRound, House, Receipt, ShieldCheck, type LucideIcon } from 'lucide-react';
 import { Link, useLocation } from 'react-router-dom';
 
+import { estaActivo } from './estaActivo';
 import { useIndicador } from './use-indicador';
 import { useEsEscritorio } from './use-media';
 
@@ -10,28 +11,27 @@ interface Pestana {
   icono: LucideIcon;
 }
 
-// ponytail: Pólizas y Recibos son anclas del PanelCliente hasta que HU-29 (S6) les dé página.
+// D19: cada pestaña abre su página; las anclas del PanelCliente de S4 ya no existen.
 const PESTANAS: Pestana[] = [
-  { a: '/', texto: 'Inicio', icono: House },
-  { a: '/#polizas', texto: 'Pólizas', icono: ShieldCheck },
-  { a: '/#pagos', texto: 'Recibos', icono: Receipt },
-  { a: '/cuenta/contrasena', texto: 'Cuenta', icono: CircleUserRound },
+  { a: '/portal', texto: 'Inicio', icono: House },
+  { a: '/portal/polizas', texto: 'Pólizas', icono: ShieldCheck },
+  { a: '/portal/recibos', texto: 'Recibos', icono: Receipt },
+  { a: '/portal/cuenta', texto: 'Cuenta', icono: CircleUserRound },
 ];
-
-const ANCLAS = new Set(PESTANAS.map(({ a }) => a));
 
 /**
  * Pestañas del portal del cliente: barra inferior de papel en el teléfono y fila bajo la cabecera
  * desde 760 px (DESIGN.md §Navigation).
  */
 export function BarraInferiorCliente() {
-  const { pathname, hash } = useLocation();
-  const conAncla = `${pathname}${hash}`;
-  const actual = ANCLAS.has(conAncla) ? conAncla : pathname;
+  const { pathname } = useLocation();
+  const actual =
+    pathname === '/portal'
+      ? '/portal'
+      : (PESTANAS.filter(({ a }) => a !== '/portal').find(({ a }) => estaActivo({ a }, pathname))
+          ?.a ?? null);
   const escritorio = useEsEscritorio();
-  const { lista, registrar, estilo, visible } = useIndicador<HTMLDivElement>(
-    PESTANAS.some(({ a }) => a === actual) ? actual : null,
-  );
+  const { lista, registrar, estilo, visible } = useIndicador<HTMLDivElement>(actual);
 
   return (
     <nav

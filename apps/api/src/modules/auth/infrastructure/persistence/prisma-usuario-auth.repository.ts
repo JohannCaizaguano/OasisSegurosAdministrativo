@@ -12,6 +12,9 @@ interface FilaUsuario {
   rol: 'ADMIN' | 'OPERADOR' | 'CLIENTE';
   activo: boolean;
   clienteId: string | null;
+  debeCambiarContrasena: boolean;
+  politicaVersion: string | null;
+  politicaAceptadaEn: Date | null;
 }
 
 @Injectable()
@@ -28,8 +31,18 @@ export class PrismaUsuarioAuthRepository implements UsuarioAuthRepositoryPort {
     return fila ? this.mapear(fila) : null;
   }
 
-  async actualizarPasswordHash(id: string, passwordHash: string): Promise<void> {
-    await this.prisma.usuario.update({ where: { id }, data: { passwordHash } });
+  async actualizarPasswordHash(
+    id: string,
+    passwordHash: string,
+    debeCambiarContrasena?: boolean,
+  ): Promise<void> {
+    await this.prisma.usuario.update({
+      where: { id },
+      data: {
+        passwordHash,
+        ...(debeCambiarContrasena === undefined ? {} : { debeCambiarContrasena }),
+      },
+    });
   }
 
   private mapear(fila: FilaUsuario): UsuarioCredenciales {
@@ -41,6 +54,9 @@ export class PrismaUsuarioAuthRepository implements UsuarioAuthRepositoryPort {
       activo: fila.activo,
       clienteId: fila.clienteId,
       nombre: fila.nombre,
+      debeCambiarContrasena: fila.debeCambiarContrasena,
+      politicaVersion: fila.politicaVersion,
+      politicaAceptadaEn: fila.politicaAceptadaEn?.toISOString() ?? null,
     });
   }
 }

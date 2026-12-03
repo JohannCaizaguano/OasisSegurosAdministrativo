@@ -20,6 +20,13 @@ import type {
   ResultadoValidacion,
 } from '../../application/ports/pagos.repository.port';
 
+interface FilaCliente {
+  email: string;
+  nombres: string | null;
+  apellidos: string | null;
+  razonSocial: string | null;
+}
+
 interface FilaPago {
   id: string;
   polizaId: string;
@@ -28,7 +35,7 @@ interface FilaPago {
   metodoPagoId: string;
   metodoPago: { codigo: string };
   referencia: string | null;
-  estado: 'REGISTRADO' | 'VALIDADO' | 'RECHAZADO';
+  estado: 'REGISTRADO' | 'VALIDADO' | 'RECHAZADO' | 'ANULADO';
   registradoPorId: string | null;
   validadoPorId: string | null;
   validadoEn: Date | null;
@@ -38,7 +45,7 @@ interface FilaPago {
   nota: string | null;
   createdAt: Date;
   updatedAt: Date;
-  poliza?: { numero: string };
+  poliza?: { numero: string; cliente: FilaCliente };
   recibo?: { id: string; codigo: string; estado: ReciboDelPago['estado'] } | null;
 }
 
@@ -55,11 +62,17 @@ const ORDEN_RECIENTES = [{ fechaPago: 'desc' as const }, { createdAt: 'desc' as 
 // D15: PostgreSQL ordena el enum por su declaración (REGISTRADO, VALIDADO, RECHAZADO).
 const ORDEN_POR_VALIDAR = [{ estado: 'asc' as const }, ...ORDEN_RECIENTES];
 
+// El cliente viaja con el pago porque los correos de HU-39 lo necesitan (D16).
 const INCLUIR_PAGO = {
-  poliza: true,
+  poliza: {
+    include: {
+      cliente: { select: { email: true, nombres: true, apellidos: true, razonSocial: true } },
+    },
+  },
   metodoPago: true,
-  recibo: { select: { id: true, codigo: true, estado: true } },
 } as const;
+
+const INCLUIR_RECIBO = { recibo: { select: { id: true, codigo: true, estado: true } } } as const;
 
 @Injectable()
 export class PrismaPagosRepository implements PagosRepositoryPort {
@@ -76,7 +89,7 @@ export class PrismaPagosRepository implements PagosRepositoryPort {
           registradoPorId: datos.registradoPorId,
           referencia: datos.referencia,
         },
-        include: { poliza: true, metodoPago: true },
+        include: INCLUIR_PAGO,
       });
       return this.mapearPago(fila);
     } catch (error) {
@@ -112,7 +125,7 @@ export class PrismaPagosRepository implements PagosRepositoryPort {
     const [filas, total] = await this.prisma.$transaction([
       this.prisma.pago.findMany({
         where,
-        include: INCLUIR_PAGO,
+        include: { ...INCLUIR_PAGO, ...(filtros.conRecibo ? INCLUIR_RECIBO : {}) },
         orderBy: filtros.porValidarPrimero ? ORDEN_POR_VALIDAR : ORDEN_RECIENTES,
         skip: (filtros.pagina - 1) * filtros.porPagina,
         take: filtros.porPagina,
@@ -128,17 +141,19 @@ export class PrismaPagosRepository implements PagosRepositoryPort {
     return fila ? this.mapearPago(fila) : null;
   }
 
-  async buscarDetalle(id: string): Promise<DetallePago | null> {
-    const fila = await this.prisma.pago.findUnique({
-      where: { id },
-      include: {
-        ...INCLUIR_PAGO,
-        aplicaciones: {
-          select: { monto: true, cuota: { select: { numero: true } } },
-          orderBy: { cuota: { numero: 'asc' } },
-        },
+  /** D19: con `clienteId` el pago ajeno entra en el `where` y no se encuentra. */
+  async buscarDetalle(id: string, clienteId?: string): Promise<DetallePago | null> {
+    const include = {
+      ...INCLUIR_PAGO,
+      ...INCLUIR_RECIBO,
+      aplicaciones: {
+        select: { monto: true, cuota: { select: { numero: true } } },
+        orderBy: { cuota: { numero: 'asc' as const } },
       },
-    });
+    };
+    const fila = await (clienteId
+      ? this.prisma.pago.findFirst({ where: { id, poliza: { clienteId } }, include })
+      : this.prisma.pago.findUnique({ where: { id }, include }));
     if (!fila) return null;
     return {
       pago: this.mapearPago(fila),
@@ -196,7 +211,7 @@ export class PrismaPagosRepository implements PagosRepositoryPort {
 
       const filaPago = await tx.pago.findUniqueOrThrow({
         where: { id: datos.pagoId },
-        include: { poliza: true, metodoPago: true },
+        include: INCLUIR_PAGO,
       });
       await this.aplicarACuotas(
         tx,
@@ -291,7 +306,7 @@ export class PrismaPagosRepository implements PagosRepositoryPort {
     }
     const fila = await this.prisma.pago.findUniqueOrThrow({
       where: { id },
-      include: { poliza: true, metodoPago: true },
+      include: INCLUIR_PAGO,
     });
     return this.mapearPago(fila);
   }
@@ -319,6 +334,14 @@ export class PrismaPagosRepository implements PagosRepositoryPort {
       createdAt: fila.createdAt.toISOString(),
       updatedAt: fila.updatedAt.toISOString(),
       recibo: fila.recibo,
+      clienteEmail: fila.poliza?.cliente.email,
+      clienteNombre: fila.poliza ? nombreDeCliente(fila.poliza.cliente) : null,
     });
   }
+}
+
+function nombreDeCliente(cliente: FilaCliente): string {
+  return (
+    cliente.razonSocial ?? [cliente.nombres, cliente.apellidos].filter(Boolean).join(' ').trim()
+  );
 }

@@ -24,7 +24,15 @@ const FILA_PAGO = {
   nota: null,
   createdAt: new Date('2026-10-01T00:00:00.000Z'),
   updatedAt: new Date('2026-10-02T15:00:00.000Z'),
-  poliza: { numero: 'POL-1' },
+  poliza: {
+    numero: 'POL-1',
+    cliente: {
+      email: 'ana@example.com',
+      nombres: 'Ana',
+      apellidos: 'Pérez',
+      razonSocial: null,
+    },
+  },
   recibo: null,
 };
 

@@ -1,0 +1,145 @@
+import type { TipoImportacion } from '@oasis/shared';
+
+export interface ColumnaImportacion {
+  /** Nombre del campo en `@oasis/shared`. */
+  campo: string;
+  /** Encabezado que escribe la plantilla. */
+  encabezado: string;
+  /** Valor de la fila de ejemplo de la plantilla. */
+  ejemplo: string;
+  /** Sin esta columna el archivo no se puede importar. */
+  obligatoria: boolean;
+  /** D11: otros encabezados que se aceptan para la misma columna. */
+  alias: readonly string[];
+}
+
+/** D11: plantilla de clientes, en el orden de la hoja. */
+export const COLUMNAS_CLIENTES: readonly ColumnaImportacion[] = [
+  {
+    campo: 'tipoIdentificacion',
+    encabezado: 'tipoIdentificacion',
+    ejemplo: 'CEDULA',
+    obligatoria: true,
+    alias: ['tipo de identificacion', 'tipo id', 'tipo documento'],
+  },
+  {
+    campo: 'identificacion',
+    encabezado: 'identificacion',
+    ejemplo: '1710034065',
+    obligatoria: true,
+    alias: ['cedula', 'ci', 'documento', 'nro identificacion'],
+  },
+  {
+    campo: 'nombres',
+    encabezado: 'nombres',
+    ejemplo: 'Ana',
+    obligatoria: false,
+    alias: ['nombre'],
+  },
+  {
+    campo: 'apellidos',
+    encabezado: 'apellidos',
+    ejemplo: 'Pérez',
+    obligatoria: false,
+    alias: ['apellido'],
+  },
+  {
+    campo: 'razonSocial',
+    encabezado: 'razonSocial',
+    ejemplo: '',
+    obligatoria: false,
+    alias: ['razon social', 'empresa'],
+  },
+  {
+    campo: 'email',
+    encabezado: 'email',
+    ejemplo: 'ana.perez@example.com',
+    obligatoria: true,
+    alias: ['correo', 'correo electronico', 'e-mail', 'mail'],
+  },
+  {
+    campo: 'telefono',
+    encabezado: 'telefono',
+    ejemplo: '0991234567',
+    obligatoria: false,
+    alias: ['celular', 'teléfono'],
+  },
+];
+
+/** D11: plantilla de pólizas, en el orden de la hoja. */
+export const COLUMNAS_POLIZAS: readonly ColumnaImportacion[] = [
+  {
+    campo: 'numero',
+    encabezado: 'numero',
+    ejemplo: 'POL-2026-001',
+    obligatoria: true,
+    alias: ['numero poliza', 'nro poliza', 'n° poliza', 'poliza'],
+  },
+  {
+    campo: 'identificacionCliente',
+    encabezado: 'identificacionCliente',
+    ejemplo: '1710034065',
+    obligatoria: true,
+    alias: ['identificacion', 'cedula', 'documento', 'identificacion cliente'],
+  },
+  {
+    campo: 'rucAseguradora',
+    encabezado: 'rucAseguradora',
+    ejemplo: '1790000001001',
+    obligatoria: true,
+    alias: ['ruc', 'ruc aseguradora'],
+  },
+  {
+    campo: 'ramo',
+    encabezado: 'ramo',
+    ejemplo: 'VIDA',
+    obligatoria: true,
+    alias: ['ramo seguro', 'ramo de seguro'],
+  },
+  {
+    campo: 'primaTotal',
+    encabezado: 'primaTotal',
+    ejemplo: '1200.00',
+    obligatoria: true,
+    alias: ['prima', 'prima total'],
+  },
+  {
+    campo: 'fechaInicio',
+    encabezado: 'fechaInicio',
+    ejemplo: '01/01/2026',
+    obligatoria: true,
+    alias: ['fecha inicio', 'inicio', 'desde'],
+  },
+  {
+    campo: 'fechaFin',
+    encabezado: 'fechaFin',
+    ejemplo: '31/12/2026',
+    obligatoria: true,
+    alias: ['fecha fin', 'fin', 'hasta'],
+  },
+  {
+    campo: 'numeroCuotas',
+    encabezado: 'numeroCuotas',
+    ejemplo: '1',
+    obligatoria: false,
+    alias: ['numero cuotas', 'cuotas', 'nro cuotas'],
+  },
+  {
+    campo: 'cobertura',
+    encabezado: 'cobertura',
+    ejemplo: 'Cobertura de ejemplo',
+    obligatoria: false,
+    alias: [],
+  },
+  {
+    campo: 'condiciones',
+    encabezado: 'condiciones',
+    ejemplo: 'Condiciones de ejemplo',
+    obligatoria: false,
+    alias: [],
+  },
+];
+
+export function columnasDe(tipo: TipoImportacion): readonly ColumnaImportacion[] {
+  return tipo === 'CLIENTES' ? COLUMNAS_CLIENTES : COLUMNAS_POLIZAS;
+}

@@ -461,7 +461,7 @@ describe('PagosPage — filtros de póliza y cliente visibles (T20)', () => {
   });
 
   it('al recargar con ?clienteId= el combobox muestra el nombre del cliente', async () => {
-    vi.mocked(clientesApi.obtener).mockResolvedValue(CLIENTE);
+    vi.mocked(clientesApi.obtener).mockResolvedValue({ ...CLIENTE, cuenta: null });
     montar(`/pagos?clienteId=${CLIENTE_ID}`);
 
     const combobox = await screen.findByRole('combobox', { name: 'Cliente' });
@@ -498,7 +498,7 @@ describe('PagosPage — filtros de póliza y cliente visibles (T20)', () => {
   });
 
   it('«Limpiar filtros» vacía la etiqueta inicial y la URL', async () => {
-    vi.mocked(clientesApi.obtener).mockResolvedValue(CLIENTE);
+    vi.mocked(clientesApi.obtener).mockResolvedValue({ ...CLIENTE, cuenta: null });
     montar(`/pagos?clienteId=${CLIENTE_ID}`);
     const combobox = await screen.findByRole('combobox', { name: 'Cliente' });
     await waitFor(() => expect(combobox).toHaveValue('Ana Pérez'));
@@ -510,7 +510,7 @@ describe('PagosPage — filtros de póliza y cliente visibles (T20)', () => {
   });
 
   it('escribir sobre la etiqueta inicial quita el filtro sin dejar el nombre viejo', async () => {
-    vi.mocked(clientesApi.obtener).mockResolvedValue(CLIENTE);
+    vi.mocked(clientesApi.obtener).mockResolvedValue({ ...CLIENTE, cuenta: null });
     montar(`/pagos?clienteId=${CLIENTE_ID}`);
     const combobox = await screen.findByRole('combobox', { name: 'Cliente' });
     await waitFor(() => expect(combobox).toHaveValue('Ana Pérez'));

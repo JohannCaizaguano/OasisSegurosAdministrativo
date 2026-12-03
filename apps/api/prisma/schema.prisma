@@ -26,8 +26,8 @@ datasource db {
 // desactivan o cambian de estado. Todas las relaciones son ON DELETE RESTRICT.
 //
 // Restricciones que Prisma no expresa (CHECK, índice único parcial) viven en
-// la migración `20261124000000_integridad_mere` y se listan al final de cada
-// modelo con la etiqueta CHECK.
+// las migraciones que las crean y se listan al final de cada modelo con la
+// etiqueta CHECK.
 // ---------------------------------------------------------------------------
 
 enum Rol {
@@ -71,10 +71,13 @@ enum EstadoCuota {
   @@map("estado_cuota")
 }
 
+/// `ANULADO` (D17 de S6): un pago validado por error se anula sin borrarse (RN-09) y deja de
+/// descontar del saldo de la póliza.
 enum EstadoPago {
   REGISTRADO
   VALIDADO
   RECHAZADO
+  ANULADO
 
   @@map("estado_pago")
 }
@@ -89,29 +92,74 @@ enum EstadoRecibo {
   @@map("estado_recibo")
 }
 
+/// HU-34 (D10): solo CLIENTES y POLIZAS; HU-50 sumará PAGOS_ASEGURADORA.
+enum TipoImportacion {
+  CLIENTES
+  POLIZAS
+
+  @@map("tipo_importacion")
+}
+
+/// HU-53 (D12): tipos de solicitud del titular de los datos personales.
+enum TipoSolicitudTitular {
+  ACCESO
+  RECTIFICACION
+  ELIMINACION
+
+  @@map("tipo_solicitud_titular")
+}
+
+enum EstadoSolicitudTitular {
+  PENDIENTE
+  RESUELTA
+  RECHAZADA
+
+  @@map("estado_solicitud_titular")
+}
+
 /// CHECK ck_usuario_rol_cliente: un usuario tiene cliente si y solo si su rol es CLIENTE.
 model Usuario {
-  id                 String              @id(map: "pk_usuario") @default(uuid()) @db.Uuid
-  email              String              @unique(map: "uq_usuario_email")
-  passwordHash       String              @map("password_hash")
-  nombre             String
-  rol                Rol
-  activo             Boolean             @default(true)
-  clienteId          String?             @unique(map: "uq_usuario_cliente") @map("cliente_id") @db.Uuid
+  id                    String               @id(map: "pk_usuario") @default(uuid()) @db.Uuid
+  email                 String               @unique(map: "uq_usuario_email")
+  passwordHash          String               @map("password_hash")
+  nombre                String
+  rol                   Rol
+  activo                Boolean              @default(true)
+  clienteId             String?              @unique(map: "uq_usuario_cliente") @map("cliente_id") @db.Uuid
+  // Contraseña temporal pendiente de cambio (D2 de S6): la emite HU-04 y HU-05.
+  debeCambiarContrasena Boolean              @default(false) @map("debe_cambiar_contrasena")
   // Aceptación de la política de tratamiento de datos (HU-33).
-  politicaAceptadaEn DateTime?           @map("politica_aceptada_en") @db.Timestamptz(3)
-  politicaVersion    String?             @map("politica_version")
-  cliente            Cliente?            @relation(fields: [clienteId], references: [id], onDelete: Restrict, map: "fk_usuario_cliente")
-  pagosRegistrados   Pago[]              @relation("PagoRegistradoPor")
-  pagosValidados     Pago[]              @relation("PagoValidadoPor")
-  pagosRechazados    Pago[]              @relation("PagoRechazadoPor")
-  tokensRecuperacion TokenRecuperacion[]
-  bitacora           BitacoraAuditoria[]
-  createdAt          DateTime            @default(now()) @map("created_at") @db.Timestamptz(3)
-  updatedAt          DateTime            @updatedAt @map("updated_at") @db.Timestamptz(3)
+  politicaAceptadaEn    DateTime?            @map("politica_aceptada_en") @db.Timestamptz(3)
+  politicaVersion       String?              @map("politica_version")
+  cliente               Cliente?             @relation(fields: [clienteId], references: [id], onDelete: Restrict, map: "fk_usuario_cliente")
+  pagosRegistrados      Pago[]               @relation("PagoRegistradoPor")
+  pagosValidados        Pago[]               @relation("PagoValidadoPor")
+  pagosRechazados       Pago[]               @relation("PagoRechazadoPor")
+  tokensRecuperacion    TokenRecuperacion[]
+  bitacora              BitacoraAuditoria[]
+  aceptacionesPolitica  AceptacionPolitica[]
+  solicitudesResueltas  SolicitudTitular[]   @relation("SolicitudResueltaPor")
+  importaciones         Importacion[]
+  recibosAnulados       Recibo[]             @relation("ReciboAnuladoPor")
+  createdAt             DateTime             @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt             DateTime             @updatedAt @map("updated_at") @db.Timestamptz(3)
 
   @@index([rol], map: "idx_usuario_rol")
   @@map("usuario")
+}
+
+/// Historial de aceptaciones de la política de datos (HU-33, D4); la vigente se guarda además en
+/// `Usuario.politicaVersion` y `Usuario.politicaAceptadaEn`.
+model AceptacionPolitica {
+  id         String   @id(map: "pk_aceptacion_politica") @default(uuid()) @db.Uuid
+  usuarioId  String   @map("usuario_id") @db.Uuid
+  version    String
+  aceptadaEn DateTime @default(now()) @map("aceptada_en") @db.Timestamptz(3)
+  ip         String?
+  usuario    Usuario  @relation(fields: [usuarioId], references: [id], onDelete: Restrict, map: "fk_aceptacion_politica_usuario")
+
+  @@index([usuarioId], map: "idx_aceptacion_politica_usuario_id")
+  @@map("aceptacion_politica")
 }
 
 model TokenRecuperacion {
@@ -149,9 +197,13 @@ model BitacoraAuditoria {
 
 /// Especialización disjunta y total en persona natural / jurídica, resuelta
 /// en una sola tabla (método M1) con el discriminante `tipoPersona`.
+/// `busqueda` (D8 de S6) es la copia normalizada de los campos buscables
+/// (minúsculas y sin diacríticos) que escribe el repositorio con
+/// `normalizarBusqueda`; la búsqueda compara cada palabra contra ella.
 /// CHECK ck_cliente_especializacion: NATURAL exige nombres y apellidos;
 /// JURIDICA exige razón social.
-/// CHECK ck_cliente_identificacion: formato según el tipo de identificación.
+/// CHECK ck_cliente_identificacion: formato según el tipo de identificación, o `ANON-<8 hex>`
+/// cuando el titular ejerció su derecho de eliminación (D13 de S6).
 model Cliente {
   id                 String             @id(map: "pk_cliente") @default(uuid()) @db.Uuid
   tipoPersona        TipoPersona        @map("tipo_persona")
@@ -162,9 +214,11 @@ model Cliente {
   razonSocial        String?            @map("razon_social")
   email              String
   telefono           String?
+  busqueda           String?
   activo             Boolean            @default(true)
   usuario            Usuario?
   polizas            Poliza[]
+  solicitudesTitular SolicitudTitular[]
   createdAt          DateTime           @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt          DateTime           @updatedAt @map("updated_at") @db.Timestamptz(3)
 
@@ -277,7 +331,8 @@ model Cuota {
 /// o se rechaza, nunca ambas.
 /// CHECK ck_pago_monto_positivo: monto > 0.
 /// CHECK ck_pago_estado_coherente: REGISTRADO sin validación ni rechazo;
-/// VALIDADO con autor y fecha de validación; RECHAZADO con autor, fecha y motivo.
+/// VALIDADO con autor y fecha de validación; RECHAZADO con autor, fecha y motivo;
+/// ANULADO con autor y fecha de validación (se anuló un pago ya validado) y sin rechazo.
 model Pago {
   id              String           @id(map: "pk_pago") @default(uuid()) @db.Uuid
   polizaId        String           @map("poliza_id") @db.Uuid
@@ -326,15 +381,18 @@ model Pago {
 /// (§5.1.2): la clave primaria es la concatenación de ambos identificadores
 /// y `monto` es el atributo propio de la relación. `polizaId` participa en
 /// las dos FK compuestas para que el pago y la cuota sean de la misma póliza.
+/// `revertidaEn` (D17 de S6) marca la aplicación deshecha al anular el pago; el
+/// invariante de ADR-020 cuenta solo las no revertidas.
 /// CHECK ck_aplicacion_pago_monto_positivo: monto > 0.
 model AplicacionPago {
-  pagoId   String   @map("pago_id") @db.Uuid
-  cuotaId  String   @map("cuota_id") @db.Uuid
-  polizaId String   @map("poliza_id") @db.Uuid
-  monto    Decimal  @db.Decimal(12, 2)
-  creadoEn DateTime @default(now()) @map("creado_en") @db.Timestamptz(3)
-  pago     Pago     @relation(fields: [pagoId, polizaId], references: [id, polizaId], onDelete: Restrict, map: "fk_aplicacion_pago_pago")
-  cuota    Cuota    @relation(fields: [cuotaId, polizaId], references: [id, polizaId], onDelete: Restrict, map: "fk_aplicacion_pago_cuota")
+  pagoId      String    @map("pago_id") @db.Uuid
+  cuotaId     String    @map("cuota_id") @db.Uuid
+  polizaId    String    @map("poliza_id") @db.Uuid
+  monto       Decimal   @db.Decimal(12, 2)
+  revertidaEn DateTime? @map("revertida_en") @db.Timestamptz(3)
+  creadoEn    DateTime  @default(now()) @map("creado_en") @db.Timestamptz(3)
+  pago        Pago      @relation(fields: [pagoId, polizaId], references: [id, polizaId], onDelete: Restrict, map: "fk_aplicacion_pago_pago")
+  cuota       Cuota     @relation(fields: [cuotaId, polizaId], references: [id, polizaId], onDelete: Restrict, map: "fk_aplicacion_pago_cuota")
 
   @@id([pagoId, cuotaId], map: "pk_aplicacion_pago")
   @@index([cuotaId, polizaId], map: "idx_aplicacion_pago_cuota_id")
@@ -342,7 +400,8 @@ model AplicacionPago {
 }
 
 /// CHECK ck_recibo_id_onchain, ck_recibo_hash, ck_recibo_sal, ck_recibo_tx_hash:
-/// 0x seguido de 64 dígitos hexadecimales (keccak256).
+/// 0x seguido de 64 dígitos hexadecimales (keccak256). `ck_recibo_sal` admite '' cuando el
+/// recibo quedó anonimizado (D13 de S6).
 /// CHECK ck_recibo_contrato: dirección 0x de 40 dígitos hexadecimales.
 /// CHECK ck_recibo_intentos: intentos >= 0.
 model Recibo {
@@ -363,15 +422,63 @@ model Recibo {
   contractAddress   String       @map("contract_address")
   intentos          Int          @default(0)
   ultimoError       String?      @map("ultimo_error")
+  // Anulación con motivo (HU-27, D17): el recibo nunca se borra (RN-05); `motivoHash` es el
+  // keccak256 del motivo y viaja a `anular()` en el contrato. `anonimizadoEn` (D13) marca el
+  // recibo cuyo contenido y sal se borraron al eliminar los datos del titular.
+  motivoAnulacion   String?      @map("motivo_anulacion")
+  motivoHash        String?      @map("motivo_hash")
+  anuladoPorId      String?      @map("anulado_por_id") @db.Uuid
+  anuladoEn         DateTime?    @map("anulado_en") @db.Timestamptz(3)
+  anonimizadoEn     DateTime?    @map("anonimizado_en") @db.Timestamptz(3)
   creadoEn          DateTime     @default(now()) @map("creado_en") @db.Timestamptz(3)
   enviadoEn         DateTime?    @map("enviado_en") @db.Timestamptz(3)
   ancladoEn         DateTime?    @map("anclado_en") @db.Timestamptz(3)
   updatedAt         DateTime     @updatedAt @map("updated_at") @db.Timestamptz(3)
   pago              Pago         @relation(fields: [pagoId], references: [id], onDelete: Restrict, map: "fk_recibo_pago")
+  anuladoPor        Usuario?     @relation("ReciboAnuladoPor", fields: [anuladoPorId], references: [id], onDelete: Restrict, map: "fk_recibo_anulado_por")
 
   // Una transacción no se repite en la misma red; los NULL (aún sin enviar) no chocan entre sí.
   @@unique([chainId, txHash], map: "uq_recibo_chain_tx")
   @@index([estado], map: "idx_recibo_estado")
   @@index([creadoEn], map: "idx_recibo_creado_en")
+  @@index([anuladoPorId], map: "idx_recibo_anulado_por_id")
   @@map("recibo")
+}
+
+/// Carga masiva de clientes o pólizas (HU-34, D9 y D10; ADR-022). `resumen` guarda el detalle de
+/// la confirmación y lo reutiliza HU-50.
+model Importacion {
+  id            String          @id(map: "pk_importacion") @default(uuid()) @db.Uuid
+  tipo          TipoImportacion
+  archivoNombre String          @map("archivo_nombre")
+  totalFilas    Int             @map("total_filas")
+  importadas    Int             @default(0)
+  conError      Int             @default(0) @map("con_error")
+  resumen       Json?
+  usuarioId     String          @map("usuario_id") @db.Uuid
+  creadoEn      DateTime        @default(now()) @map("creado_en") @db.Timestamptz(3)
+  usuario       Usuario         @relation(fields: [usuarioId], references: [id], onDelete: Restrict, map: "fk_importacion_usuario")
+
+  @@index([usuarioId, creadoEn], map: "idx_importacion_usuario_creado_en")
+  @@map("importacion")
+}
+
+/// Solicitud del titular de los datos personales (HU-53, D12): vence a los 10 días calendario de
+/// su recepción y la resuelve el personal; la eliminación es solo del ADMIN (D13).
+model SolicitudTitular {
+  id            String                 @id(map: "pk_solicitud_titular") @default(uuid()) @db.Uuid
+  clienteId     String                 @map("cliente_id") @db.Uuid
+  tipo          TipoSolicitudTitular
+  estado        EstadoSolicitudTitular @default(PENDIENTE)
+  recibidaEn    DateTime               @default(now()) @map("recibida_en") @db.Timestamptz(3)
+  venceEn       DateTime               @map("vence_en") @db.Timestamptz(3)
+  resueltaEn    DateTime?              @map("resuelta_en") @db.Timestamptz(3)
+  resueltaPorId String?                @map("resuelta_por_id") @db.Uuid
+  nota          String?
+  cliente       Cliente                @relation(fields: [clienteId], references: [id], onDelete: Restrict, map: "fk_solicitud_titular_cliente")
+  resueltaPor   Usuario?               @relation("SolicitudResueltaPor", fields: [resueltaPorId], references: [id], onDelete: Restrict, map: "fk_solicitud_titular_resuelta_por")
+
+  @@index([estado, venceEn], map: "idx_solicitud_titular_estado_vence_en")
+  @@index([clienteId], map: "idx_solicitud_titular_cliente_id")
+  @@map("solicitud_titular")
 }

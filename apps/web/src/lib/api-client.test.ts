@@ -1,7 +1,14 @@
 import type { LoginResponse, UsuarioSesion } from '@oasis/shared';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { ApiError, apiFetch, configurarApiClient, refrescarToken, type Sesion } from './api-client';
+import {
+  ApiError,
+  apiBlob,
+  apiFetch,
+  configurarApiClient,
+  refrescarToken,
+  type Sesion,
+} from './api-client';
 
 function respuestaJson(cuerpo: unknown, status = 200): Response {
   return new Response(JSON.stringify(cuerpo), {
@@ -228,5 +235,35 @@ describe('Renovación de sesión', () => {
   it('devuelve null si la renovación no obtiene sesión (401 en /auth/refresh)', async () => {
     vi.spyOn(globalThis, 'fetch').mockResolvedValue(new Response(null, { status: 401 }));
     await expect(refrescarToken()).resolves.toBeNull();
+  });
+});
+
+describe('Multipart y descargas (HU-34)', () => {
+  it('no fuerza el tipo JSON cuando el cuerpo es un formulario', async () => {
+    const fetchMock = vi.spyOn(globalThis, 'fetch').mockResolvedValue(respuestaJson({ ok: true }));
+    const cuerpo = new FormData();
+    cuerpo.append('tipo', 'CLIENTES');
+
+    await apiFetch('/importaciones/vista-previa', { method: 'POST', body: cuerpo });
+
+    const [, opciones] = fetchMock.mock.calls[0] as [string, RequestInit];
+    expect((opciones.headers as Record<string, string>)['Content-Type']).toBeUndefined();
+  });
+
+  it('apiBlob devuelve el contenido y el nombre de Content-Disposition', async () => {
+    vi.spyOn(globalThis, 'fetch').mockResolvedValue(
+      new Response('PK', {
+        status: 200,
+        headers: {
+          'Content-Type': 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+          'Content-Disposition': 'attachment; filename="plantilla-clientes.xlsx"',
+        },
+      }),
+    );
+
+    const { contenido, nombre } = await apiBlob('/importaciones/plantillas/CLIENTES?formato=xlsx');
+
+    expect(nombre).toBe('plantilla-clientes.xlsx');
+    expect(contenido.size).toBe(2);
   });
 });

@@ -203,7 +203,16 @@ describe('MiCuentaPage · cambio de contraseña', () => {
   });
 
   it('al cambiarla envía actual y nueva, y limpia el formulario', async () => {
-    cambiarContrasena.mockResolvedValue(undefined);
+    cambiarContrasena.mockResolvedValue({
+      accessToken: 'token-nuevo',
+      usuario: {
+        id: '11111111-1111-1111-1111-111111111111',
+        email: 'operador@oasis.com',
+        rol: 'OPERADOR',
+        nombre: 'Ana Operadora',
+        clienteId: null,
+      },
+    });
     montar();
 
     llenar('Actual.123', 'Nueva.Clave12', 'Nueva.Clave12');

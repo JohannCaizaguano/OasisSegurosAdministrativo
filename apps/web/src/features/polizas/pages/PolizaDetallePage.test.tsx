@@ -24,6 +24,7 @@ const POLIZA: Poliza = {
   ramo: 'Vehículos',
   ramoCodigo: 'VEHICULOS',
   primaTotal: '240.00',
+  saldo: '80.00',
   cobertura: 'Daños propios\nRobo total',
   condiciones: 'Deducible del 10 %',
   fechaInicio: '2026-01-01',

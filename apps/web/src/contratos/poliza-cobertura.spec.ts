@@ -62,6 +62,7 @@ describe('cobertura y condiciones de la póliza (HU-51, D17)', () => {
     const respuesta = {
       ...nueva,
       id: ID,
+      saldo: '0.00',
       ramo: 'Vehículos',
       ramoCodigo: 'VEHICULOS',
       estado: 'VIGENTE',

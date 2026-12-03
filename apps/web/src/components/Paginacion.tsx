@@ -12,7 +12,7 @@ export interface PaginacionProps {
 }
 
 const CLASE_BOTON =
-  'inline-flex min-h-10 min-w-10 shrink-0 items-center justify-center gap-1 rounded-md bg-card px-3 text-label font-semibold whitespace-nowrap text-foreground shadow-sm transition-[background-color,color,box-shadow,scale] duration-150 hover:bg-background hover:shadow-elevada active:scale-[.97] disabled:cursor-not-allowed disabled:opacity-45 disabled:hover:bg-card disabled:hover:shadow-sm disabled:active:scale-100 motion-reduce:active:scale-100 max-riel:min-h-control max-riel:min-w-control';
+  'inline-flex min-h-11 min-w-11 shrink-0 items-center justify-center gap-1 rounded-md bg-card px-3 text-label font-semibold whitespace-nowrap text-foreground shadow-sm transition-[background-color,color,box-shadow,scale] duration-150 hover:bg-background hover:shadow-elevada active:scale-[.97] disabled:cursor-not-allowed disabled:opacity-45 disabled:hover:bg-card disabled:hover:shadow-sm disabled:active:scale-100 motion-reduce:active:scale-100';
 
 /** Números y separadores solo desde 760 px; en el teléfono manda «Página n de N». */
 const CLASE_NUMERO = 'max-riel:hidden';

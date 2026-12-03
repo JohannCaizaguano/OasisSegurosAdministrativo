@@ -14,6 +14,15 @@ export type VistaCartera = (typeof VISTAS_CARTERA)[number];
 export const FILTROS_ESTADO_CLIENTE = ['ACTIVOS', 'INACTIVOS', 'TODOS'] as const;
 export type FiltroEstadoCliente = (typeof FILTROS_ESTADO_CLIENTE)[number];
 
+/** D3 de S6: la cuenta del cliente en su ficha; SIN_CUENTA no es un estado guardado. */
+export const ESTADOS_CUENTA = [
+  'SIN_CUENTA',
+  'PENDIENTE_PRIMER_INGRESO',
+  'ACTIVA',
+  'DESACTIVADA',
+] as const;
+export type EstadoCuenta = (typeof ESTADOS_CUENTA)[number];
+
 export const METODOS_PAGO = [
   'DEBITO_BANCARIO',
   'TRANSFERENCIA',
@@ -39,7 +48,8 @@ export const MOTIVOS_RECHAZO_FRECUENTES = [
   'La póliza no corresponde',
 ] as const;
 
-export const ESTADOS_PAGO = ['REGISTRADO', 'VALIDADO', 'RECHAZADO'] as const;
+/** ANULADO (HU-27, D17): el pago deja de contar para el saldo y sus aplicaciones se revierten. */
+export const ESTADOS_PAGO = ['REGISTRADO', 'VALIDADO', 'RECHAZADO', 'ANULADO'] as const;
 export type EstadoPago = (typeof ESTADOS_PAGO)[number];
 
 export const ESTADOS_RECIBO = [
@@ -64,3 +74,14 @@ export const ESTADOS_VERIFICACION = [
   'NO_ENCONTRADO',
 ] as const;
 export type EstadoVerificacion = (typeof ESTADOS_VERIFICACION)[number];
+
+/** HU-34 (D9): la importación de clientes y pólizas; HU-50 sumará PAGOS_ASEGURADORA. */
+export const TIPOS_IMPORTACION = ['CLIENTES', 'POLIZAS'] as const;
+export type TipoImportacion = (typeof TIPOS_IMPORTACION)[number];
+
+/** HU-53 (D12): solicitudes del titular de datos y su ciclo de vida. */
+export const TIPOS_SOLICITUD_TITULAR = ['ACCESO', 'RECTIFICACION', 'ELIMINACION'] as const;
+export type TipoSolicitudTitular = (typeof TIPOS_SOLICITUD_TITULAR)[number];
+
+export const ESTADOS_SOLICITUD_TITULAR = ['PENDIENTE', 'RESUELTA', 'RECHAZADA'] as const;
+export type EstadoSolicitudTitular = (typeof ESTADOS_SOLICITUD_TITULAR)[number];

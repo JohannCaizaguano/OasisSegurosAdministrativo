@@ -1,3 +1,4 @@
+import type { CuentaDeCliente } from '@oasis/shared';
 import { normalizarIdentificacion, validarIdentificacion } from '@oasis/shared';
 
 import {
@@ -6,7 +7,10 @@ import {
   ReglaNegocioError,
   ValidacionError,
 } from '../../../../shared-kernel/domain-error';
+import type { AlmacenSesionesPort } from '../../../auth/application/ports/almacen-sesiones.port';
+import type { UsuariosRepositoryPort } from '../../../usuarios/application/ports/usuarios.repository.port';
 import type { Cliente } from '../../domain/cliente';
+import { estadoDeCuenta } from '../../domain/cuenta';
 import type { ClientesRepositoryPort, DatosCrearCliente } from '../ports/clientes.repository.port';
 
 export class CrearClienteUseCase {
@@ -38,15 +42,28 @@ export class ListarClientesUseCase {
   }
 }
 
-export class ObtenerClienteUseCase {
-  constructor(private readonly clientes: ClientesRepositoryPort) {}
+/** D7 de S6: la ficha suma la cuenta del cliente, o `null` si todavía no tiene. */
+export interface DetalleCliente {
+  cliente: Cliente;
+  cuenta: CuentaDeCliente | null;
+}
 
-  async ejecutar(id: string): Promise<Cliente> {
+export class ObtenerClienteUseCase {
+  constructor(
+    private readonly clientes: ClientesRepositoryPort,
+    private readonly usuarios: UsuariosRepositoryPort,
+  ) {}
+
+  async ejecutar(id: string): Promise<DetalleCliente> {
     const cliente = await this.clientes.buscarPorId(id);
     if (!cliente) {
       throw new NoEncontradoError('Cliente', id);
     }
-    return cliente;
+    const usuario = await this.usuarios.buscarPorClienteId(id);
+    return {
+      cliente,
+      cuenta: usuario ? { estado: estadoDeCuenta(usuario), email: usuario.email } : null,
+    };
   }
 }
 
@@ -100,15 +117,29 @@ export class ActualizarClienteUseCase {
   }
 }
 
-/** Desactivar y reactivar (D6): idempotente, no borra nada y no toca la cuenta del cliente. */
+/**
+ * Desactivar y reactivar (D3 de S6): idempotente y sin borrar nada. La cuenta del cliente sigue a
+ * su ficha: al desactivarlo se desactiva y se cierran sus sesiones; al reactivarlo vuelve a estar
+ * activa, con las sesiones ya cerradas.
+ */
 export class CambiarActivoClienteUseCase {
-  constructor(private readonly clientes: ClientesRepositoryPort) {}
+  constructor(
+    private readonly clientes: ClientesRepositoryPort,
+    private readonly usuarios: UsuariosRepositoryPort,
+    private readonly sesiones: AlmacenSesionesPort,
+  ) {}
 
   async ejecutar(id: string, activo: boolean): Promise<Cliente> {
     const existente = await this.clientes.buscarPorId(id);
     if (!existente) {
       throw new NoEncontradoError('Cliente', id);
     }
-    return this.clientes.actualizar(id, { activo });
+    const cliente = await this.clientes.actualizar(id, { activo });
+    const usuarioId = await this.usuarios.cambiarActivoDeCliente(id, activo);
+    if (!activo && usuarioId) {
+      // Idempotente a propósito: reintentar tras un 502 de Redis vuelve a cerrar las sesiones.
+      await this.sesiones.cerrarTodas(usuarioId);
+    }
+    return cliente;
   }
 }

@@ -118,6 +118,9 @@ export function FormularioPago({
   const { field: campoMetodo } = useController({ control: formulario.control, name: 'metodo' });
   const monto = useWatch({ control: formulario.control, name: 'monto' });
   const vista = useVistaPrevia(campoPoliza.value, monto);
+  // D24: el saldo de la póliza elegida, para verlo antes de escribir el monto.
+  const polizaElegida = usePoliza(campoPoliza.value || undefined);
+  const saldo = polizaElegida.data?.saldo;
   const cuotas = useCuotas(campoPoliza.value || undefined);
   const sugerido = cuotas.data ? montoSugerido(cuotas.data) : null;
   const montoEscrito = formulario.formState.dirtyFields.monto;
@@ -187,12 +190,24 @@ export function FormularioPago({
           )}
         </Campo>
 
+        {saldo !== undefined ? (
+          <p
+            data-testid="saldo-pendiente"
+            className="flex flex-wrap items-baseline gap-2 text-label"
+          >
+            Saldo pendiente:{' '}
+            <span className="cifra text-title font-bold">{formatearMoneda(saldo)}</span>
+          </p>
+        ) : null}
+
         <div className="grid gap-4 sm:grid-cols-2">
           <Campo
             id="pago-monto"
             ayuda={
-              numeroSugerido
-                ? `Es lo pendiente de la cuota ${numeroSugerido}; puede cambiarlo sin superar el saldo.`
+              saldo !== undefined
+                ? numeroSugerido
+                  ? `Es lo pendiente de la cuota ${numeroSugerido}. No puede superar ${formatearMoneda(saldo)}.`
+                  : `No puede superar ${formatearMoneda(saldo)}.`
                 : 'En dólares, con punto decimal. No puede superar el saldo pendiente de la póliza.'
             }
             label="Monto"

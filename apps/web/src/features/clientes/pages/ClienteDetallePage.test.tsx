@@ -1,20 +1,35 @@
-import type { Cliente, Pago, Poliza } from '@oasis/shared';
+import type {
+  ClienteDetalle,
+  Pago,
+  Poliza,
+  ReciboResumen,
+  Rol,
+  SolicitudTitular,
+} from '@oasis/shared';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { pagosApi } from '@/features/pagos/api';
 import { polizasApi } from '@/features/polizas/api';
+import { recibosApi } from '@/features/recibos/api';
+import { titularesApi } from '@/features/titulares/api';
+import { useAuthStore } from '@/lib/auth-store';
 
 import { clientesApi } from '../api';
 import { ClienteDetallePage } from './ClienteDetallePage';
 
-vi.mock('../api', () => ({ clientesApi: { obtener: vi.fn() } }));
+vi.mock('../api', () => ({ clientesApi: { obtener: vi.fn(), crearCuenta: vi.fn() } }));
 vi.mock('@/features/polizas/api', () => ({ polizasApi: { listar: vi.fn() } }));
 vi.mock('@/features/pagos/api', () => ({ pagosApi: { listar: vi.fn(), obtener: vi.fn() } }));
+vi.mock('@/features/recibos/api', () => ({ recibosApi: { listar: vi.fn() } }));
+vi.mock('@/features/titulares/api', () => ({
+  titularesApi: { listar: vi.fn(), crear: vi.fn(), resolver: vi.fn(), exportacion: vi.fn() },
+}));
+vi.mock('sonner', () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
 
-const CLIENTE: Cliente = {
+const CLIENTE: ClienteDetalle = {
   id: '55555555-5555-5555-5555-555555555555',
   tipoIdentificacion: 'CEDULA',
   identificacion: '1710034065',
@@ -24,6 +39,7 @@ const CLIENTE: Cliente = {
   telefono: '0999999999',
   activo: true,
   tienePolizas: true,
+  cuenta: null,
   createdAt: '2026-10-01T12:00:00.000Z',
   updatedAt: '2026-10-01T12:00:00.000Z',
 };
@@ -37,6 +53,7 @@ const POLIZA: Poliza = {
   ramo: 'Vehículos',
   ramoCodigo: 'VEHICULOS',
   primaTotal: '1500.50',
+  saldo: '518.40',
   cobertura: null,
   condiciones: null,
   fechaInicio: '2026-01-01',
@@ -63,9 +80,30 @@ const PAGO: Pago = {
   updatedAt: '2026-11-05T12:00:00.000Z',
 };
 
+const RECIBO: ReciboResumen = {
+  id: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
+  codigo: 'RC-0A1B2C3D4E5F',
+  estado: 'ANCLADO',
+  idOnchain: `0x${'1'.repeat(64)}`,
+  hashRecibo: `0x${'a'.repeat(64)}`,
+  txHash: `0x${'b'.repeat(64)}`,
+  creadoEn: '2026-11-05T12:00:00.000Z',
+};
+
 const meta = (total: number) => ({ page: 1, pageSize: 50, total, totalPages: 1 });
 
-function montar() {
+function montar(rol: Rol = 'ADMIN') {
+  useAuthStore.setState({
+    accessToken: 'token',
+    autenticado: true,
+    usuario: {
+      id: '11111111-1111-1111-1111-111111111111',
+      email: 'admin@oasis.com',
+      rol,
+      nombre: 'Ada Admin',
+      clienteId: null,
+    },
+  });
   const cliente = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   render(
     <QueryClientProvider client={cliente}>
@@ -76,10 +114,11 @@ function montar() {
       </MemoryRouter>
     </QueryClientProvider>,
   );
+  return cliente;
 }
 
 beforeEach(() => {
-  vi.mocked(clientesApi.obtener).mockResolvedValue(CLIENTE);
+  vi.mocked(clientesApi.obtener).mockResolvedValue({ ...CLIENTE, cuenta: null });
   vi.mocked(polizasApi.listar).mockResolvedValue({ data: [POLIZA], meta: meta(1) });
   vi.mocked(pagosApi.listar).mockResolvedValue({ data: [PAGO], meta: meta(1) });
   vi.mocked(pagosApi.obtener).mockResolvedValue({
@@ -87,11 +126,14 @@ beforeEach(() => {
     aplicaciones: [],
     recibo: null,
   });
+  vi.mocked(recibosApi.listar).mockResolvedValue({ data: [RECIBO], meta: meta(1) });
+  vi.mocked(titularesApi.listar).mockResolvedValue({ data: [] });
 });
 
 afterEach(() => {
   cleanup();
   vi.clearAllMocks();
+  useAuthStore.setState({ accessToken: null, usuario: null, autenticado: false });
 });
 
 describe('ClienteDetallePage', () => {
@@ -117,6 +159,112 @@ describe('ClienteDetallePage', () => {
       'href',
       'mailto:luis@example.com',
     );
+  });
+
+  it('muestra las seis secciones: cartera, cuenta, pólizas, pagos, recibos y solicitudes', async () => {
+    montar();
+
+    expect(await screen.findByRole('region', { name: 'Cartera del cliente' })).toBeInTheDocument();
+    expect(await screen.findByRole('list', { name: 'Pólizas del cliente' })).toBeInTheDocument();
+    expect(await screen.findByRole('list', { name: 'Pagos del cliente' })).toBeInTheDocument();
+    expect(await screen.findByRole('list', { name: 'Recibos del cliente' })).toBeInTheDocument();
+    expect(screen.getByText('Cuenta del portal')).toBeInTheDocument();
+    expect(screen.getByText('Solicitudes del titular')).toBeInTheDocument();
+    expect(screen.getByText('Sin solicitudes todavía')).toBeInTheDocument();
+  });
+
+  it('sin cuenta muestra la insignia «Sin cuenta» y la acción de crearla', async () => {
+    montar('ADMIN');
+
+    expect(await screen.findByText('Sin cuenta')).toHaveAttribute('data-estado', 'SIN_CUENTA');
+    expect(screen.getByTestId('boton-crear-cuenta')).toBeInTheDocument();
+    expect(screen.getByText(/Cree la cuenta con el botón/)).toBeInTheDocument();
+  });
+
+  it('con cuenta pendiente de primer ingreso lo dice y ya no ofrece crearla', async () => {
+    vi.mocked(clientesApi.obtener).mockResolvedValue({
+      ...CLIENTE,
+      cuenta: { estado: 'PENDIENTE_PRIMER_INGRESO', email: 'luis@portal.com' },
+    });
+    montar('ADMIN');
+
+    expect(await screen.findByText('Pendiente de primer ingreso')).toHaveAttribute(
+      'data-estado',
+      'PENDIENTE_PRIMER_INGRESO',
+    );
+    expect(screen.getByText(/luis@portal\.com/)).toBeInTheDocument();
+    expect(screen.queryByTestId('boton-crear-cuenta')).not.toBeInTheDocument();
+  });
+
+  it('el CLIENTE no ve la acción de crear cuenta', async () => {
+    montar('CLIENTE');
+
+    expect(await screen.findByRole('heading', { name: 'Luis Mora' })).toBeInTheDocument();
+    expect(screen.queryByTestId('boton-crear-cuenta')).not.toBeInTheDocument();
+    expect(screen.getByText(/Solo el administrador puede crear la cuenta/)).toBeInTheDocument();
+  });
+
+  it('los recibos enlazan a su detalle y a su versión imprimible', async () => {
+    montar();
+
+    const recibos = await screen.findByRole('list', { name: 'Recibos del cliente' });
+    expect(within(recibos).getByRole('link', { name: RECIBO.codigo })).toHaveAttribute(
+      'href',
+      `/recibos/${RECIBO.id}`,
+    );
+    expect(within(recibos).getByRole('link', { name: /imprimir/i })).toHaveAttribute(
+      'href',
+      `/recibos/${RECIBO.id}/imprimir`,
+    );
+    expect(recibosApi.listar).toHaveBeenCalledWith(
+      expect.objectContaining({ clienteId: CLIENTE.id }),
+    );
+  });
+
+  it('registra una solicitud del titular desde la ficha', async () => {
+    const solicitud: SolicitudTitular = {
+      id: 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb',
+      clienteId: CLIENTE.id,
+      clienteNombre: 'Luis Mora',
+      tipo: 'ACCESO',
+      recibidaEn: '2026-12-02T15:00:00.000Z',
+      venceEn: '2026-12-12T15:00:00.000Z',
+      estado: 'PENDIENTE',
+      resueltaEn: null,
+      resueltaPorId: null,
+      nota: null,
+      porVencer: false,
+    };
+    vi.mocked(titularesApi.crear).mockResolvedValue(solicitud);
+    montar();
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Registrar solicitud' }));
+    fireEvent.click(await screen.findByRole('radio', { name: /Acceso a sus datos/ }));
+    fireEvent.click(screen.getByTestId('boton-registrar-solicitud'));
+
+    await waitFor(() =>
+      expect(titularesApi.crear).toHaveBeenCalledWith({
+        clienteId: CLIENTE.id,
+        tipo: 'ACCESO',
+      }),
+    );
+  });
+
+  it('el saldo de la cartera se actualiza cuando se invalida la consulta de pólizas', async () => {
+    const cliente = montar();
+
+    expect(await screen.findByText('$518,40')).toBeInTheDocument();
+
+    vi.mocked(polizasApi.listar).mockResolvedValue({
+      data: [{ ...POLIZA, saldo: '398.40' }],
+      meta: meta(1),
+    });
+    await act(async () => {
+      await cliente.invalidateQueries({ queryKey: ['polizas'] });
+    });
+
+    expect(await screen.findByText('$398,40')).toBeInTheDocument();
+    expect(screen.queryByText('$518,40')).not.toBeInTheDocument();
   });
 
   it('la póliza abre su vista rápida con «Abrir póliza» a su página', async () => {

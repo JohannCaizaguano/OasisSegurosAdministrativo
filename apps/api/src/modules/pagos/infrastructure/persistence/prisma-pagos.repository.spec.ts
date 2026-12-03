@@ -138,6 +138,23 @@ describe('PrismaPagosRepository', () => {
     );
   });
 
+  it('el listado del personal no carga el recibo; el del portal sí (arrastre de S5)', async () => {
+    const findMany = jest.fn().mockReturnValue([]);
+    const prisma = {
+      pago: { findMany, count: jest.fn().mockReturnValue(0) },
+      $transaction: jest.fn((consultas: unknown[]) => Promise.all(consultas)),
+    };
+    const repositorio = new PrismaPagosRepository(prisma as unknown as PrismaService);
+
+    await repositorio.listar({ pagina: 1, porPagina: 20 });
+    await repositorio.listar({ pagina: 1, porPagina: 20, clienteId: 'c1', conRecibo: true });
+
+    const sinRecibo = findMany.mock.calls[0][0] as { include: Record<string, unknown> };
+    const conRecibo = findMany.mock.calls[1][0] as { include: Record<string, unknown> };
+    expect(sinRecibo.include).not.toHaveProperty('recibo');
+    expect(conRecibo.include).toHaveProperty('recibo');
+  });
+
   it('filtra por cliente a través de la póliza y cuenta con el mismo filtro (HU-20)', async () => {
     const prisma = {
       pago: { findMany: jest.fn().mockReturnValue([]), count: jest.fn().mockReturnValue(0) },

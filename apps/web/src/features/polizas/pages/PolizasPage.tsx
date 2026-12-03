@@ -12,6 +12,7 @@ import {
   Plus,
   ShieldCheck,
   ShieldOff,
+  Upload,
 } from 'lucide-react';
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
@@ -261,6 +262,7 @@ export function PolizasPage() {
       ariaSort,
     },
     { clave: 'prima', encabezado: 'Prima', alineacion: 'derecha', oculta: 'medio' },
+    { clave: 'saldo', encabezado: 'Saldo', alineacion: 'derecha', oculta: 'medio' },
     { clave: 'estado', encabezado: 'Estado' },
     { clave: 'acciones', encabezado: 'Acciones', alineacion: 'derecha' },
   ];
@@ -286,6 +288,9 @@ export function PolizasPage() {
         <span className="cifra text-label font-semibold whitespace-nowrap text-foreground">
           {formatearMoneda(poliza.primaTotal)}
         </span>
+        <span className="cifra text-caption whitespace-nowrap">
+          Saldo {formatearMoneda(poliza.saldo)}
+        </span>
         <Plazo fecha={poliza.fechaFin} className="items-start whitespace-normal" />
       </div>
     ),
@@ -300,6 +305,9 @@ export function PolizasPage() {
       <Vigencia poliza={poliza} hoy={hoy} />,
       <span className="cifra font-semibold whitespace-nowrap">
         {formatearMoneda(poliza.primaTotal)}
+      </span>,
+      <span className="cifra font-semibold whitespace-nowrap">
+        {formatearMoneda(poliza.saldo)}
       </span>,
       <div className="flex min-w-36 flex-col gap-1.5 max-riel:min-w-0 max-riel:items-end">
         <div className="flex flex-wrap gap-1.5 max-riel:flex-col max-riel:items-end">
@@ -401,6 +409,12 @@ export function PolizasPage() {
             : undefined
         }
       >
+        <Button asChild variant="secondary">
+          <Link viewTransition to="/importar">
+            <Upload aria-hidden="true" />
+            Importar
+          </Link>
+        </Button>
         <Button data-testid="boton-nueva-poliza" onClick={() => abrirFormulario(null)}>
           <Plus aria-hidden="true" />
           Nueva póliza

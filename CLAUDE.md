@@ -145,6 +145,76 @@ leyendo varios archivos.
   Guayaquil y sin depender del cron. Cada fila trae `pendiente` y `diasAtraso` (0 si aún no vence)
   y va ordenada por vencimiento y número. La página `/cartera` es del personal.
 
+## Cuentas de cliente, política y búsqueda (S6)
+
+- **Contraseña temporal (HU-05, D1):** `POST /clientes/:id/cuenta`, solo ADMIN y auditada como
+  `CREAR` sobre `Usuario`, crea la cuenta CLIENTE y devuelve
+  `{ usuario, contrasenaTemporal, correoEnviado }`;
+  la contraseña se muestra una sola vez y el correo `cuenta-creada` se encola después (si falla,
+  la cuenta queda creada y `correoEnviado` es `false`). 404 si el cliente no existe, 422
+  `CLIENTE_INACTIVO`, 409 `CUENTA_EXISTENTE` o `EMAIL_DUPLICADO`. Desactivar el cliente desactiva
+  su cuenta y cierra sus sesiones con `cerrarTodas`; reactivarlo la reactiva sin crear otra.
+- **Guards de la cuenta (D2 y D4):** en `AppModule`, después de `RolesGuard` y en este orden,
+  `CambioPendienteGuard` (con la temporal pendiente responde 403 `CAMBIO_CONTRASENA_REQUERIDO`) y
+  `PoliticaPendienteGuard` (con la política vigente sin aceptar, 403 `POLITICA_PENDIENTE`). Los
+  claims `dc` y `pp` del JWT los activan. Exentas: las `@Public()` (login, refresh, logout, health
+  y metrics) y las marcadas con `@PermitirConCambioPendiente()` o
+  `@PermitirConPoliticaPendiente()`: `GET /auth/me` y `POST /auth/cambiar-contrasena` llevan las
+  dos, `POST /politica/aceptar` solo la de política. Aceptar la política escribe
+  `AceptacionPolitica` (`@Auditar('ACEPTAR', 'Politica')`) y entrega tokens nuevos.
+- **Búsqueda normalizada (D8):** `Cliente.busqueda` guarda en minúsculas y sin diacríticos los
+  nombres, apellidos, razón social, identificación y correo (`textoDeBusqueda`, con
+  `normalizarBusqueda` de `@oasis/shared`); la escriben el alta, cada edición y el seed. La lista
+  `GET /clientes` acepta `?q=` y exige que cada palabra aparezca en esa columna.
+
+## Importación, solicitudes y correo (S6)
+
+- **Importación (HU-34, ADR-022):** módulo `importaciones`, ADMIN y OPERADOR, archivo en memoria.
+  `POST /importaciones/vista-previa` (multipart `archivo` + `tipo=CLIENTES|POLIZAS`) valida y
+  guarda la vista en Redis 30 minutos; el archivo no puede pasar de 5 MB (lo corta multer) ni de
+  5 000 filas (422 `DEMASIADAS_FILAS`); cabeceras que no cuadran, `ENCABEZADOS_INVALIDOS`.
+  `POST /:vistaPreviaId/confirmar` recibe `{ confirmado: true }`, se audita como `IMPORTAR` sobre
+  `Importacion`, revalida la unicidad e inserta por lotes de 500; deja el resumen en `Importacion`
+  y borra la vista; otra persona recibe 404. Una identificación o un número que ya existe es error de fila «Ya existe»,
+  nunca una actualización. `GET /importaciones/plantillas/:tipo?formato=xlsx|csv` descarga la
+  plantilla.
+- **Solicitudes del titular (HU-53, D12 y D13):** módulo `titulares`, ADMIN y OPERADOR. La ruta
+  `POST /solicitudes-titular` recibe `{ clienteId, tipo: ACCESO|RECTIFICACION|ELIMINACION }` y fija
+  `venceEn` a 10 días calendario; `GET` ordena por vencimiento y calcula `porVencer` (≤ 2 días, también las
+  vencidas); `POST /:id/resolver` con `{ nota }` (un OPERADOR que resuelve una `ELIMINACION`
+  recibe 403); `GET /:id/exportacion` solo de una `ACCESO` resuelta y sin `sal` ni
+  `payloadCanonico`. La `ELIMINACION` la ejecuta el ADMIN en una transacción: solicitud `RESUELTA`,
+  cliente y usuario anonimizados (`ANON-<8 hex>`, correo `@invalid.local`, inactivos, `busqueda`
+  nula), recibos con `sal` y `payloadCanonico` vacíos y `anonimizadoEn`; después del commit,
+  `cerrarTodas` y la entrada `ANONIMIZAR`/`Cliente` (la ruta ya dejó `RESOLVER`/`SolicitudTitular`,
+  así que la eliminación deja dos filas). La migración `20261202190000_anonimizacion_titular`
+  amplió los `CHECK` de identificación y de sal. Un recibo anonimizado verifica `NO_ENCONTRADO` y
+  no se puede anular (404).
+- **Correo (HU-39, ADR-023):** cola `notificaciones` (job `enviar-correo`, 5 intentos con espera
+  exponencial desde 30 s, concurrencia 5). El API solo encola `{ plantilla, para, datos }`, sin
+  enlaces absolutos; el worker renderiza `cuenta-creada`, `pago-validado` y `pago-rechazado` (HTML
+  y texto, con escape) y compone los enlaces con `APP_PUBLIC_URL`. `SMTP_*` y `APP_PUBLIC_URL` solo
+  las valida el worker al arrancar (`configuracionCorreoDelEntorno`); en desarrollo apuntan a un
+  Mailpit local. Los correos de pago se encolan después del commit y un fallo al encolar no
+  rompe la respuesta. El procesador registra la plantilla y el destinatario enmascarado, nunca el
+  cuerpo.
+
+## Portal del cliente y anulación (S6)
+
+- **Portal (HU-29, D19 y D25):** `GET /mis-polizas`, `/mis-polizas/:id`, `/mis-pagos/:id`,
+  `/mis-recibos` y `/mis-recibos/:id` son del CLIENTE, con `clienteId` en el `where` y 404 igual al
+  de un recurso inexistente (RN-07). `MisPoliza` añade `proximaCuota` y `cuotaVencida` (por fecha,
+  no por el cron, con `pendiente`) y el detalle trae sus cuotas; `MiPagoDetalle` no lleva `nota` y
+  el recibo solo `{ id, codigo, estado }`.
+- **Anulación (HU-27, D17 y D18):** `POST /recibos/:id/anular` (solo ADMIN, auditada como `ANULAR`
+  sobre `Recibo`) exige `{ confirmado: true, motivo }` (10–300) y un recibo `ANCLADO` (422
+  `RECIBO_NO_ANCLADO` o `RECIBO_YA_ANULADO`; OPERADOR 403; anonimizado 404). En una transacción
+  marca el recibo `ANULADO` con `motivoHash = keccak256(utf8(motivo))`, el pago `ANULADO`,
+  `revertidaEn` en sus `AplicacionPago` y recalcula `valorPagado` y el estado de cada cuota; el
+  saldo sube. Después del commit encola `anular-recibo` con `{ reciboId, motivoHash }` y el worker
+  usa el hash guardado (si falta, falla `MOTIVO_HASH_AUSENTE`). `POST /polizas/:id/estado` bloquea
+  las cuotas y recuenta los pagos VALIDADOS; si cambió, 409 `POLIZA_MODIFICADA`.
+
 ## Sesiones (ADR-016)
 
 - La llave `sesion:<usuarioId>:<sid>` guarda en Redis el `jti` vigente con TTL
@@ -208,7 +278,10 @@ leyendo varios archivos.
 
 ## SPA
 
-- **Diseño final pendiente de implementar:** el 05/11/2026 se aprobó Claroscuro v2 (ADR-030 y ADR-031). `apps/web/DESIGN.md` ya lo describe, pero la SPA sigue con el diseño del S4 hasta la fase de diseño del S5; hasta entonces los tokens de `src/index.css` mandan para el código. El inventario para planificar está en `docs/diseno/README.md`. La implementación sigue en curso en el S6 y el ADR-033 la amplía (inicio con indicadores, barra inferior del personal, movimiento).
+- **Diseño final implementado:** Claroscuro v2 (ADR-030, ADR-031 y ADR-033) y las páginas de
+  detalle (ADR-034) están en la SPA desde el S6; los tokens de `src/index.css` son los definitivos
+  y `apps/web/DESIGN.md` manda. `docs/diseno/README.md` conserva el prototipo, los tokens de
+  referencia y los enlaces al cierre.
 - Diseño Claroscuro (ADR-019): tokens y reglas en `apps/web/DESIGN.md`, contexto de producto en
   `apps/web/PRODUCT.md` y prototipo navegable en `docs/diseno/prototipo/`. Los tokens viven en
   `src/index.css` (correspondencia con shadcn/ui en `docs/diseno/README.md`); `--color-*: initial`
@@ -216,13 +289,20 @@ leyendo varios archivos.
   `riel:` es 760 px.
 - Rutas y protección por rol en `src/app/router.tsx` (`RutaProtegida roles={[...]}`).
   `components/layout/AppLayout.tsx` elige la navegación según el rol: el personal ve
-  `RielPersonal` (menú `ENLACES`, 92 px en la noche) desde 760 px y, por debajo,
+  `RielPersonal` (sus secciones, 92 px en la noche) desde 760 px y, por debajo,
   `BarraInferiorPersonal` (Inicio, Pagos, Pólizas, Cartera y «Más», una hoja inferior con
-  Clientes, Recibos, Verificar recibo, Admin. y la cuenta); `CabeceraPersonal` es fija en todo
+  Clientes, Recibos, Solicitudes, Admin. y la cuenta); `CabeceraPersonal` es fija en todo
   ancho (56 px en el teléfono, con un botón «Buscar» que abre el buscador en un diálogo). El
-  CLIENTE ve una cabecera con `MenuUsuario` y `BarraInferiorCliente`, cuyas pestañas Pólizas y
-  Recibos son anclas `/#polizas` y `/#pagos` del `PanelCliente`. Las páginas con sesión ponen su
-  título con `Encabezado` (el `h1`, con las acciones como `children`).
+  CLIENTE ve una cabecera con `MenuUsuario` y `BarraInferiorCliente`, con las pestañas `/portal`,
+  `/portal/polizas`, `/portal/recibos` y `/portal/cuenta`; `/` lo redirige a `/portal`. Las
+  páginas con sesión ponen su título con `Encabezado` (el `h1`, con las acciones como `children`).
+- Rutas del S6: `/importar` y `/solicitudes-titular` (ADMIN y OPERADOR), `/cuenta` (solo ADMIN y
+  OPERADOR; el CLIENTE usa `/portal/cuenta`) y las del portal (`/portal`, `/portal/polizas`,
+  `/portal/polizas/:id`, `/portal/recibos`, `/portal/recibos/:id` y `/portal/cuenta`). Los detalles
+  tienen página propia (ADR-034): `/clientes/:id`, `/polizas/:id`, `/pagos/:id` y `/recibos/:id`,
+  con `Migas` y «Volver». `/usuarios`, `/bitacora` y `/aseguradoras` redirigen a
+  `/admin?pestana=usuarios|bitacora|aseguradoras`; `/recibos/verificar` sin código redirige a
+  `/recibos` y `/recibos/verificar/:codigo` (la URL del QR) sigue viva.
 - Movimiento (ADR-033): todo `<Link>` lleva `viewTransition` (y `navigate(…, { viewTransition: true })`);
   en `index.css` la raíz hace fundido y subida y la navegación tiene `view-transition-name` propio.
   El fondo del ítem activo de riel y barras es un único elemento detrás del contenido que se
@@ -255,7 +335,7 @@ leyendo varios archivos.
   `components/ramos.ts`, con `Shield` para un código desconocido) junto al nombre, que es el dato
   accesible.
 - `AvisoVacio` (`components/DataState.tsx`) recibe el título como `children` y, opcionales,
-  `descripcion` y `accion`; `TablaDatos` le pasa `vacioDescripcion`.
+  `descripcion` y `accion`.
 - Los filtros de `PagosPage` y `CarteraPage` viven en la URL (`useFiltrosEnUrl`, que escribe con
   `replace`): `?estado=` se valida contra `ESTADOS_PAGO` y al recargar con `?polizaId=` (Pagos) o
   `?clienteId=` (Pagos y Cartera) el combobox muestra el número de la póliza o el nombre del

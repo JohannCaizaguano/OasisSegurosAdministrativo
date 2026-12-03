@@ -3,6 +3,7 @@ import {
   ESTADOS_PAGO,
   ESTADOS_POLIZA,
   ESTADOS_RECIBO,
+  ESTADOS_SOLICITUD_TITULAR,
   ESTADOS_VERIFICACION,
 } from '@oasis/shared';
 import { cleanup, render, screen } from '@testing-library/react';
@@ -19,6 +20,7 @@ const ESPERADO: Record<Dominio, Record<string, [string, Tono]>> = {
     REGISTRADO: ['Por validar', 'proceso'],
     VALIDADO: ['Validado', 'exito'],
     RECHAZADO: ['Rechazado', 'error'],
+    ANULADO: ['Anulado', 'neutro'],
   },
   recibo: {
     PENDIENTE_ANCLAJE: ['En proceso', 'proceso'],
@@ -51,8 +53,15 @@ const ESPERADO: Record<Dominio, Record<string, [string, Tono]>> = {
     VENCIDA: ['Vencida', 'error'],
   },
   cuenta: {
+    SIN_CUENTA: ['Sin cuenta', 'neutro'],
+    PENDIENTE_PRIMER_INGRESO: ['Pendiente de primer ingreso', 'aviso'],
     ACTIVA: ['Activa', 'exito'],
     DESACTIVADA: ['Desactivada', 'neutro'],
+  },
+  solicitud: {
+    PENDIENTE: ['Por resolver', 'aviso'],
+    RESUELTA: ['Resuelta', 'exito'],
+    RECHAZADA: ['Rechazada', 'error'],
   },
 };
 
@@ -64,6 +73,7 @@ const CONSTANTES: Record<Dominio, readonly string[]> = {
   verificacion: ESTADOS_VERIFICACION,
   cuota: ESTADOS_CUOTA,
   cuenta: ESTADOS_CUENTA,
+  solicitud: ESTADOS_SOLICITUD_TITULAR,
 };
 
 const DOMINIOS = Object.keys(CONSTANTES) as Dominio[];

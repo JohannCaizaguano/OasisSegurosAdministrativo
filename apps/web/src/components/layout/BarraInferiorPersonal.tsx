@@ -1,6 +1,7 @@
 import type { Rol } from '@oasis/shared';
 import {
   CalendarClock,
+  ClipboardList,
   Cog,
   Ellipsis,
   FileText,
@@ -8,7 +9,6 @@ import {
   LayoutDashboard,
   LogOut,
   Receipt,
-  ScanSearch,
   ShieldCheck,
   Users,
   type LucideIcon,
@@ -42,7 +42,7 @@ const PRINCIPALES: Destino[] = [
 const EN_HOJA: Destino[] = [
   { a: '/clientes', texto: 'Clientes', icono: Users },
   { a: '/recibos', texto: 'Recibos', icono: Receipt },
-  { a: '/recibos/verificar', texto: 'Verificar recibo', icono: ScanSearch },
+  { a: '/solicitudes-titular', texto: 'Solicitudes', icono: ClipboardList },
 ];
 const ADMIN: Destino = { a: '/admin', texto: 'Admin.', icono: Cog };
 

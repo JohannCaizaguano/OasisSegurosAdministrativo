@@ -5,14 +5,12 @@ import {
   type TipoIdentificacion,
 } from '../constants/estados';
 import { normalizarIdentificacion, validarIdentificacion } from '../validacion/identificacion';
-import { paginacionQuerySchema } from './common.schema';
+import { paginacionQuerySchema, vacioComoAusente } from './common.schema';
+import { estadoCuentaSchema } from './usuario.schema';
 
 export const tipoIdentificacionSchema = z.enum(TIPOS_IDENTIFICACION);
 
 export const filtroEstadoClienteSchema = z.enum(FILTROS_ESTADO_CLIENTE);
-
-// Un input vacío ('') es "sin valor", no un valor inválido.
-const vacioComoAusente = (valor: unknown) => (valor === '' ? undefined : valor);
 
 const clienteBaseSchema = z.object({
   tipoIdentificacion: tipoIdentificacionSchema,
@@ -143,6 +141,19 @@ export const clienteSchema = clienteBaseSchema.extend({
   updatedAt: z.iso.datetime(),
 });
 export type Cliente = z.infer<typeof clienteSchema>;
+
+/** D7 de S6: la cuenta del cliente en su ficha; `null` si todavía no tiene. */
+export const cuentaDeClienteSchema = z.object({
+  estado: estadoCuentaSchema,
+  email: z.email(),
+});
+export type CuentaDeCliente = z.infer<typeof cuentaDeClienteSchema>;
+
+/** `GET /clientes/:id` (D7): la ficha suma la cuenta a los datos del cliente. */
+export const clienteDetalleSchema = clienteSchema.extend({
+  cuenta: cuentaDeClienteSchema.nullable(),
+});
+export type ClienteDetalle = z.infer<typeof clienteDetalleSchema>;
 
 export const listarClientesQuerySchema = paginacionQuerySchema.extend({
   q: z.string().trim().min(1).max(120).optional(),

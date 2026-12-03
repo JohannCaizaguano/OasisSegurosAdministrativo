@@ -1,6 +1,6 @@
 # ADR-034 · Páginas de detalle y ventanas
 
-- **Estado**: aceptado (implementación en curso en el S6)
+- **Estado**: implementado (S6, 27/11/2026)
 - **Fecha**: 2026-12
 - **Sprint**: S6
 

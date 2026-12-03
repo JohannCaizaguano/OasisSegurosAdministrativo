@@ -1,13 +1,13 @@
 import type { Rol } from '@oasis/shared';
 import {
   CalendarClock,
+  ClipboardList,
   Cog,
   FileText,
   LayoutDashboard,
   PanelLeftClose,
   PanelLeftOpen,
   Receipt,
-  ScanSearch,
   ShieldCheck,
   Users,
   type LucideIcon,
@@ -49,14 +49,12 @@ const SECCIONES: Seccion[] = [
       { a: '/polizas', texto: 'Pólizas', icono: ShieldCheck },
       { a: '/pagos', texto: 'Pagos', icono: FileText },
       { a: '/cartera', texto: 'Cartera', icono: CalendarClock },
+      { a: '/solicitudes-titular', texto: 'Solicitudes', icono: ClipboardList },
     ],
   },
   {
     titulo: 'Documentos',
-    enlaces: [
-      { a: '/recibos', texto: 'Recibos', icono: Receipt },
-      { a: '/recibos/verificar', texto: 'Verificar recibo', corto: 'Verificar', icono: ScanSearch },
-    ],
+    enlaces: [{ a: '/recibos', texto: 'Recibos', icono: Receipt }],
   },
   {
     titulo: 'Administración',

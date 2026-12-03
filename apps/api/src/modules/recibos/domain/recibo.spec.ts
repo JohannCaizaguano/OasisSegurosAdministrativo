@@ -1,6 +1,8 @@
 import { ReglaNegocioError } from '../../../shared-kernel/domain-error';
 import { Recibo, type DatosNuevoRecibo } from './recibo';
 
+const MOTIVO_HASH = `0x${'55'.repeat(32)}`;
+
 function datosNuevoRecibo(): DatosNuevoRecibo {
   return {
     id: '11111111-1111-1111-1111-111111111111',
@@ -63,10 +65,22 @@ describe('Recibo', () => {
     expect(recibo.ultimoError).toBeNull();
   });
 
-  it('anular es idempotente a nivel de dominio', () => {
+  it('anular exige el motivo, su hash y el autor, y no se repite', () => {
     const recibo = Recibo.nuevo(datosNuevoRecibo());
-    recibo.anular();
+    const cuando = new Date('2026-09-02T10:00:00.000Z');
+
+    recibo.anular(
+      { motivo: 'Pago duplicado', motivoHash: MOTIVO_HASH, anuladoPorId: 'usuario-1' },
+      cuando,
+    );
+
     expect(recibo.estado).toBe('ANULADO');
-    expect(() => recibo.anular()).toThrow(ReglaNegocioError);
+    expect(recibo.motivoAnulacion).toBe('Pago duplicado');
+    expect(recibo.motivoHash).toBe(MOTIVO_HASH);
+    expect(recibo.anuladoPorId).toBe('usuario-1');
+    expect(recibo.anuladoEn).toBe(cuando.toISOString());
+    expect(() =>
+      recibo.anular({ motivo: 'Otro motivo', motivoHash: MOTIVO_HASH, anuladoPorId: 'u' }, cuando),
+    ).toThrow(ReglaNegocioError);
   });
 });

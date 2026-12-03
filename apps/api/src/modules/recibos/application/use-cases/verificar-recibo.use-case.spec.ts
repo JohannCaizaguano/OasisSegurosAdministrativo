@@ -221,3 +221,39 @@ describe('VerificarReciboUseCase: el CLIENTE solo verifica sus recibos (D3, RN-0
     expect(obtenerEnCadena).not.toHaveBeenCalled();
   });
 });
+
+describe('VerificarReciboUseCase: el recibo anonimizado ya no se verifica (D13)', () => {
+  function crear() {
+    const anonimizado = recibo({
+      sal: '',
+      payloadCanonico: '',
+      anonimizadoEn: '2026-12-02T12:00:00.000Z',
+    });
+    const recibos = {
+      buscarPorCodigo: jest.fn(async () => anonimizado),
+    } as unknown as RecibosRepositoryPort;
+    const obtenerEnCadena = jest.fn(async () => REGISTRADO);
+    const registro = { obtenerEnCadena } as unknown as RegistroRecibosPort;
+    const caso = new VerificarReciboUseCase(recibos, registro, hasher, cadena, reloj);
+    return { caso, obtenerEnCadena };
+  }
+
+  it('responde NO_ENCONTRADO sin consultar la cadena ni recalcular el hash', async () => {
+    const { caso, obtenerEnCadena } = crear();
+
+    const salida = await caso.ejecutar('RC-ABC123ABC123');
+
+    expect(salida.estado).toBe('NO_ENCONTRADO');
+    expect(salida.hashOnchain).toBeNull();
+    expect(obtenerEnCadena).not.toHaveBeenCalled();
+  });
+
+  it('también responde NO_ENCONTRADO al CLIENTE dueño del recibo', async () => {
+    const { caso } = crear();
+
+    const salida = await caso.ejecutar('RC-ABC123ABC123', { clienteId: CLIENTE_DUENO });
+
+    expect(salida.estado).toBe('NO_ENCONTRADO');
+    expect(salida).not.toHaveProperty('hashOnchain');
+  });
+});

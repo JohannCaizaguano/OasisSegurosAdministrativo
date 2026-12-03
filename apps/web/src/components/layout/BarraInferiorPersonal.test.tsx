@@ -59,13 +59,13 @@ describe('BarraInferiorPersonal', () => {
     expect(enlace).toHaveAttribute('href', '/pagos?estado=REGISTRADO');
   });
 
-  it('«Más» abre la hoja con Clientes, Recibos y Verificar recibo, y la cuenta', () => {
+  it('«Más» abre la hoja con Clientes, Recibos, Solicitudes y la cuenta', () => {
     montar('OPERADOR');
 
     fireEvent.click(barra().getByRole('button', { name: 'Más' }));
 
     const hoja = within(screen.getByRole('dialog', { name: 'Más opciones' }));
-    for (const texto of ['Clientes', 'Recibos', 'Verificar recibo', 'Cambiar contraseña']) {
+    for (const texto of ['Clientes', 'Recibos', 'Solicitudes', 'Cambiar contraseña']) {
       expect(hoja.getByRole('link', { name: texto })).toBeInTheDocument();
     }
     expect(hoja.queryByRole('link', { name: 'Admin.' })).not.toBeInTheDocument();

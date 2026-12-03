@@ -156,12 +156,8 @@ export function PanelCliente() {
         <EsqueletoResumen />
       ) : null}
 
-      <div className="grid grid-cols-[minmax(0,1fr)] items-start gap-6 min-[1100px]:grid-cols-[repeat(2,minmax(0,1fr))]">
-        <section
-          id="polizas"
-          aria-labelledby="titulo-polizas"
-          className="grid scroll-mt-20 grid-cols-[minmax(0,1fr)] gap-3"
-        >
+      <div className="grid grid-cols-[minmax(0,1fr)] items-start gap-6">
+        <section aria-labelledby="titulo-polizas" className="grid grid-cols-[minmax(0,1fr)] gap-3">
           <h2 id="titulo-polizas" className="text-title font-bold">
             Mis pólizas
           </h2>

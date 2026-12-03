@@ -1,6 +1,16 @@
 import type { Cliente, FiltroEstadoCliente } from '@oasis/shared';
 import { FILTROS_ESTADO_CLIENTE } from '@oasis/shared';
-import { Mail, MoreHorizontal, Phone, Plus, SearchX, UserCheck, UserX, Users } from 'lucide-react';
+import {
+  Mail,
+  MoreHorizontal,
+  Phone,
+  Plus,
+  SearchX,
+  Upload,
+  UserCheck,
+  UserX,
+  Users,
+} from 'lucide-react';
 import { useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 
@@ -266,6 +276,12 @@ export function ClientesPage() {
             : undefined
         }
       >
+        <Button asChild variant="secondary">
+          <Link viewTransition to="/importar">
+            <Upload aria-hidden="true" />
+            Importar
+          </Link>
+        </Button>
         <Button data-testid="boton-nuevo-cliente" onClick={() => abrirFormulario(null)}>
           <Plus aria-hidden="true" />
           Nuevo cliente

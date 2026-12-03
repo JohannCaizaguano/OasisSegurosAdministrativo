@@ -1,13 +1,17 @@
 import { Injectable } from '@nestjs/common';
 import { ROLES_PERSONAL, type Rol } from '@oasis/shared';
 
-import { esConflictoUnico } from '../../../../infrastructure/prisma/errores-prisma';
+import {
+  conflictoUnicoEn,
+  esConflictoUnico,
+} from '../../../../infrastructure/prisma/errores-prisma';
 import { PrismaService } from '../../../../infrastructure/prisma/prisma.service';
 import { ConflictoError } from '../../../../shared-kernel/domain-error';
 import { Usuario } from '../../domain/usuario';
 import type {
   DatosActualizarUsuario,
   DatosCrearUsuario,
+  DatosCuentaCliente,
   FiltrosUsuarios,
   PaginaUsuarios,
   UsuariosRepositoryPort,
@@ -20,6 +24,7 @@ interface FilaUsuario {
   rol: Rol;
   activo: boolean;
   clienteId: string | null;
+  debeCambiarContrasena: boolean;
   createdAt: Date;
   updatedAt: Date;
 }
@@ -60,10 +65,40 @@ export class PrismaUsuariosRepository implements UsuariosRepositoryPort {
     }
   }
 
+  async crearCuentaCliente(datos: DatosCuentaCliente): Promise<Usuario> {
+    try {
+      const fila = await this.prisma.usuario.create({
+        data: { ...datos, rol: 'CLIENTE', debeCambiarContrasena: true },
+      });
+      return this.mapear(fila);
+    } catch (error: unknown) {
+      const campos = conflictoUnicoEn(error);
+      // Dos carreras posibles: la cuenta del cliente o el correo ya usado por otra cuenta.
+      if (campos.some((campo) => campo.includes('cliente'))) {
+        throw new ConflictoError('El cliente ya tiene una cuenta', {
+          campo: 'clienteId',
+          motivo: 'CUENTA_EXISTENTE',
+        });
+      }
+      if (campos.length > 0) {
+        throw new ConflictoError('Ya existe un usuario con ese correo', {
+          campo: 'email',
+          motivo: 'EMAIL_DUPLICADO',
+        });
+      }
+      throw error;
+    }
+  }
+
   async buscarPorId(id: string): Promise<Usuario | null> {
     const fila = await this.prisma.usuario.findFirst({
       where: { id, rol: { in: [...ROLES_PERSONAL] } },
     });
+    return fila ? this.mapear(fila) : null;
+  }
+
+  async buscarPorClienteId(clienteId: string): Promise<Usuario | null> {
+    const fila = await this.prisma.usuario.findUnique({ where: { clienteId } });
     return fila ? this.mapear(fila) : null;
   }
 
@@ -81,9 +116,31 @@ export class PrismaUsuariosRepository implements UsuariosRepositoryPort {
     return this.mapear(fila);
   }
 
-  async cambiarHash(id: string, passwordHash: string): Promise<Usuario> {
-    const fila = await this.prisma.usuario.update({ where: { id }, data: { passwordHash } });
+  async cambiarHash(
+    id: string,
+    passwordHash: string,
+    debeCambiarContrasena?: boolean,
+  ): Promise<Usuario> {
+    const fila = await this.prisma.usuario.update({
+      where: { id },
+      data: {
+        passwordHash,
+        ...(debeCambiarContrasena === undefined ? {} : { debeCambiarContrasena }),
+      },
+    });
     return this.mapear(fila);
+  }
+
+  async cambiarActivoDeCliente(clienteId: string, activo: boolean): Promise<string | null> {
+    const usuario = await this.prisma.usuario.findUnique({
+      where: { clienteId },
+      select: { id: true },
+    });
+    if (!usuario) {
+      return null;
+    }
+    await this.prisma.usuario.update({ where: { id: usuario.id }, data: { activo } });
+    return usuario.id;
   }
 
   async actualizarSiNoEsUltimoAdmin(
@@ -117,6 +174,7 @@ export class PrismaUsuariosRepository implements UsuariosRepositoryPort {
       rol: fila.rol,
       activo: fila.activo,
       clienteId: fila.clienteId,
+      debeCambiarContrasena: fila.debeCambiarContrasena,
       createdAt: fila.createdAt.toISOString(),
       updatedAt: fila.updatedAt.toISOString(),
     });

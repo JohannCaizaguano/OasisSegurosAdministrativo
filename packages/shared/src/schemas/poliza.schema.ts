@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { ESTADOS_POLIZA } from '../constants/estados';
 import { montoDecimalSchema, montoPositivoSchema, paginacionQuerySchema } from './common.schema';
+import { cuotaSchema } from './cuota.schema';
 
 export const estadoPolizaSchema = z.enum(ESTADOS_POLIZA);
 
@@ -38,7 +39,8 @@ const camposPoliza = {
   condiciones: textoAlCrear(MENSAJE_CONDICIONES),
 };
 
-function validarFechas(
+/** D11: la fila de importación de pólizas reutiliza esta validación al reemplazar sus fechas. */
+export function validarFechas(
   value: { fechaInicio?: string; fechaFin?: string },
   ctx: z.RefinementCtx,
 ): void {
@@ -87,6 +89,8 @@ export const polizaSchema = z.object({
   ramoCodigo: z.string(),
   // La respuesta refleja lo guardado; la prima positiva se exige en la entrada.
   primaTotal: montoDecimalSchema,
+  /** D6 de S6: prima total menos lo pagado y validado (ADR-020). */
+  saldo: montoDecimalSchema,
   cobertura: z.string().nullable(),
   condiciones: z.string().nullable(),
   estado: estadoPolizaSchema,
@@ -99,6 +103,31 @@ export const polizaSchema = z.object({
   updatedAt: z.iso.datetime(),
 });
 export type Poliza = z.infer<typeof polizaSchema>;
+
+const proximaCuotaSchema = z.object({
+  numero: z.number().int().positive(),
+  valor: montoDecimalSchema,
+  fechaVencimiento: z.iso.date(),
+});
+
+const cuotaVencidaSchema = z.object({
+  numero: z.number().int().positive(),
+  pendiente: montoDecimalSchema,
+  fechaVencimiento: z.iso.date(),
+});
+
+/** D25: la póliza del portal con la próxima cuota y la más antigua vencida, o `null`. */
+export const misPolizaSchema = polizaSchema.extend({
+  proximaCuota: proximaCuotaSchema.nullable(),
+  cuotaVencida: cuotaVencidaSchema.nullable(),
+});
+export type MisPoliza = z.infer<typeof misPolizaSchema>;
+
+/** D19: el detalle del portal suma el plan de cuotas a la póliza. */
+export const miPolizaDetalleSchema = misPolizaSchema.extend({
+  cuotas: z.array(cuotaSchema),
+});
+export type MiPolizaDetalle = z.infer<typeof miPolizaDetalleSchema>;
 
 export const ORDENES_POLIZA = ['recientes', 'fechaFinAsc', 'fechaFinDesc'] as const;
 export type OrdenPoliza = (typeof ORDENES_POLIZA)[number];

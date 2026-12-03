@@ -275,7 +275,16 @@ export function HeroePortal({ urgente }: { urgente: Urgente }) {
         </p>
         <div className="grid grid-cols-2 gap-2 min-[480px]:flex">
           <Button asChild variant="dorado" className="group min-h-12 font-bold">
-            <Link viewTransition to={irAPagos ? '/#pagos' : '/#polizas'}>
+            <Link
+              viewTransition
+              to={
+                irAPagos
+                  ? '/portal#pagos'
+                  : poliza
+                    ? `/portal/polizas/${poliza.id}`
+                    : '/portal/polizas'
+              }
+            >
               {irAPagos ? 'Ver mis pagos' : hayPendiente ? 'Ver mi póliza' : 'Ver mis pólizas'}
               <ArrowRight
                 aria-hidden="true"
@@ -288,7 +297,7 @@ export function HeroePortal({ urgente }: { urgente: Urgente }) {
             variant="secondary"
             className={`min-h-12 transition-[transform,background-color,border-color] duration-150 ${CLASES_ACCION_CONTORNO}`}
           >
-            <Link viewTransition to={irAPagos ? '/#polizas' : '/#pagos'}>
+            <Link viewTransition to={irAPagos ? '/portal/polizas' : '/portal#pagos'}>
               {irAPagos ? 'Ver mis pólizas' : 'Ver mis pagos'}
             </Link>
           </Button>

@@ -26,6 +26,7 @@ beforeEach(() => {
   vi.mocked(polizasApi.obtener).mockResolvedValue({
     estado: 'VIGENTE',
     clienteNombre: 'Ana Pérez',
+    saldo: '240.00',
   } as Awaited<ReturnType<typeof polizasApi.obtener>>);
 });
 
@@ -75,6 +76,12 @@ describe('ValidarPagoDialog — vista previa de las cuotas (D24)', () => {
       ),
     ).toHaveAttribute('role', 'status');
     expect(polizasApi.cuotas).toHaveBeenCalledWith(PAGO.polizaId);
+  });
+
+  it('anticipa el saldo que quedará tras validar (D24)', async () => {
+    montar();
+
+    expect(await screen.findByTestId('saldo-tras-validar')).toHaveTextContent(/\$119,50/);
   });
 
   it('un monto mayor que lo pendiente avisa el saldo y no deja confirmar', async () => {

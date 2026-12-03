@@ -62,6 +62,22 @@ export const rutas: RouteObject[] = [
   {
     element: <RutaProtegida />,
     children: [
+      // D2 y D4 de S6: los dos pasos obligatorios de la cuenta van sin riel ni barra inferior, para
+      // que no haya otra salida que completarlos.
+      {
+        path: '/cambiar-contrasena',
+        lazy: () =>
+          import('@/features/auth/pages/CambiarContrasenaObligatorioPage').then((m) => ({
+            Component: m.CambiarContrasenaObligatorioPage,
+          })),
+      },
+      {
+        path: '/politica',
+        lazy: () =>
+          import('@/features/politica/pages/PoliticaPage').then((m) => ({
+            Component: m.PoliticaPage,
+          })),
+      },
       {
         element: <AppLayout />,
         children: [
@@ -158,16 +174,67 @@ export const rutas: RouteObject[] = [
                     Component: m.PolizaDetallePage,
                   })),
               },
+              {
+                // HU-53 (D12): las solicitudes del titular, con su plazo de respuesta.
+                path: '/solicitudes-titular',
+                lazy: () =>
+                  import('@/features/titulares/pages/SolicitudesTitularPage').then((m) => ({
+                    Component: m.SolicitudesTitularPage,
+                  })),
+              },
+              {
+                // HU-34 (D9): la importación es del personal; el API exige los mismos roles.
+                path: '/importar',
+                lazy: () =>
+                  import('@/features/importaciones/pages/ImportarPage').then((m) => ({
+                    Component: m.ImportarPage,
+                  })),
+              },
             ],
           },
           {
             element: <RutaProtegida roles={['CLIENTE']} />,
             children: [
               {
+                path: '/portal',
+                lazy: () =>
+                  import('@/features/portal/pages/PortalInicioPage').then((m) => ({
+                    Component: m.PortalInicioPage,
+                  })),
+              },
+              {
+                path: '/portal/polizas',
+                lazy: () =>
+                  import('@/features/portal/pages/PortalPolizasPage').then((m) => ({
+                    Component: m.PortalPolizasPage,
+                  })),
+              },
+              {
+                path: '/portal/polizas/:id',
+                lazy: () =>
+                  import('@/features/portal/pages/PortalPolizaDetallePage').then((m) => ({
+                    Component: m.PortalPolizaDetallePage,
+                  })),
+              },
+              {
+                path: '/portal/recibos',
+                lazy: () =>
+                  import('@/features/portal/pages/PortalRecibosPage').then((m) => ({
+                    Component: m.PortalRecibosPage,
+                  })),
+              },
+              {
                 path: '/portal/recibos/:id',
                 lazy: () =>
                   import('@/features/recibos/pages/ReciboImprimiblePage').then((m) => ({
                     Component: m.ReciboImprimiblePage,
+                  })),
+              },
+              {
+                path: '/portal/cuenta',
+                lazy: () =>
+                  import('@/features/portal/pages/PortalCuentaPage').then((m) => ({
+                    Component: m.PortalCuentaPage,
                   })),
               },
             ],
@@ -193,16 +260,20 @@ export const rutas: RouteObject[] = [
             ],
           },
           {
-            // ponytail: la cuenta es de quien tiene sesión; el portal del CLIENTE estrena la suya
-            // en /portal/cuenta con HU-29 y entonces esta ruta se limita al personal.
-            path: '/cuenta',
-            lazy: () =>
-              import('@/features/usuarios/pages/MiCuentaPage').then((m) => ({
-                Component: m.MiCuentaPage,
-              })),
+            // D19 de S6: la cuenta del personal; el CLIENTE usa /portal/cuenta.
+            element: <RutaProtegida roles={['ADMIN', 'OPERADOR']} />,
+            children: [
+              {
+                path: '/cuenta',
+                lazy: () =>
+                  import('@/features/usuarios/pages/MiCuentaPage').then((m) => ({
+                    Component: m.MiCuentaPage,
+                  })),
+              },
+              // D4: los enlaces y las pruebas viejas siguen entrando por aquí.
+              { path: '/cuenta/contrasena', element: <Navigate to="/cuenta#contrasena" replace /> },
+            ],
           },
-          // D4: los enlaces y las pruebas viejas siguen entrando por aquí.
-          { path: '/cuenta/contrasena', element: <Navigate to="/cuenta#contrasena" replace /> },
         ],
       },
     ],

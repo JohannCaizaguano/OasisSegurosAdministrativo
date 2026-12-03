@@ -13,18 +13,24 @@ oficial porque la versión del registro npm tiene vulnerabilidades conocidas.
 
 ## Decisión
 
-- **Procesamiento en el API.** `POST /importaciones/vista-previa` recibe el archivo en memoria
-  (nunca se escribe a disco), comprueba su firma (ZIP para .xlsx, texto UTF-8 para .csv), lo lee con
-  SheetJS sin fórmulas ni HTML y con un tope de filas, y valida cada fila con los mismos esquemas y
-  reglas de dominio del registro manual.
+- **Procesamiento en el API.** `POST /importaciones/vista-previa` recibe un multipart de hasta 5 MB
+  en memoria (nunca se escribe a disco) con `tipo` `CLIENTES` o `POLIZAS`, comprueba su firma (ZIP
+  para .xlsx, texto UTF-8 para .csv), lo lee con SheetJS sin fórmulas ni HTML y con un tope de
+  5 000 filas, y valida cada fila con los mismos esquemas y reglas de dominio del registro manual.
 - **Vista previa en Redis.** Las filas normalizadas se guardan 30 min en `importacion:<uuid>`,
   asociadas al usuario; la respuesta lista las válidas y los errores por fila y columna.
 - **Confirmación.** `POST /importaciones/:id/confirmar` revalida la unicidad, inserta las filas
   válidas en lotes de 500 (cada lote en su transacción), guarda un registro `Importacion` con el
-  resumen y deja la acción `IMPORTAR` en la bitácora. Un registro existente es un error de fila, no
-  una actualización.
-- **Plantillas** descargables en .xlsx (con hoja de instrucciones) y .csv; las pólizas incluyen
-  cobertura, condiciones y número de cuotas (ADR-020).
+  resumen y deja la acción `IMPORTAR` en la bitácora. Un registro existente es un error de fila
+  («Ya existe»), no una actualización.
+- **Plantillas** descargables en .xlsx (con hoja «Instrucciones») y .csv, con fila de encabezados y
+  una fila de ejemplo. Clientes: `tipoIdentificacion`, `identificacion`, `nombres`, `apellidos`,
+  `razonSocial`, `email` y `telefono`; pólizas: `numero`, `identificacionCliente`,
+  `rucAseguradora`, `ramo`, `primaTotal`, `fechaInicio`, `fechaFin`, `numeroCuotas`, `cobertura` y
+  `condiciones` (`ramo` por código o nombre; `numeroCuotas` opcional, 1 por defecto, con
+  `proponerPlanCuotas` de ADR-020). Fechas `dd/mm/aaaa`, ISO o serial de Excel; montos `1234.50` o
+  `1.234,50`. Si los Excel de Oasis traen otras columnas, se aceptan como alias sin cambiar las
+  reglas.
 - **Reutilización.** HU-50 agrega el tipo `PAGOS_ASEGURADORA` con la aseguradora elegida (ADR-024).
 
 ## Alternativas descartadas

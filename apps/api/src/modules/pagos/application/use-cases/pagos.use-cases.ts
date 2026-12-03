@@ -5,6 +5,8 @@ import {
   ReglaNegocioError,
   ValidacionError,
 } from '../../../../shared-kernel/domain-error';
+import type { RegistroAplicacion } from '../../../../shared-kernel/registro';
+import type { ColaNotificacionesPort } from '../../../notificaciones/application/ports/cola-notificaciones.port';
 import { montoSuperaSaldo } from '../../domain/errores';
 import type { Pago } from '../../domain/pago';
 import type {
@@ -13,6 +15,7 @@ import type {
   PaginaPagos,
   PagosRepositoryPort,
 } from '../ports/pagos.repository.port';
+import { notificarPago } from './notificar-pago';
 
 /** RN-01: se exige al registrar y de nuevo al validar, por si la póliza cambió entre ambos. */
 export async function exigirPolizaVigente(
@@ -75,7 +78,11 @@ export class ListarPagosUseCase {
 }
 
 export class RechazarPagoUseCase {
-  constructor(private readonly pagos: PagosRepositoryPort) {}
+  constructor(
+    private readonly pagos: PagosRepositoryPort,
+    private readonly colaNotificaciones: ColaNotificacionesPort,
+    private readonly registro: RegistroAplicacion,
+  ) {}
 
   async ejecutar(
     pagoId: string,
@@ -90,6 +97,12 @@ export class RechazarPagoUseCase {
     if (!pago.puedeRechazarse()) {
       throw new ReglaNegocioError(`El pago ya está ${pago.estado.toLowerCase()}`);
     }
-    return this.pagos.rechazar(pagoId, rechazadoPorId, cuando, motivo);
+    const rechazado = await this.pagos.rechazar(pagoId, rechazadoPorId, cuando, motivo);
+    // D16: después del commit; un fallo de la cola no cambia la respuesta.
+    await notificarPago(this.colaNotificaciones, this.registro, rechazado, {
+      plantilla: 'pago-rechazado',
+      motivo,
+    });
+    return rechazado;
   }
 }

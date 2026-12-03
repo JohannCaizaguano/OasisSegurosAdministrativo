@@ -1,5 +1,6 @@
 import type {
   CrearPagoInput,
+  MiPagoDetalle,
   Pago as PagoRespuesta,
   PagoCliente,
   PagoDetalle,
@@ -30,6 +31,7 @@ import {
   ListarPagosUseCase,
   RechazarPagoUseCase,
 } from '../../application/use-cases/pagos.use-cases';
+import { ObtenerPagoDeClienteUseCase } from '../../application/use-cases/obtener-pago-de-cliente.use-case';
 import { ObtenerPagoUseCase } from '../../application/use-cases/obtener-pago.use-case';
 import { ValidarPagoUseCase } from '../../application/use-cases/validar-pago.use-case';
 
@@ -164,11 +166,37 @@ export class PagosController {
   }
 }
 
+/**
+ * D19: lo que ve el dueño del pago. No incluye `nota` (interna) ni datos de la operación; el
+ * recibo, cuando existe, lleva su estado para el seguimiento del portal.
+ */
+function aPagoCliente(pago: Pago): PagoCliente {
+  return {
+    id: pago.id,
+    polizaId: pago.polizaId,
+    numeroPoliza: pago.numeroPoliza,
+    monto: pago.monto,
+    fechaPago: pago.fechaPago,
+    metodo: pago.metodo,
+    referencia: pago.referencia,
+    estado: pago.estado,
+    validadoEn: pago.validadoEn,
+    rechazadoEn: pago.rechazadoEn,
+    motivoRechazo: pago.motivoRechazo,
+    createdAt: pago.createdAt,
+    updatedAt: pago.updatedAt,
+    recibo: pago.recibo ? { id: pago.recibo.id, codigo: pago.recibo.codigo } : null,
+  };
+}
+
 @ApiTags('pagos')
 @Controller('mis-pagos')
 @Roles('CLIENTE')
 export class MisPagosController {
-  constructor(private readonly listarPagos: ListarPagosDeClienteUseCase) {}
+  constructor(
+    private readonly listarPagos: ListarPagosDeClienteUseCase,
+    private readonly obtenerPago: ObtenerPagoDeClienteUseCase,
+  ) {}
 
   @Get()
   @ApiOperation({ summary: 'Lista los pagos del cliente autenticado' })
@@ -183,31 +211,29 @@ export class MisPagosController {
       estado: query.estado,
     });
     return {
-      data: pagina.items.map((pago) => ({
-        id: pago.id,
-        polizaId: pago.polizaId,
-        numeroPoliza: pago.numeroPoliza,
-        monto: pago.monto,
-        fechaPago: pago.fechaPago,
-        metodo: pago.metodo,
-        referencia: pago.referencia,
-        estado: pago.estado,
-        validadoEn: pago.validadoEn,
-        rechazadoEn: pago.rechazadoEn,
-        motivoRechazo: pago.motivoRechazo,
-        createdAt: pago.createdAt,
-        updatedAt: pago.updatedAt,
-        recibo:
-          pago.estado === 'VALIDADO' && pago.recibo
-            ? { id: pago.recibo.id, codigo: pago.recibo.codigo }
-            : null,
-      })),
+      data: pagina.items.map((pago) => aPagoCliente(pago)),
       meta: {
         page: query.page,
         pageSize: query.pageSize,
         total: pagina.total,
         totalPages: Math.ceil(pagina.total / query.pageSize),
       },
+    };
+  }
+
+  @Get(':id')
+  @ApiOperation({ summary: 'Detalle de un pago del cliente autenticado (ajeno → 404)' })
+  async obtener(
+    @ZodParam(idUuidParamSchema) params: { id: string },
+    @UsuarioActual() usuario: UsuarioAutenticado,
+  ): Promise<MiPagoDetalle> {
+    const { pago, aplicaciones } = await this.obtenerPago.ejecutar(params.id, usuario.clienteId);
+    return {
+      ...aPagoCliente(pago),
+      aplicaciones,
+      recibo: pago.recibo
+        ? { id: pago.recibo.id, codigo: pago.recibo.codigo, estado: pago.recibo.estado }
+        : null,
     };
   }
 }

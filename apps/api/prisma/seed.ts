@@ -8,12 +8,14 @@ import {
   validarCedula,
   validarRuc,
   fechaEnGuayaquil,
+  POLITICA_DATOS_VERSION,
   proponerPlanCuotas,
   sumarMesesRecortando,
   type CuotaAplicable,
 } from '@oasis/shared';
 
 import { Prisma, PrismaClient } from '../src/generated/prisma/client';
+import { textoDeBusqueda } from '../src/modules/clientes/domain/busqueda-cliente';
 import {
   serializarCanonico,
   type PayloadRecibo,
@@ -91,6 +93,9 @@ const HOY = fechaEnGuayaquil(new Date());
 const PRIMER_DIA_DEL_MES = `${HOY.slice(0, 7)}-01`;
 
 const aFecha = (iso: string) => new Date(`${iso}T00:00:00.000Z`);
+
+/** D4 de S6: las cuentas de cliente del seed nacen con la política v1.0 aceptada (no la piden). */
+const FECHA_POLITICA = aFecha('2026-11-02');
 
 /** Primer día del mes `mesesAtras` meses atrás, con el día indicado. */
 function mesAtras(mesesAtras: number, dia = 1): string {
@@ -652,14 +657,17 @@ async function sembrarCliente(datos: ClienteSemilla) {
     email: datos.email,
     telefono: datos.telefono ?? null,
   };
+  // D8: la búsqueda compara cada palabra contra esta copia normalizada.
+  const busqueda = textoDeBusqueda({ ...campos, identificacion: datos.identificacion });
   return prisma.cliente.upsert({
     where: { identificacion: datos.identificacion },
-    update: campos,
+    update: { ...campos, busqueda },
     create: {
       tipoPersona: datos.razonSocial ? 'JURIDICA' : 'NATURAL',
       tipoIdentificacion: datos.tipoIdentificacion,
       identificacion: datos.identificacion,
       ...campos,
+      busqueda,
     },
   });
 }
@@ -920,13 +928,17 @@ async function main() {
     const email = indice === 0 ? 'cliente@oasis.com' : datos.email;
     const usuario = await prisma.usuario.upsert({
       where: { email },
-      update: {},
+      // Sin política aceptada, el guard de D4 mandaría a las e2e de sprints anteriores a aceptarla.
+      update: { politicaVersion: POLITICA_DATOS_VERSION, politicaAceptadaEn: FECHA_POLITICA },
       create: {
         email,
         passwordHash: claveCliente,
         nombre: datos.razonSocial ?? `${datos.nombres} ${datos.apellidos}`,
         rol: 'CLIENTE',
         clienteId: cliente.id,
+        debeCambiarContrasena: false,
+        politicaVersion: POLITICA_DATOS_VERSION,
+        politicaAceptadaEn: FECHA_POLITICA,
       },
     });
     clientes.set(datos.identificacion, { id: cliente.id, usuarioId: usuario.id });

@@ -1,7 +1,8 @@
-import { pagoClienteSchema } from '@oasis/shared';
+import { miPagoDetalleSchema, pagoClienteSchema } from '@oasis/shared';
 
 import type { UsuarioAutenticado } from '../../../../common/auth/decorators';
 import type { ListarPagosDeClienteUseCase } from '../../application/use-cases/listar-pagos-de-cliente.use-case';
+import type { ObtenerPagoDeClienteUseCase } from '../../application/use-cases/obtener-pago-de-cliente.use-case';
 import { Pago, type PropsPago } from '../../domain/pago';
 import { MisPagosController } from './pagos.controller';
 
@@ -37,6 +38,8 @@ const USUARIO: UsuarioAutenticado = {
   rol: 'CLIENTE',
   clienteId: '44444444-4444-4444-4444-444444444444',
   sid: 's',
+  debeCambiarContrasena: false,
+  politicaPendiente: false,
 };
 
 describe('MisPagosController (HU-25, D7)', () => {
@@ -53,7 +56,10 @@ describe('MisPagosController (HU-25, D7)', () => {
       ejecutar: jest.fn().mockResolvedValue({ items: [validado, registrado], total: 2 }),
     } as unknown as ListarPagosDeClienteUseCase;
 
-    const respuesta = await new MisPagosController(listar).listar(USUARIO, {
+    const respuesta = await new MisPagosController(
+      listar,
+      {} as unknown as ObtenerPagoDeClienteUseCase,
+    ).listar(USUARIO, {
       page: 1,
       pageSize: 20,
     });
@@ -65,5 +71,52 @@ describe('MisPagosController (HU-25, D7)', () => {
     for (const pago of respuesta.data) {
       expect(pagoClienteSchema.safeParse(pago).success).toBe(true);
     }
+  });
+});
+
+describe('MisPagosController: detalle del portal (D19)', () => {
+  function controlador(pago: Pago) {
+    const obtener = {
+      ejecutar: jest.fn().mockResolvedValue({
+        pago,
+        aplicaciones: [{ cuotaNumero: 1, monto: '100.00' }],
+      }),
+    };
+    return {
+      controller: new MisPagosController(
+        {} as unknown as ListarPagosDeClienteUseCase,
+        obtener as unknown as ObtenerPagoDeClienteUseCase,
+      ),
+      obtener,
+    };
+  }
+
+  it('devuelve el pago con sus aplicaciones y el estado del recibo, sin la nota interna', async () => {
+    const { controller, obtener } = controlador(
+      Pago.reconstituir({ ...BASE, nota: 'Nota interna del operador' }),
+    );
+
+    const detalle = await controller.obtener({ id: BASE.id }, USUARIO);
+
+    expect(obtener.ejecutar).toHaveBeenCalledWith(BASE.id, USUARIO.clienteId);
+    expect(detalle.aplicaciones).toEqual([{ cuotaNumero: 1, monto: '100.00' }]);
+    expect(detalle.recibo).toEqual({
+      id: '5e7f9a1b-2c3d-4e5f-a6b7-c8d9e0f1a2b3',
+      codigo: 'RC-ABC123ABC123',
+      estado: 'ANCLADO',
+    });
+    expect(detalle).not.toHaveProperty('nota');
+    expect(miPagoDetalleSchema.safeParse(detalle).success).toBe(true);
+  });
+
+  it('un pago sin recibo devuelve recibo null', async () => {
+    const { controller } = controlador(
+      Pago.reconstituir({ ...BASE, estado: 'REGISTRADO', validadoEn: null, recibo: null }),
+    );
+
+    const detalle = await controller.obtener({ id: BASE.id }, USUARIO);
+
+    expect(detalle.recibo).toBeNull();
+    expect(miPagoDetalleSchema.safeParse(detalle).success).toBe(true);
   });
 });

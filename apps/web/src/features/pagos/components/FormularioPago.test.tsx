@@ -17,6 +17,7 @@ vi.mock('@/features/polizas/api', () => ({
 const crear = vi.mocked(pagosApi.crear);
 const listarPolizas = vi.mocked(polizasApi.listar);
 const cuotas = vi.mocked(polizasApi.cuotas);
+const obtenerPoliza = vi.mocked(polizasApi.obtener);
 
 function cuota(numero: number, valor = '120.00'): Cuota {
   return {
@@ -70,6 +71,7 @@ function llenar(campos: { monto?: string; referencia?: string }) {
 beforeEach(() => {
   vi.clearAllMocks();
   cuotas.mockResolvedValue([cuota(1, '9000.00')]);
+  obtenerPoliza.mockResolvedValue({ ...POLIZA, saldo: '518.40' });
   listarPolizas.mockResolvedValue({
     data: [POLIZA],
     meta: { page: 1, pageSize: 20, total: 1, totalPages: 1 },
@@ -86,6 +88,16 @@ describe('FormularioPago — monto sugerido', () => {
 
     await waitFor(() => expect(screen.getByLabelText('Monto')).toHaveValue('85.40'));
     expect(screen.getByText(/lo pendiente de la cuota 1/i)).toBeInTheDocument();
+  });
+
+  it('muestra el saldo pendiente de la póliza y lo cita en la ayuda del monto (D24)', async () => {
+    montar();
+    await elegirPoliza();
+
+    expect(await screen.findByTestId('saldo-pendiente')).toHaveTextContent(
+      /Saldo pendiente:\s*\$518,40/,
+    );
+    expect(screen.getByText(/No puede superar \$518,40/)).toBeInTheDocument();
   });
 
   it('no pisa un monto que la persona ya escribió', async () => {

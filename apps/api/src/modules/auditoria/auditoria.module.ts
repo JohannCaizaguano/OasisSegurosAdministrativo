@@ -34,5 +34,7 @@ import { BitacoraController } from './presentation/http/bitacora.controller';
     // Global aunque se declare aquí: aplica a todos los controladores del API, no al worker.
     { provide: APP_INTERCEPTOR, useClass: AuditoriaInterceptor },
   ],
+  // D13: la eliminación del titular deja su propia entrada ANONIMIZAR sobre Cliente.
+  exports: [RegistrarAccionUseCase],
 })
 export class AuditoriaModule {}

@@ -534,6 +534,7 @@ Cada decisión se registra en docs/adr/ del repositorio.
 | ADR-029 | @oasis/shared en CJS y ESM para el bundler | Aceptada |
 | ADR-030 | Colores del sistema alineados con la landing de Oasis Seguros | Aceptada |
 | ADR-031 | Diseño final de la interfaz: Claroscuro v2 | Aceptada |
+| ADR-032 | Integridad declarativa y nomenclatura física del modelo de datos | Aceptada |
 | ADR-033 | Amplificación de Claroscuro v2 | Aceptada |
 | ADR-034 | Páginas de detalle y ventanas | Aceptada |
 

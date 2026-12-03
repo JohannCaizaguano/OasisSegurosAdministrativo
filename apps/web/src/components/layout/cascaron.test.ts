@@ -77,10 +77,9 @@ describe('migasDeRuta', () => {
 });
 
 describe('destinoActivo', () => {
-  it('Recibos no se marca en la verificación, que tiene su ítem', () => {
+  it('Recibos se marca también en la verificación', () => {
     expect(destinoActivo('/recibos', '/recibos/abc')).toBe(true);
-    expect(destinoActivo('/recibos', '/recibos/verificar')).toBe(false);
-    expect(destinoActivo('/recibos/verificar', '/recibos/verificar/RC-1')).toBe(true);
+    expect(destinoActivo('/recibos', '/recibos/verificar/RC-1')).toBe(true);
   });
 
   it('Admin. se marca en todo su hub', () => {

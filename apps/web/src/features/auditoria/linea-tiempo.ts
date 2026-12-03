@@ -2,7 +2,9 @@ import type { AccionAuditoria, RegistroBitacora } from '@oasis/shared';
 import { fechaEnGuayaquil } from '@oasis/shared';
 import {
   ArrowRightLeft,
+  BadgeCheck,
   Ban,
+  CheckCheck,
   CircleCheck,
   CircleDot,
   CircleX,
@@ -29,6 +31,7 @@ interface PresentacionAccion {
 
 export const ACCIONES: Record<AccionAuditoria, PresentacionAccion> = {
   CREAR: { texto: 'Creación', icono: Plus, tono: 'exito' },
+  ACEPTAR: { texto: 'Aceptación de la política', icono: BadgeCheck, tono: 'exito' },
   MODIFICAR: { texto: 'Modificación', icono: Pencil, tono: 'proceso' },
   ELIMINAR: { texto: 'Eliminación', icono: Trash2, tono: 'error' },
   VALIDAR: { texto: 'Validación', icono: CircleCheck, tono: 'exito' },
@@ -40,6 +43,8 @@ export const ACCIONES: Record<AccionAuditoria, PresentacionAccion> = {
   IMPORTAR: { texto: 'Importación', icono: Upload, tono: 'proceso' },
   DESACTIVAR: { texto: 'Desactivación', icono: UserX, tono: 'error' },
   REACTIVAR: { texto: 'Reactivación', icono: UserCheck, tono: 'exito' },
+  RESOLVER: { texto: 'Resolución', icono: CheckCheck, tono: 'exito' },
+  ANONIMIZAR: { texto: 'Anonimización', icono: UserX, tono: 'error' },
   RESTABLECER_CONTRASENA: {
     texto: 'Restablecimiento de contraseña',
     icono: KeyRound,

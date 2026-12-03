@@ -1,6 +1,12 @@
 import { Prisma } from '../../../../generated/prisma/client';
 import type { PrismaService } from '../../../../infrastructure/prisma/prisma.service';
+import type { ClockPort } from '../../../../shared-kernel/clock.port';
 import { PrismaPolizasRepository } from './prisma-polizas.repository';
+
+/** Reloj fijo: el avance de D25 no depende del día en que corran las pruebas. */
+const RELOJ: ClockPort = { ahora: () => new Date('2026-12-03T15:00:00.000Z') };
+const crearRepositorio = (prisma: Record<string, unknown>) =>
+  new PrismaPolizasRepository(prisma as unknown as PrismaService, RELOJ);
 
 const DATOS = {
   numero: 'POL-001',
@@ -12,6 +18,20 @@ const DATOS = {
   fechaFin: '2026-12-31',
 };
 
+function pagoSinValidados() {
+  return { aggregate: jest.fn().mockResolvedValue({ _sum: { monto: null } }) };
+}
+
+/** Prisma mínimo para los métodos que corren dentro de `$transaction`. */
+function enTransaccion(tx: Record<string, unknown>) {
+  return {
+    ...tx,
+    $transaction: jest.fn(async (operacion: (cliente: typeof tx) => Promise<unknown>) =>
+      operacion(tx),
+    ),
+  };
+}
+
 function p2002(): Prisma.PrismaClientKnownRequestError {
   return new Prisma.PrismaClientKnownRequestError('único', {
     code: 'P2002',
@@ -22,7 +42,7 @@ function p2002(): Prisma.PrismaClientKnownRequestError {
 describe('PrismaPolizasRepository', () => {
   it('traduce el P2002 al crear en un 409 NUMERO_DUPLICADO (D9)', async () => {
     const prisma = { poliza: { create: jest.fn().mockRejectedValue(p2002()) } };
-    const repositorio = new PrismaPolizasRepository(prisma as unknown as PrismaService);
+    const repositorio = crearRepositorio(prisma);
 
     await expect(repositorio.crear(DATOS)).rejects.toMatchObject({
       codigo: 'CONFLICTO',
@@ -32,7 +52,7 @@ describe('PrismaPolizasRepository', () => {
 
   it('traduce el P2002 al actualizar el número en el mismo 409 (D11)', async () => {
     const prisma = { poliza: { updateMany: jest.fn().mockRejectedValue(p2002()) } };
-    const repositorio = new PrismaPolizasRepository(prisma as unknown as PrismaService);
+    const repositorio = crearRepositorio(prisma);
 
     await expect(repositorio.actualizar('1', { numero: 'POL-002' })).rejects.toMatchObject({
       codigo: 'CONFLICTO',
@@ -41,22 +61,46 @@ describe('PrismaPolizasRepository', () => {
   });
 
   it('409 POLIZA_MODIFICADA si la póliza dejó de estar vigente antes de escribir', async () => {
-    const prisma = { poliza: { updateMany: jest.fn().mockResolvedValue({ count: 0 }) } };
-    const repositorio = new PrismaPolizasRepository(prisma as unknown as PrismaService);
+    const updateMany = jest.fn().mockResolvedValue({ count: 0 });
+    const prisma = enTransaccion({
+      poliza: { updateMany },
+      pago: { count: jest.fn().mockResolvedValue(0) },
+      $queryRaw: jest.fn().mockResolvedValue([{ id: 'cuota-1' }]),
+    });
+    const repositorio = crearRepositorio(prisma);
 
     await expect(repositorio.cambiarEstado('1', 'CANCELADA')).rejects.toMatchObject({
       codigo: 'CONFLICTO',
       detalles: { motivo: 'POLIZA_MODIFICADA' },
     });
-    expect(prisma.poliza.updateMany).toHaveBeenCalledWith({
+    expect(updateMany).toHaveBeenCalledWith({
       where: { id: '1', estado: 'VIGENTE' },
       data: { estado: 'CANCELADA' },
     });
   });
 
+  it('al cambiar de estado bloquea las cuotas y recuenta los pagos VALIDADOS (arrastre de S5)', async () => {
+    const conteos = [1, 2];
+    const updateMany = jest.fn().mockResolvedValue({ count: 1 });
+    const tx = {
+      pago: { count: jest.fn(async () => conteos.shift() ?? 2) },
+      poliza: { updateMany },
+      $queryRaw: jest.fn().mockResolvedValue([{ id: 'cuota-1' }]),
+    };
+    const prisma = enTransaccion(tx);
+    const repositorio = crearRepositorio(prisma);
+
+    await expect(repositorio.cambiarEstado('1', 'VENCIDA')).rejects.toMatchObject({
+      codigo: 'CONFLICTO',
+      detalles: { motivo: 'POLIZA_MODIFICADA' },
+    });
+    expect(tx.$queryRaw).toHaveBeenCalledTimes(1);
+    expect(updateMany).not.toHaveBeenCalled();
+  });
+
   it('al cambiar la prima exige que no haya pagos validados en la misma escritura', async () => {
     const prisma = { poliza: { updateMany: jest.fn().mockResolvedValue({ count: 0 }) } };
-    const repositorio = new PrismaPolizasRepository(prisma as unknown as PrismaService);
+    const repositorio = crearRepositorio(prisma);
 
     await expect(repositorio.actualizar('1', { primaTotal: '10.00' })).rejects.toMatchObject({
       detalles: { motivo: 'POLIZA_MODIFICADA' },
@@ -70,7 +114,7 @@ describe('PrismaPolizasRepository', () => {
 
   it('crea la póliza con su cuota única por la prima, en la misma escritura (D11)', async () => {
     const prisma = { poliza: { create: jest.fn().mockResolvedValue(FILA) } };
-    const repositorio = new PrismaPolizasRepository(prisma as unknown as PrismaService);
+    const repositorio = crearRepositorio(prisma);
 
     await repositorio.crear(DATOS);
 
@@ -94,8 +138,9 @@ describe('PrismaPolizasRepository', () => {
       poliza: {
         findUnique: jest.fn().mockResolvedValue({ ...FILA, _count: { pagos: 0, cuotas: 1 } }),
       },
+      pago: pagoSinValidados(),
     };
-    const repositorio = new PrismaPolizasRepository(prisma as unknown as PrismaService);
+    const repositorio = crearRepositorio(prisma);
 
     const poliza = await repositorio.buscarPorId('1');
 
@@ -115,8 +160,11 @@ describe('PrismaPolizasRepository', () => {
   });
 
   it('expone el código del ramo desde el include existente, sin otra consulta (D1)', async () => {
-    const prisma = { poliza: { findUnique: jest.fn().mockResolvedValue(FILA) } };
-    const repositorio = new PrismaPolizasRepository(prisma as unknown as PrismaService);
+    const prisma = {
+      poliza: { findUnique: jest.fn().mockResolvedValue(FILA) },
+      pago: pagoSinValidados(),
+    };
+    const repositorio = crearRepositorio(prisma);
 
     const poliza = await repositorio.buscarPorId('1');
 
@@ -126,7 +174,7 @@ describe('PrismaPolizasRepository', () => {
 
   it('marca VENCIDA toda cuota PENDIENTE o PARCIAL vencida antes de hoy, en un updateMany (D14)', async () => {
     const prisma = { cuota: { updateMany: jest.fn().mockResolvedValue({ count: 2 }) } };
-    const repositorio = new PrismaPolizasRepository(prisma as unknown as PrismaService);
+    const repositorio = crearRepositorio(prisma);
 
     await expect(repositorio.marcarCuotasVencidas('2026-10-24')).resolves.toBe(2);
     expect(prisma.cuota.updateMany).toHaveBeenCalledWith({
@@ -149,7 +197,7 @@ describe('PrismaPolizasRepository', () => {
       $transaction: jest.fn((fn: (t: typeof tx) => unknown) => fn(tx)),
       cuota: { findMany: jest.fn().mockResolvedValue([]) },
     };
-    const repositorio = new PrismaPolizasRepository(prisma as unknown as PrismaService);
+    const repositorio = crearRepositorio(prisma);
     const cuotas = [{ numero: 1, valor: '1500.50', fechaVencimiento: '2026-01-01' }];
 
     await repositorio.reemplazarCuotas('1', cuotas);
@@ -193,7 +241,7 @@ describe('PrismaPolizasRepository', () => {
         ]),
       },
     };
-    const repositorio = new PrismaPolizasRepository(prisma as unknown as PrismaService);
+    const repositorio = crearRepositorio(prisma);
 
     const cuotas = await repositorio.listarCuotas('1');
 
@@ -221,8 +269,9 @@ describe('PrismaPolizasRepository', () => {
     const prisma = {
       $transaction: jest.fn((fn: (t: typeof tx) => unknown) => fn(tx)),
       poliza: { findUniqueOrThrow: jest.fn().mockResolvedValue(FILA) },
+      pago: pagoSinValidados(),
     };
-    const repositorio = new PrismaPolizasRepository(prisma as unknown as PrismaService);
+    const repositorio = crearRepositorio(prisma);
 
     await repositorio.actualizar('1', { fechaInicio: '2099-02-01' }, [
       { numero: 1, valor: '1500.50', fechaVencimiento: '2099-02-01' },
@@ -255,8 +304,9 @@ describe('PrismaPolizasRepository', () => {
     const prisma = {
       $transaction: jest.fn((fn: (t: typeof tx) => unknown) => fn(tx)),
       poliza: { findUniqueOrThrow: jest.fn().mockResolvedValue(FILA) },
+      pago: pagoSinValidados(),
     };
-    const repositorio = new PrismaPolizasRepository(prisma as unknown as PrismaService);
+    const repositorio = crearRepositorio(prisma);
 
     await repositorio.actualizar('1', { fechaInicio: '2000-01-01' }, [
       { numero: 1, valor: '100.00', fechaVencimiento: '2099-01-01' },
@@ -275,8 +325,9 @@ describe('PrismaPolizasRepository', () => {
         updateMany: jest.fn().mockResolvedValue({ count: 1 }),
         findUniqueOrThrow: jest.fn().mockResolvedValue(FILA),
       },
+      pago: pagoSinValidados(),
     };
-    const repositorio = new PrismaPolizasRepository(prisma as unknown as PrismaService);
+    const repositorio = crearRepositorio(prisma);
 
     await repositorio.actualizar('1', { cobertura: null, numero: 'POL-009' });
 
@@ -291,8 +342,9 @@ describe('PrismaPolizasRepository', () => {
           .fn()
           .mockResolvedValue({ ...FILA, cobertura: 'Todo riesgo', condiciones: null }),
       },
+      pago: pagoSinValidados(),
     };
-    const repositorio = new PrismaPolizasRepository(prisma as unknown as PrismaService);
+    const repositorio = crearRepositorio(prisma);
 
     const poliza = await repositorio.buscarPorId('1');
 
@@ -329,7 +381,7 @@ describe('PrismaPolizasRepository', () => {
       },
       $transaction: jest.fn((consultas: unknown[]) => Promise.all(consultas)),
     };
-    const repositorio = new PrismaPolizasRepository(prisma as unknown as PrismaService);
+    const repositorio = crearRepositorio(prisma);
 
     const { items, total } = await repositorio.listarCartera({
       vencimientoHasta: '2026-11-01',
@@ -382,13 +434,66 @@ describe('PrismaPolizasRepository', () => {
       },
       $transaction: jest.fn((consultas: unknown[]) => Promise.all(consultas)),
     };
-    const repositorio = new PrismaPolizasRepository(prisma as unknown as PrismaService);
+    const repositorio = crearRepositorio(prisma);
 
     await repositorio.listarCartera({ pagina: 1, porPagina: 10 });
 
     const where = { estado: { not: 'PAGADA' }, poliza: { estado: 'VIGENTE' } };
     expect(prisma.cuota.findMany).toHaveBeenCalledWith(expect.objectContaining({ where }));
     expect(prisma.cuota.count).toHaveBeenCalledWith({ where });
+  });
+
+  it('la página de 20 pólizas calcula todos los saldos con un solo groupBy (D6)', async () => {
+    const filas = Array.from({ length: 20 }, (_, indice) => ({
+      ...FILA,
+      id: `p${indice}`,
+      primaTotal: new Prisma.Decimal('100.00'),
+    }));
+    const groupBy = jest
+      .fn()
+      .mockResolvedValue([{ polizaId: 'p0', _sum: { monto: new Prisma.Decimal('40.00') } }]);
+    const prisma = {
+      poliza: {
+        findMany: jest.fn().mockReturnValue(filas),
+        count: jest.fn().mockReturnValue(filas.length),
+      },
+      pago: { groupBy },
+      $transaction: jest.fn((consultas: unknown[]) => Promise.all(consultas)),
+    };
+    const repositorio = crearRepositorio(prisma);
+
+    const pagina = await repositorio.listar({ orden: 'recientes', pagina: 1, porPagina: 20 });
+
+    expect(groupBy).toHaveBeenCalledTimes(1);
+    expect(groupBy).toHaveBeenCalledWith({
+      by: ['polizaId'],
+      where: { polizaId: { in: filas.map((fila) => fila.id) }, estado: 'VALIDADO' },
+      _sum: { monto: true },
+    });
+    expect(pagina.items[0]?.saldo).toBe('60.00');
+    expect(pagina.items[1]?.saldo).toBe('100.00');
+  });
+
+  it('el detalle calcula el saldo con aggregate y lo expone (D6)', async () => {
+    const prisma = {
+      poliza: {
+        findUnique: jest
+          .fn()
+          .mockResolvedValue({ ...FILA, primaTotal: new Prisma.Decimal('1500.50') }),
+      },
+      pago: {
+        aggregate: jest.fn().mockResolvedValue({ _sum: { monto: new Prisma.Decimal('500.50') } }),
+      },
+    };
+    const repositorio = crearRepositorio(prisma);
+
+    const poliza = await repositorio.buscarPorId('1');
+
+    expect(poliza?.saldo).toBe('1000.00');
+    expect(prisma.pago.aggregate).toHaveBeenCalledWith({
+      where: { polizaId: '1', estado: 'VALIDADO' },
+      _sum: { monto: true },
+    });
   });
 
   it('reemplazar el plan bloquea las cuotas con FOR UPDATE antes de contar los pagos validados (Q16)', async () => {
@@ -399,7 +504,7 @@ describe('PrismaPolizasRepository', () => {
       cuota: { deleteMany: jest.fn(), createMany: jest.fn() },
     };
     const prisma = { $transaction: jest.fn((fn: (t: typeof tx) => unknown) => fn(tx)) };
-    const repositorio = new PrismaPolizasRepository(prisma as unknown as PrismaService);
+    const repositorio = crearRepositorio(prisma);
 
     await expect(
       repositorio.reemplazarCuotas('1', [
@@ -424,7 +529,7 @@ describe('PrismaPolizasRepository', () => {
       cuota: { findMany: jest.fn().mockResolvedValue([]), update: jest.fn() },
     };
     const prisma = { $transaction: jest.fn((fn: (t: typeof tx) => unknown) => fn(tx)) };
-    const repositorio = new PrismaPolizasRepository(prisma as unknown as PrismaService);
+    const repositorio = crearRepositorio(prisma);
 
     await expect(
       repositorio.actualizar('1', { fechaInicio: '2099-02-01' }, [
@@ -456,8 +561,9 @@ describe('PrismaPolizasRepository', () => {
     const prisma = {
       $transaction: jest.fn((fn: (t: typeof tx) => unknown) => fn(tx)),
       poliza: { findUniqueOrThrow: jest.fn().mockResolvedValue(FILA) },
+      pago: pagoSinValidados(),
     };
-    const repositorio = new PrismaPolizasRepository(prisma as unknown as PrismaService);
+    const repositorio = crearRepositorio(prisma);
 
     await repositorio.actualizar('1', { fechaInicio: '2099-02-01' }, [
       { numero: 1, valor: '1500.50', fechaVencimiento: '2099-02-01' },
@@ -477,7 +583,7 @@ describe('PrismaPolizasRepository', () => {
       cuota: { deleteMany: jest.fn(), createMany: jest.fn() },
     };
     const prisma = { $transaction: jest.fn((fn: (t: typeof tx) => unknown) => fn(tx)) };
-    const repositorio = new PrismaPolizasRepository(prisma as unknown as PrismaService);
+    const repositorio = crearRepositorio(prisma);
 
     await expect(
       repositorio.reemplazarCuotas('1', [
@@ -505,3 +611,146 @@ const FILA = {
   condiciones: null,
   _count: { pagos: 0, cuotas: 0 },
 };
+
+describe('PrismaPolizasRepository y el avance del portal (D19 y D25)', () => {
+  /** Cuota 1 pagada, cuota 2 vencida y cuota 3 por vencer. */
+  const CUOTAS = [
+    {
+      numero: 2,
+      valor: new Prisma.Decimal('172.80'),
+      valorPagado: new Prisma.Decimal('52.80'),
+      fechaVencimiento: new Date('2020-11-01T00:00:00.000Z'),
+      estado: 'VENCIDA' as const,
+    },
+    {
+      numero: 3,
+      valor: new Prisma.Decimal('172.80'),
+      valorPagado: new Prisma.Decimal('0.00'),
+      fechaVencimiento: new Date('2099-12-15T00:00:00.000Z'),
+      estado: 'PENDIENTE' as const,
+    },
+  ];
+
+  it('la lista del portal trae las cuotas no PAGADAS en la misma consulta y calcula el avance', async () => {
+    const findMany = jest.fn().mockResolvedValue([{ ...FILA, cuotas: CUOTAS }]);
+    const prisma = {
+      poliza: { findMany, count: jest.fn().mockResolvedValue(1) },
+      pago: { groupBy: jest.fn().mockResolvedValue([]) },
+      $transaction: jest.fn((consultas: unknown[]) => Promise.all(consultas)),
+    };
+    const repositorio = crearRepositorio(prisma);
+
+    const pagina = await repositorio.listar({
+      clienteId: DATOS.clienteId,
+      orden: 'recientes',
+      pagina: 1,
+      porPagina: 20,
+      conCuotas: true,
+    });
+
+    const consulta = findMany.mock.calls[0][0] as {
+      where: { clienteId?: string };
+      include: { cuotas?: { where: { estado: { not: string } } } };
+    };
+    expect(consulta.where.clienteId).toBe(DATOS.clienteId);
+    expect(consulta.include.cuotas?.where).toEqual({ estado: { not: 'PAGADA' } });
+    expect(pagina.items[0].proximaCuota).toEqual({
+      numero: 3,
+      valor: '172.80',
+      fechaVencimiento: '2099-12-15',
+    });
+    expect(pagina.items[0].cuotaVencida).toEqual({
+      numero: 2,
+      pendiente: '120.00',
+      fechaVencimiento: '2020-11-01',
+    });
+  });
+
+  it('sin cuotas cargadas el avance es null (listado del personal)', async () => {
+    const prisma = {
+      poliza: {
+        findMany: jest.fn().mockResolvedValue([FILA]),
+        count: jest.fn().mockResolvedValue(1),
+      },
+      pago: { groupBy: jest.fn().mockResolvedValue([]) },
+      $transaction: jest.fn((consultas: unknown[]) => Promise.all(consultas)),
+    };
+    const repositorio = crearRepositorio(prisma);
+
+    const pagina = await repositorio.listar({ orden: 'recientes', pagina: 1, porPagina: 20 });
+
+    expect(pagina.items[0].proximaCuota).toBeNull();
+    expect(pagina.items[0].cuotaVencida).toBeNull();
+  });
+
+  it('el detalle del portal filtra por cliente en el where y trae sus cuotas', async () => {
+    const findFirst = jest.fn().mockResolvedValue({ ...FILA, cuotas: CUOTAS });
+    const prisma = {
+      poliza: { findFirst },
+      pago: { aggregate: jest.fn().mockResolvedValue({ _sum: { monto: null } }) },
+    };
+    const repositorio = crearRepositorio(prisma);
+
+    const poliza = await repositorio.buscarPorId('1', {
+      clienteId: DATOS.clienteId,
+      conCuotas: true,
+    });
+
+    const consulta = findFirst.mock.calls[0][0] as {
+      where: { id: string; clienteId?: string };
+      include: { cuotas?: unknown };
+    };
+    expect(consulta.where).toEqual({ id: '1', clienteId: DATOS.clienteId });
+    expect(consulta.include.cuotas).toBeDefined();
+    expect(poliza?.cuotaVencida?.numero).toBe(2);
+  });
+
+  it('una póliza ajena no aparece: el where no encuentra nada', async () => {
+    const prisma = {
+      poliza: { findFirst: jest.fn().mockResolvedValue(null) },
+      pago: { aggregate: jest.fn().mockResolvedValue({ _sum: { monto: null } }) },
+    };
+    const repositorio = crearRepositorio(prisma);
+
+    expect(await repositorio.buscarPorId('1', { clienteId: 'otro' })).toBeNull();
+  });
+});
+
+describe('PrismaPolizasRepository y el reloj del avance (D25)', () => {
+  it('decide la próxima cuota y la vencida con el ClockPort, no con la fecha del sistema', async () => {
+    const cuotas = [
+      {
+        numero: 1,
+        valor: new Prisma.Decimal('100.00'),
+        valorPagado: new Prisma.Decimal('0.00'),
+        fechaVencimiento: new Date('2000-06-01T00:00:00.000Z'),
+        estado: 'PENDIENTE' as const,
+      },
+    ];
+    const prisma = {
+      poliza: {
+        findMany: jest.fn().mockResolvedValue([{ ...FILA, cuotas }]),
+        count: jest.fn().mockResolvedValue(1),
+      },
+      pago: { groupBy: jest.fn().mockResolvedValue([]) },
+      $transaction: jest.fn((consultas: unknown[]) => Promise.all(consultas)),
+    };
+    const repositorio = new PrismaPolizasRepository(prisma as unknown as PrismaService, {
+      ahora: () => new Date('2000-01-01T00:00:00.000Z'),
+    });
+
+    const pagina = await repositorio.listar({
+      orden: 'recientes',
+      pagina: 1,
+      porPagina: 20,
+      conCuotas: true,
+    });
+
+    expect(pagina.items[0].proximaCuota).toEqual({
+      numero: 1,
+      valor: '100.00',
+      fechaVencimiento: '2000-06-01',
+    });
+    expect(pagina.items[0].cuotaVencida).toBeNull();
+  });
+});

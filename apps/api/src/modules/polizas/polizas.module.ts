@@ -12,6 +12,7 @@ import {
   ListarPolizasDeClienteUseCase,
   ListarPolizasUseCase,
   ListarRamosUseCase,
+  ObtenerPolizaDeClienteUseCase,
   ObtenerPolizaUseCase,
 } from './application/use-cases/polizas.use-cases';
 import { PrismaPolizasRepository } from './infrastructure/persistence/prisma-polizas.repository';
@@ -52,6 +53,11 @@ import {
       provide: ObtenerPolizaUseCase,
       inject: [POLIZAS_REPOSITORY],
       useFactory: (repo: PrismaPolizasRepository) => new ObtenerPolizaUseCase(repo),
+    },
+    {
+      provide: ObtenerPolizaDeClienteUseCase,
+      inject: [POLIZAS_REPOSITORY],
+      useFactory: (repo: PrismaPolizasRepository) => new ObtenerPolizaDeClienteUseCase(repo),
     },
     {
       provide: ActualizarPolizaUseCase,

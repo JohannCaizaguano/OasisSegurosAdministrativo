@@ -72,6 +72,7 @@ const POLIZA: Poliza = {
   ramo: 'Vehículos',
   ramoCodigo: 'VEHICULOS',
   primaTotal: '1500.50',
+  saldo: '1500.50',
   cobertura: null,
   condiciones: null,
   fechaInicio: '2026-01-01',

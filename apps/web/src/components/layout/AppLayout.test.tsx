@@ -46,7 +46,19 @@ function usuario(rol: UsuarioSesion['rol']): UsuarioSesion {
   };
 }
 
-const RUTAS = ['/', '/pagos', '/recibos', '/recibos/verificar', '/clientes', '/admin', '/cuenta'];
+const RUTAS = [
+  '/',
+  '/pagos',
+  '/recibos',
+  '/recibos/verificar',
+  '/clientes',
+  '/admin',
+  '/cuenta',
+  '/portal',
+  '/portal/polizas',
+  '/portal/recibos',
+  '/portal/cuenta',
+];
 
 function montar(rol: UsuarioSesion['rol'], entrada = '/') {
   useAuthStore.setState({ accessToken: 'token', usuario: usuario(rol), autenticado: true });
@@ -152,7 +164,7 @@ describe('AppLayout — menú por rol', () => {
       riel()
         .getAllByRole('link')
         .map((enlace) => enlace.textContent),
-    ).toEqual(['Inicio', 'Clientes', 'Pólizas', 'Pagos', 'Cartera', 'Recibos', 'Verificar recibo']);
+    ).toEqual(['Inicio', 'Clientes', 'Pólizas', 'Pagos', 'Cartera', 'Solicitudes', 'Recibos']);
   });
 
   it('el nombre del usuario sale de la sesión', () => {
@@ -190,8 +202,8 @@ describe('AppLayout — recorrido del teclado', () => {
       'Pólizas',
       'Pagos',
       'Cartera',
+      'Solicitudes',
       'Recibos',
-      'Verificar recibo',
     ]);
     expect(tabulables[8]).toBe(screen.getByTestId('menu-usuario'));
     expect(tabulables[9]).toBe(screen.getByRole('button', { name: 'Contraer menú' }));
@@ -226,25 +238,26 @@ describe('AppLayout — portal del cliente', () => {
     ).toEqual(['Inicio', 'Pólizas', 'Recibos', 'Cuenta']);
   });
 
-  it('las pestañas apuntan a las secciones del inicio y a la cuenta', () => {
+  it('cada pestaña lleva a su página del portal', () => {
     montar('CLIENTE');
 
+    expect(barraCliente().getByRole('link', { name: 'Inicio' })).toHaveAttribute('href', '/portal');
     expect(barraCliente().getByRole('link', { name: 'Pólizas' })).toHaveAttribute(
       'href',
-      '/#polizas',
+      '/portal/polizas',
     );
     expect(barraCliente().getByRole('link', { name: 'Recibos' })).toHaveAttribute(
       'href',
-      '/#pagos',
+      '/portal/recibos',
     );
     expect(barraCliente().getByRole('link', { name: 'Cuenta' })).toHaveAttribute(
       'href',
-      '/cuenta/contrasena',
+      '/portal/cuenta',
     );
   });
 
-  it('marca la pestaña de la sección abierta', () => {
-    montar('CLIENTE', '/#polizas');
+  it('marca la pestaña de la sección abierta, también en un detalle', () => {
+    montar('CLIENTE', '/portal/polizas');
 
     expect(barraCliente().getByRole('link', { name: 'Pólizas' })).toHaveAttribute(
       'aria-current',
@@ -259,6 +272,19 @@ describe('AppLayout — portal del cliente', () => {
     montar('CLIENTE');
 
     expect(screen.getByTestId('menu-usuario')).toHaveTextContent('Usuario CLIENTE');
+  });
+
+  it('el menú del CLIENTE lleva a la cuenta del portal, no a la del personal', async () => {
+    montar('CLIENTE');
+
+    fireEvent.pointerDown(screen.getByTestId('menu-usuario'), { button: 0 });
+    fireEvent.click(screen.getByTestId('menu-usuario'));
+
+    expect(await screen.findByTestId('enlace-mi-cuenta')).toHaveAttribute('href', '/portal/cuenta');
+    expect(screen.getByTestId('enlace-cambiar-contrasena')).toHaveAttribute(
+      'href',
+      '/portal/cuenta#contrasena',
+    );
   });
 });
 

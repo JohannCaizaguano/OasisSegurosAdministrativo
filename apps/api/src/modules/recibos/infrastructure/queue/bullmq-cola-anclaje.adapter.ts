@@ -21,8 +21,12 @@ export class BullMqColaAnclajeAdapter implements ColaAnclajePort {
     await this.cola.add(JOB_ANCLAR_RECIBO, { reciboId }, { jobId: reciboId });
   }
 
-  async encolarAnulacion(reciboId: string): Promise<void> {
-    await this.cola.add(JOB_ANULAR_RECIBO, { reciboId }, { jobId: `anular-${reciboId}` });
+  async encolarAnulacion(reciboId: string, motivoHash: string): Promise<void> {
+    await this.cola.add(
+      JOB_ANULAR_RECIBO,
+      { reciboId, motivoHash },
+      { jobId: `anular-${reciboId}` },
+    );
   }
 
   /**

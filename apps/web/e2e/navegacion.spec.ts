@@ -51,7 +51,7 @@ test.describe('teléfono de 390 px', () => {
     await barra.getByRole('button', { name: 'Más' }).click();
     const hoja = page.getByRole('dialog', { name: 'Más opciones' });
     await expect(hoja).toBeVisible();
-    for (const destino of ['Clientes', 'Recibos', 'Verificar recibo']) {
+    for (const destino of ['Clientes', 'Recibos']) {
       await expect(hoja.getByRole('link', { name: destino, exact: true })).toBeVisible();
     }
 
@@ -152,7 +152,7 @@ test.describe('riel de escritorio', () => {
 
     const riel = page.getByRole('navigation', { name: 'Navegación principal' });
     await expect(riel).toHaveAttribute('data-contraido', 'false');
-    await expect(riel.getByRole('link', { name: 'Verificar recibo' })).toBeVisible();
+    await expect(riel.getByRole('link', { name: 'Recibos' })).toBeVisible();
 
     await page.getByRole('button', { name: 'Contraer menú' }).click();
     await expect(riel).toHaveAttribute('data-contraido', 'true');
@@ -168,7 +168,7 @@ test.describe('riel de escritorio', () => {
     await expect(page.getByRole('button', { name: 'Contraer menú' })).toBeVisible();
   });
 
-  test('desplegar un cliente muestra su contacto y lleva a su póliza', async ({
+  test('la ficha del cliente muestra su contacto y lleva a su póliza', async ({
     page,
     request,
   }) => {
@@ -185,14 +185,19 @@ test.describe('riel de escritorio', () => {
     await page.goto(`/clientes?q=${identificacion}`);
     await esperarCarga(page);
 
+    // ADR-034: el nombre de la fila abre la ficha en página, ya no una fila desplegable.
     const fila = page.locator('tbody tr', { hasText: identificacion }).first();
-    const identidad = fila.locator('button[aria-controls]').first();
-    await identidad.click();
-    await expect(identidad).toHaveAttribute('aria-expanded', 'true');
-    await expect(page.getByRole('region', { name: 'Contacto' })).toBeVisible();
-    await expect(page.getByRole('region', { name: 'Pólizas del cliente' })).toBeVisible();
+    await fila.getByRole('link').first().click();
+    await expect(page).toHaveURL(new RegExp(`/clientes/${poliza.clienteId}$`));
+    await expect(page.getByRole('region', { name: 'Cartera del cliente' })).toBeVisible();
+    await expect(page.getByRole('heading', { level: 2, name: 'Contacto' })).toBeVisible();
+    await expect(page.getByRole('list', { name: 'Pólizas del cliente' })).toBeVisible();
 
-    await page.getByRole('link', { name: poliza.numero }).click();
+    // La póliza se abre en su vista rápida y desde allí, en su página.
+    await page.getByRole('button', { name: `Ver la póliza ${poliza.numero}` }).click();
+    const vista = page.getByRole('dialog', { name: `Póliza ${poliza.numero}` });
+    await expect(vista).toBeVisible();
+    await vista.getByRole('link', { name: 'Abrir póliza' }).click();
     await expect(page).toHaveURL(new RegExp(`/polizas/${poliza.id}$`));
   });
 

@@ -18,6 +18,18 @@ export const usuarioSesionSchema = z.object({
 
 export type UsuarioSesion = z.infer<typeof usuarioSesionSchema>;
 
+/**
+ * `GET /auth/me` (D2 y D4 de S6): la SPA decide con estos avisos si manda a cambiar la contraseña,
+ * a aceptar la política o al inicio.
+ */
+export const sesionActualSchema = usuarioSesionSchema.extend({
+  debeCambiarContrasena: z.boolean(),
+  politicaPendiente: z.boolean(),
+  politicaAceptadaEn: z.iso.datetime().nullable(),
+});
+
+export type SesionActual = z.infer<typeof sesionActualSchema>;
+
 export const loginResponseSchema = z.object({
   accessToken: z.string().min(1),
   usuario: usuarioSesionSchema,

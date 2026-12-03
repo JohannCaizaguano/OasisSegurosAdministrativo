@@ -38,6 +38,7 @@ describe('ListarPagosDeClienteUseCase', () => {
       porPagina: 20,
       estado: 'VALIDADO',
       clienteId: 'cliente-1',
+      conRecibo: true,
     });
   });
 

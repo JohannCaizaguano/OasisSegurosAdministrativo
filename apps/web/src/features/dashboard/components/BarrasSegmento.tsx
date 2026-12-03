@@ -22,7 +22,7 @@ function centavos(monto: string): number {
 }
 
 const FILA =
-  'group fila-interactiva -mx-2 grid min-h-control gap-1.5 rounded-md px-2 py-2 transition-[background-color,transform] duration-150';
+  'group fila-interactiva -mx-2 grid min-h-control grid-cols-[minmax(0,1fr)] gap-1.5 rounded-md px-2 py-2 transition-[background-color,transform] duration-150';
 
 /**
  * Barras horizontales de prima vigente; el tramo claro interior es lo que aún falta cobrar. Al

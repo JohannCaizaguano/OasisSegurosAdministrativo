@@ -71,6 +71,15 @@ GRAFANA_ADMIN_PASSWORD=<secreto>
 OPERATOR_PRIVATE_KEY=<clave de la cuenta operadora>
 # Bajo este saldo en POL, el worker registra `saldo-operadora-bajo` y el panel del ADMIN alerta (HU-42).
 UMBRAL_SALDO_OPERADORA_POL=0.5
+# Correo (HT-12, ADR-023). Solo lo lee el worker; en producción sirve Brevo (HT-06, S7).
+SMTP_HOST=smtp-relay.brevo.com
+SMTP_PORT=587
+SMTP_SECURE=false
+SMTP_USER=<usuario SMTP de Brevo>
+SMTP_PASS=<clave SMTP de Brevo>
+SMTP_FROM="Oasis Seguros <no-responder@oasis.example.com>"
+# URL pública del sistema: enlaces de los correos y del QR del recibo.
+APP_PUBLIC_URL=https://oasis.example.com
 ```
 
 ```bash
@@ -89,6 +98,22 @@ curl -fsS "https://$(grep '^DOMAIN=' /opt/oasis/.env | cut -d= -f2)/api/v1/healt
 docker compose -f compose.prod.yaml run --rm migrate \
   node node_modules/prisma/build/index.js db seed
 ```
+
+### 3.1 Correo (HT-12, ADR-023)
+
+El correo lo envía solo el worker. El API encola en la cola `notificaciones` y nunca lee `SMTP_*`
+ni `APP_PUBLIC_URL`; el worker las valida al arrancar (`configuracionCorreoDelEntorno`) y
+renderiza `cuenta-creada`, `pago-validado` y `pago-rechazado`.
+
+- **Desarrollo:** `pnpm dev:infra` levanta Mailpit (`axllent/mailpit:v1.34.1`) con el SMTP en
+  `localhost:1025` y la interfaz en <http://localhost:8025>. Los valores por defecto de
+  `.env.example` y `.env.worker.example` ya apuntan ahí; los correos no salen a Internet y se
+  revisan en esa interfaz. Sin Mailpit arriba, la cola reintenta y el envío falla.
+- **Producción:** cambia el transporte a Brevo (HT-06, S7), con el host, el puerto 587 y las
+  credenciales SMTP en `/opt/oasis/.env.worker`, y `APP_PUBLIC_URL` con el dominio real con HTTPS;
+  el remitente debe ser un dominio verificado en Brevo para que SPF y DKIM lo acepten. Los enlaces
+  de los correos y el QR del recibo salen de `APP_PUBLIC_URL`, así que un valor local en producción
+  manda al cliente a `localhost`.
 
 ## 4. Despliegue del contrato en Amoy
 

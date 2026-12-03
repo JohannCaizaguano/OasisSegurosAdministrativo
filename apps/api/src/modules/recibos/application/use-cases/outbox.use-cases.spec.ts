@@ -55,6 +55,18 @@ class RecibosEnMemoria implements RecibosRepositoryPort {
     return recibo;
   }
 
+  async anular(): Promise<Recibo> {
+    throw new Error('Sin uso en estas pruebas');
+  }
+
+  async listarDelCliente(): Promise<{ items: []; total: number }> {
+    return { items: [], total: 0 };
+  }
+
+  async buscarDelCliente(): Promise<null> {
+    return null;
+  }
+
   async listarPendientes(): Promise<Recibo[]> {
     return this.pendientes;
   }

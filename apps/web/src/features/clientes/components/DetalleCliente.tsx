@@ -74,8 +74,13 @@ export function TarjetaPoliza({
           {poliza.enMora ? <EstadoInsignia dominio="poliza" estado="EN_MORA" /> : null}
         </span>
         <span className="flex items-center justify-between gap-2 border-t border-border pt-2.5">
-          <span className="cifra text-label font-semibold">
-            {formatearMoneda(poliza.primaTotal)}
+          <span className="grid gap-0.5">
+            <span className="cifra text-label font-semibold">
+              {formatearMoneda(poliza.primaTotal)}
+            </span>
+            <span className="cifra text-caption text-muted-foreground">
+              Saldo {formatearMoneda(poliza.saldo)}
+            </span>
           </span>
           {poliza.estado === 'VIGENTE' ? (
             <Plazo fecha={poliza.fechaFin} />

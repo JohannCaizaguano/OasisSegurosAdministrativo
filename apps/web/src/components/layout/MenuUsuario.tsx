@@ -29,6 +29,7 @@ function useCuenta() {
     email: usuario?.email ?? '',
     rol: usuario ? ROL_EN_PALABRAS[usuario.rol] : '',
     iniciales: iniciales(nombre),
+    esCliente: usuario?.rol === 'CLIENTE',
   };
 }
 
@@ -37,7 +38,7 @@ const ICONO_ITEM =
 
 /** Lo que abre cualquier disparador de la cuenta: cabecera con avatar, contraseña y salida. */
 function ContenidoCuenta(props: ComponentProps<typeof DropdownMenuContent>) {
-  const { nombre, email, rol, iniciales: letras } = useCuenta();
+  const { nombre, email, rol, iniciales: letras, esCliente } = useCuenta();
   const logout = useLogout();
 
   return (
@@ -66,7 +67,11 @@ function ContenidoCuenta(props: ComponentProps<typeof DropdownMenuContent>) {
         className="group animate-fila escalonado gap-3"
         style={{ '--i': 1 } as CSSProperties}
       >
-        <Link viewTransition to="/cuenta" data-testid="enlace-mi-cuenta">
+        <Link
+          viewTransition
+          to={esCliente ? '/portal/cuenta' : '/cuenta'}
+          data-testid="enlace-mi-cuenta"
+        >
           <span className={cn(ICONO_ITEM, 'group-focus:bg-card group-focus:text-foreground')}>
             <CircleUserRound aria-hidden="true" className="size-[18px]" />
           </span>
@@ -78,7 +83,11 @@ function ContenidoCuenta(props: ComponentProps<typeof DropdownMenuContent>) {
         className="group animate-fila escalonado gap-3"
         style={{ '--i': 2 } as CSSProperties}
       >
-        <Link viewTransition to="/cuenta#contrasena" data-testid="enlace-cambiar-contrasena">
+        <Link
+          viewTransition
+          to={esCliente ? '/portal/cuenta#contrasena' : '/cuenta#contrasena'}
+          data-testid="enlace-cambiar-contrasena"
+        >
           <span className={cn(ICONO_ITEM, 'group-focus:bg-card group-focus:text-foreground')}>
             <KeyRound aria-hidden="true" className="size-[18px]" />
           </span>

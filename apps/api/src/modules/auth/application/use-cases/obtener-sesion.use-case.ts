@@ -1,4 +1,4 @@
-import type { UsuarioSesion } from '@oasis/shared';
+import type { SesionActual } from '@oasis/shared';
 
 import { NoEncontradoError } from '../../../../shared-kernel/domain-error';
 import type { UsuarioAuthRepositoryPort } from '../ports/usuario-auth.repository.port';
@@ -6,7 +6,8 @@ import type { UsuarioAuthRepositoryPort } from '../ports/usuario-auth.repository
 export class ObtenerSesionUseCase {
   constructor(private readonly usuarios: UsuarioAuthRepositoryPort) {}
 
-  async ejecutar(usuarioId: string): Promise<UsuarioSesion> {
+  /** D2 y D4: la SPA decide con estos avisos si manda a cambiar la contraseña o a la política. */
+  async ejecutar(usuarioId: string): Promise<SesionActual> {
     const usuario = await this.usuarios.buscarPorId(usuarioId);
     if (!usuario) {
       throw new NoEncontradoError('Usuario', usuarioId);
@@ -17,6 +18,9 @@ export class ObtenerSesionUseCase {
       rol: usuario.rol,
       nombre: usuario.nombre,
       clienteId: usuario.clienteId,
+      debeCambiarContrasena: usuario.debeCambiarContrasena,
+      politicaPendiente: usuario.politicaPendiente,
+      politicaAceptadaEn: usuario.politicaAceptadaEn,
     };
   }
 }

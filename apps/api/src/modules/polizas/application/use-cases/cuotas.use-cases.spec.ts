@@ -14,6 +14,7 @@ function poliza(parcial: Partial<PropsPoliza> = {}): Poliza {
     ramo: 'Vida',
     ramoCodigo: 'VIDA',
     primaTotal: '100.00',
+    saldo: '100.00',
     fechaInicio: '2026-01-31',
     fechaFin: '2026-12-31',
     estado: 'VIGENTE',

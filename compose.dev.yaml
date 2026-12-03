@@ -32,6 +32,21 @@ services:
       timeout: 3s
       retries: 10
 
+  # Capturador de correo de desarrollo (HT-12): el worker envía por SMTP al
+  # 1025 y la interfaz del 8025 lista los mensajes. Sin volumen: el correo de
+  # pruebas no se persiste. En producción el envío va por Brevo (HT-06).
+  mailpit:
+    image: axllent/mailpit:v1.34.1
+    container_name: oasis-mailpit
+    ports:
+      - '127.0.0.1:1025:1025'
+      - '127.0.0.1:8025:8025'
+    healthcheck:
+      test: ['CMD', '/mailpit', 'readyz']
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
   # Nodo Hardhat local. En Windows puede ejecutarse nativamente como
   # alternativa: pnpm --filter @oasis/contracts exec hardhat node
   hardhat-node:

@@ -34,6 +34,9 @@ export class JwtEmisorAdapter implements EmisorTokensPort {
         rol: payload.rol,
         clienteId: payload.clienteId,
         sid: vigente.sid,
+        // D2 y D4: los guards de contraseña pendiente y de política leen estos claims.
+        dc: payload.debeCambiarContrasena === true,
+        pp: payload.politicaPendiente === true,
       },
       { secret: accessSecret, expiresIn: accessTtl as JwtSignOptions['expiresIn'] },
     );

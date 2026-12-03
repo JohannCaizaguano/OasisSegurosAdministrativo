@@ -1,9 +1,26 @@
-import { aCentavos, aMonto, type Cliente, type Poliza } from '@oasis/shared';
-import { CalendarDays, IdCard, Mail, Pencil, Phone, TriangleAlert, UserRound } from 'lucide-react';
-import { useState, type ReactNode } from 'react';
-import { useParams } from 'react-router-dom';
+import {
+  aCentavos,
+  aMonto,
+  type ClienteDetalle,
+  type Poliza,
+  type ReciboResumen,
+} from '@oasis/shared';
+import {
+  CalendarDays,
+  FileText,
+  IdCard,
+  Mail,
+  Pencil,
+  Phone,
+  Printer,
+  TriangleAlert,
+  UserRound,
+  UserRoundPlus,
+} from 'lucide-react';
+import { useState, type CSSProperties, type ReactNode } from 'react';
+import { Link, useParams } from 'react-router-dom';
 
-import { AvisoError, AvisoVacio } from '@/components/DataState';
+import { AvisoError, AvisoVacio, EsqueletoTabla } from '@/components/DataState';
 import { EstadoInsignia } from '@/components/EstadoInsignia';
 import { BotonVolver } from '@/components/layout/BotonVolver';
 import { Encabezado } from '@/components/layout/Encabezado';
@@ -19,12 +36,17 @@ import {
 } from '@/components/ui/dialog';
 import { Skeleton } from '@/components/ui/skeleton';
 import { PagosRecientes } from '@/features/pagos/components/PagosRecientes';
-import { usePagos } from '@/features/pagos/hooks';
 import { VistaRapidaPoliza } from '@/features/polizas/components/VistaRapidaPoliza';
 import { usePolizas } from '@/features/polizas/hooks';
-import { formatearMoneda, formatearSoloFecha } from '@/lib/format';
+import { useRecibos } from '@/features/recibos/hooks';
+import { FilaSolicitud } from '@/features/titulares/components/FilaSolicitud';
+import { RegistrarSolicitudDialog } from '@/features/titulares/components/RegistrarSolicitudDialog';
+import { useSolicitudes } from '@/features/titulares/hooks';
+import { useAuthStore } from '@/lib/auth-store';
+import { formatearFecha, formatearMoneda, formatearSoloFecha } from '@/lib/format';
 import { cn } from '@/lib/utils';
 
+import { CrearCuentaDialog } from '../components/CrearCuentaDialog';
 import { TarjetaPoliza } from '../components/DetalleCliente';
 import { FormularioCliente } from '../components/FormularioCliente';
 import { useCliente } from '../hooks';
@@ -56,20 +78,20 @@ function CifraNoche({
   );
 }
 
-/** Resumen de noche (DESIGN.md §Páginas de detalle): la cartera del cliente, en cuatro cifras. */
-function ResumenCliente({ cliente }: { cliente: Cliente }) {
+/**
+ * Resumen de noche (DESIGN.md §Páginas de detalle): la cartera del cliente y lo que debe. El saldo
+ * es la cifra que dirige la mirada (HU-15); los pagos por validar se cuentan en su propia tarjeta.
+ */
+function ResumenCliente({ cliente }: { cliente: ClienteDetalle }) {
   const polizas = usePolizas({ clienteId: cliente.id, pageSize: 50 }, cliente.tienePolizas);
-  const porValidar = usePagos({
-    page: 1,
-    pageSize: 1,
-    clienteId: cliente.id,
-    estado: 'REGISTRADO',
-  });
   const lista = polizas.data?.data ?? [];
   const vigentes = lista.filter((poliza) => poliza.estado === 'VIGENTE');
   const enMora = vigentes.filter((poliza) => poliza.enMora).length;
   const primaVigente = aMonto(
     vigentes.reduce((suma, poliza) => suma + aCentavos(poliza.primaTotal), 0),
+  );
+  const saldoPendiente = aMonto(
+    vigentes.reduce((suma, poliza) => suma + aCentavos(poliza.saldo), 0),
   );
   const avatar = avatarCliente(cliente);
   const cargando = cliente.tienePolizas && polizas.isLoading;
@@ -117,15 +139,19 @@ function ResumenCliente({ cliente }: { cliente: Cliente }) {
             </>
           )}
         </CifraNoche>
-        <CifraNoche termino="Prima vigente" destacada>
+        <CifraNoche termino="Prima vigente">
           {cargando ? (
             <Skeleton className="h-7 w-24 bg-sidebar-accent" />
           ) : (
             formatearMoneda(primaVigente)
           )}
         </CifraNoche>
-        <CifraNoche termino="Pagos por validar">
-          {porValidar.data ? porValidar.data.meta.total : '—'}
+        <CifraNoche termino="Saldo pendiente" destacada>
+          {cargando ? (
+            <Skeleton className="h-7 w-24 bg-sidebar-accent" />
+          ) : (
+            formatearMoneda(saldoPendiente)
+          )}
         </CifraNoche>
         <CifraNoche termino="En mora">
           {cargando ? (
@@ -144,7 +170,7 @@ function ResumenCliente({ cliente }: { cliente: Cliente }) {
   );
 }
 
-function Contacto({ cliente }: { cliente: Cliente }) {
+function Contacto({ cliente }: { cliente: ClienteDetalle }) {
   const filas: { icono: typeof Mail; termino: string; valor: ReactNode }[] = [
     {
       icono: Mail,
@@ -185,17 +211,18 @@ function Contacto({ cliente }: { cliente: Cliente }) {
       <CardContent>
         <dl className="grid gap-x-4 gap-y-3 sm:grid-cols-2">
           {filas.map(({ icono: Icono, termino, valor }) => (
-            <div key={termino} className="flex min-w-0 items-start gap-3">
-              <span
-                aria-hidden="true"
-                className="grid size-9 shrink-0 place-items-center rounded-md bg-secondary"
-              >
-                <Icono className="size-4" />
-              </span>
-              <div className="grid min-w-0 gap-0.5">
-                <dt className="text-caption text-muted-foreground">{termino}</dt>
-                <dd className="text-label font-semibold">{valor}</dd>
-              </div>
+            // El icono va absoluto: el grupo del <dl> solo puede contener dt y dd (axe).
+            <div key={termino} className="grid min-w-0 gap-0.5">
+              <dt className="relative pl-12 text-caption text-muted-foreground">
+                <span
+                  aria-hidden="true"
+                  className="absolute top-0 left-0 grid size-9 place-items-center rounded-md bg-secondary"
+                >
+                  <Icono className="size-4" />
+                </span>
+                {termino}
+              </dt>
+              <dd className="min-w-0 pl-12 text-label font-semibold">{valor}</dd>
             </div>
           ))}
         </dl>
@@ -204,7 +231,48 @@ function Contacto({ cliente }: { cliente: Cliente }) {
   );
 }
 
-function PolizasDelCliente({ cliente }: { cliente: Cliente }) {
+/**
+ * HU-05 (D3): la cuenta del portal con su estado. La acción de crearla vive en el encabezado,
+ * para no repetir el mismo botón dos veces en la vista.
+ */
+function CuentaDelCliente({ cliente, esAdmin }: { cliente: ClienteDetalle; esAdmin: boolean }) {
+  const cuenta = cliente.cuenta;
+
+  return (
+    <Card className="min-w-0">
+      <CardHeader className="flex-row flex-wrap items-center justify-between gap-2">
+        <CardTitle>Cuenta del portal</CardTitle>
+        <EstadoInsignia dominio="cuenta" estado={cuenta?.estado ?? 'SIN_CUENTA'} />
+      </CardHeader>
+      <CardContent className="grid gap-3">
+        {cuenta ? (
+          <p className="text-label">
+            Correo de acceso: <span className="break-all">{cuenta.email}</span>
+          </p>
+        ) : (
+          <p className="text-muted-foreground">
+            Todavía no tiene acceso al portal. Al crear la cuenta, el sistema genera una contraseña
+            temporal que el cliente debe cambiar en su primer ingreso.
+          </p>
+        )}
+        {cuenta?.estado === 'PENDIENTE_PRIMER_INGRESO' ? (
+          <p className="text-muted-foreground">
+            Tiene una contraseña temporal; debe cambiarla antes de usar el portal.
+          </p>
+        ) : null}
+        {!cuenta ? (
+          <p className="text-caption text-muted-foreground">
+            {esAdmin
+              ? 'Cree la cuenta con el botón «Crear cuenta» de arriba.'
+              : 'Solo el administrador puede crear la cuenta.'}
+          </p>
+        ) : null}
+      </CardContent>
+    </Card>
+  );
+}
+
+function PolizasDelCliente({ cliente }: { cliente: ClienteDetalle }) {
   const consulta = usePolizas({ clienteId: cliente.id, pageSize: 50 }, cliente.tienePolizas);
   const polizas = consulta.data?.data ?? [];
   const [vista, setVista] = useState<Poliza | null>(null);
@@ -259,12 +327,152 @@ function PolizasDelCliente({ cliente }: { cliente: Cliente }) {
   );
 }
 
-/** `/clientes/:id` (ADR-034): ficha del cliente con su cartera, sus pólizas, sus pagos y su contacto. */
+/** HU-10 (D7): los recibos del cliente, cada uno con su detalle y su versión imprimible. */
+function RecibosDelCliente({ cliente }: { cliente: ClienteDetalle }) {
+  const consulta = useRecibos({ page: 1, pageSize: 8, clienteId: cliente.id }, false);
+  const recibos: ReciboResumen[] = consulta.data?.data ?? [];
+
+  return (
+    <Card className="min-w-0">
+      <CardHeader className="flex-row flex-wrap items-baseline justify-between gap-2">
+        <CardTitle>Recibos</CardTitle>
+        <Link
+          viewTransition
+          to="/recibos"
+          className="inline-flex min-h-control items-center gap-1.5 text-label font-semibold text-link"
+        >
+          Ver en Recibos
+        </Link>
+      </CardHeader>
+      <CardContent>
+        {consulta.isLoading ? (
+          <EsqueletoTabla filas={3} />
+        ) : consulta.isError ? (
+          <AvisoError error={consulta.error} alReintentar={() => void consulta.refetch()} />
+        ) : recibos.length === 0 ? (
+          <AvisoVacio descripcion="Cada pago validado emite un recibo verificable.">
+            Sin recibos todavía
+          </AvisoVacio>
+        ) : (
+          <ul aria-label="Recibos del cliente" className="m-0 grid list-none gap-0.5 p-0">
+            {recibos.map((recibo, indice) => (
+              <li
+                key={recibo.id}
+                style={{ '--i': indice } as CSSProperties}
+                className="flex animate-fila escalonado items-center justify-between gap-3 rounded-md px-2 py-2 fila-interactiva"
+              >
+                <span className="grid min-w-0 gap-0.5">
+                  <Link
+                    viewTransition
+                    to={`/recibos/${recibo.id}`}
+                    className="cifra text-label font-semibold text-link underline underline-offset-3 hover:decoration-2"
+                  >
+                    {recibo.codigo}
+                  </Link>
+                  <span className="text-caption text-muted-foreground">
+                    Emitido el <span className="cifra">{formatearFecha(recibo.creadoEn)}</span>
+                  </span>
+                </span>
+                <span className="flex shrink-0 items-center gap-2">
+                  <EstadoInsignia dominio="recibo" estado={recibo.estado} />
+                  <Button
+                    asChild
+                    variant="quiet"
+                    size="icon"
+                    aria-label={`Ver e imprimir el recibo ${recibo.codigo}`}
+                  >
+                    <Link viewTransition to={`/recibos/${recibo.id}/imprimir`}>
+                      <Printer aria-hidden="true" />
+                    </Link>
+                  </Button>
+                </span>
+              </li>
+            ))}
+          </ul>
+        )}
+      </CardContent>
+    </Card>
+  );
+}
+
+/**
+ * HU-53 (D12): las solicitudes de este cliente y el alta desde su ficha. El API no filtra por
+ * cliente; el listado es corto y la ficha solo necesita las suyas.
+ */
+function SolicitudesDelTitular({
+  cliente,
+  alRegistrar,
+}: {
+  cliente: ClienteDetalle;
+  alRegistrar: () => void;
+}) {
+  const consulta = useSolicitudes();
+  // ponytail: el API no filtra por cliente; el listado es corto y la ficha solo necesita las suyas.
+  const solicitudes = (consulta.data?.data ?? []).filter(
+    (solicitud) => solicitud.clienteId === cliente.id,
+  );
+
+  return (
+    <Card className="min-w-0">
+      <CardHeader className="flex-row flex-wrap items-center justify-between gap-2">
+        <CardTitle className="flex items-center gap-2">
+          <span
+            aria-hidden="true"
+            className="grid size-9 place-items-center rounded-md bg-secondary text-foreground"
+          >
+            <FileText className="size-4" />
+          </span>
+          Solicitudes del titular
+        </CardTitle>
+        <div className="flex flex-wrap items-center gap-2">
+          <Link
+            viewTransition
+            to="/solicitudes-titular"
+            className="inline-flex min-h-control items-center text-label font-semibold text-link"
+          >
+            Ver todas
+          </Link>
+          <Button type="button" variant="secondary" onClick={alRegistrar}>
+            Registrar solicitud
+          </Button>
+        </div>
+      </CardHeader>
+      <CardContent>
+        {consulta.isLoading ? (
+          <EsqueletoTabla filas={1} />
+        ) : consulta.isError ? (
+          <AvisoError error={consulta.error} alReintentar={() => void consulta.refetch()} />
+        ) : solicitudes.length === 0 ? (
+          <AvisoVacio descripcion="Cuando el cliente pida acceder a sus datos, corregirlos o eliminarlos, la solicitud aparecerá aquí con el plazo para responderla.">
+            Sin solicitudes todavía
+          </AvisoVacio>
+        ) : (
+          <ul
+            aria-label="Solicitudes del titular"
+            className="m-0 list-none divide-y divide-border p-0"
+          >
+            {solicitudes.map((solicitud) => (
+              <FilaSolicitud key={solicitud.id} solicitud={solicitud} />
+            ))}
+          </ul>
+        )}
+      </CardContent>
+    </Card>
+  );
+}
+
+/**
+ * `/clientes/:id` (ADR-034 y HU-10): la ficha del cliente con su cartera, su cuenta, sus pólizas,
+ * sus pagos, sus recibos, sus solicitudes y su contacto.
+ */
 export function ClienteDetallePage() {
   const { id } = useParams<{ id: string }>();
   const consulta = useCliente(id);
   const cliente = consulta.data;
+  const esAdmin = useAuthStore((estado) => estado.usuario?.rol === 'ADMIN');
   const [editando, setEditando] = useState(false);
+  const [creandoCuenta, setCreandoCuenta] = useState(false);
+  const [registrandoSolicitud, setRegistrandoSolicitud] = useState(false);
 
   if (consulta.isLoading) {
     return (
@@ -284,6 +492,8 @@ export function ClienteDetallePage() {
       </div>
     );
   }
+
+  const puedeCrearCuenta = esAdmin && cliente.cuenta === null;
 
   return (
     <div className="grid gap-5">
@@ -306,6 +516,16 @@ export function ClienteDetallePage() {
         <div>
           <BotonVolver a="/clientes" />
         </div>
+        {puedeCrearCuenta ? (
+          <Button
+            type="button"
+            onClick={() => setCreandoCuenta(true)}
+            data-testid="boton-crear-cuenta"
+          >
+            <UserRoundPlus aria-hidden="true" />
+            Crear cuenta
+          </Button>
+        ) : null}
         <Button type="button" variant="secondary" onClick={() => setEditando(true)}>
           <Pencil aria-hidden="true" />
           Editar
@@ -330,10 +550,18 @@ export function ClienteDetallePage() {
 
       <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)]">
         <div className="grid min-w-0 gap-4">
+          <CuentaDelCliente cliente={cliente} esAdmin={esAdmin} />
           <PolizasDelCliente cliente={cliente} />
           <Contacto cliente={cliente} />
         </div>
-        <PagosRecientes clienteId={cliente.id} mostrarPoliza />
+        <div className="grid min-w-0 gap-4">
+          <PagosRecientes clienteId={cliente.id} mostrarPoliza />
+          <RecibosDelCliente cliente={cliente} />
+          <SolicitudesDelTitular
+            cliente={cliente}
+            alRegistrar={() => setRegistrandoSolicitud(true)}
+          />
+        </div>
       </div>
 
       <Dialog open={editando} onOpenChange={setEditando}>
@@ -352,6 +580,18 @@ export function ClienteDetallePage() {
           />
         </DialogContent>
       </Dialog>
+
+      <CrearCuentaDialog
+        cliente={cliente}
+        abierto={creandoCuenta}
+        alCambiarAbierto={setCreandoCuenta}
+      />
+
+      <RegistrarSolicitudDialog
+        cliente={cliente}
+        abierto={registrandoSolicitud}
+        alCambiarAbierto={setRegistrandoSolicitud}
+      />
     </div>
   );
 }

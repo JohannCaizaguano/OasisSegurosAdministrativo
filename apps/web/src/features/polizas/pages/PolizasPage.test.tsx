@@ -51,6 +51,7 @@ const POLIZA: Poliza = {
   ramo: 'Vehículos',
   ramoCodigo: 'VEHICULOS',
   primaTotal: '1500.50',
+  saldo: '518.40',
   cobertura: null,
   condiciones: null,
   fechaInicio: '2026-01-01',
@@ -144,7 +145,7 @@ beforeEach(() => {
   ramos.mockResolvedValue([RAMO]);
   listarClientes.mockResolvedValue(paginada([CLIENTE]));
   vi.mocked(polizasApi.cuotas).mockResolvedValue([]);
-  vi.mocked(clientesApi.obtener).mockResolvedValue(CLIENTE);
+  vi.mocked(clientesApi.obtener).mockResolvedValue({ ...CLIENTE, cuenta: null });
   vi.mocked(dashboardApi.indicadores).mockResolvedValue({
     polizas: { vigentes: 12, enMora: 2, primaVigente: '18400.00', clientesActivos: 9 },
   } as IndicadoresPersonal);
@@ -247,6 +248,14 @@ describe('PolizasPage', () => {
     expect(within(fila).getByText('Aseguradora del Pacífico C.A.')).toBeInTheDocument();
     expect(within(fila).getAllByText('$1.500,50')).toHaveLength(2);
     expect(within(fila).getAllByText(/Vence|Venció/)).toHaveLength(2);
+  });
+
+  it('muestra el saldo pendiente de la póliza en cifras tabulares (HU-15)', async () => {
+    montar();
+    const fila = (await screen.findByText('POL-0001')).closest('tr') as HTMLElement;
+
+    expect(within(fila).getByText('$518,40')).toHaveClass('cifra');
+    expect(within(fila).getByText(/Saldo \$518,40/)).toBeInTheDocument();
   });
 
   it('la identidad muestra las iniciales del cliente en un círculo', async () => {

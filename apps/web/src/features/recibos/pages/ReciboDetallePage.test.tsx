@@ -11,7 +11,13 @@ import { RECIBO_ID, reciboDetalle } from '../test-datos';
 import { ReciboDetallePage } from './ReciboDetallePage';
 
 vi.mock('../api', () => ({
-  recibosApi: { obtener: vi.fn(), reintentar: vi.fn(), ultimoReintento: vi.fn() },
+  recibosApi: {
+    obtener: vi.fn(),
+    reintentar: vi.fn(),
+    anular: vi.fn(),
+    ultimoReintento: vi.fn(),
+    quienAnulo: vi.fn(),
+  },
 }));
 vi.mock('sonner', () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
 
@@ -42,6 +48,7 @@ function montar() {
 beforeEach(() => {
   vi.clearAllMocks();
   vi.mocked(recibosApi.ultimoReintento).mockResolvedValue(null);
+  vi.mocked(recibosApi.quienAnulo).mockResolvedValue(null);
   iniciarSesion('ADMIN');
 });
 
@@ -100,6 +107,30 @@ describe('ReciboDetallePage — imprimible (HU-25)', () => {
       'href',
       `/recibos/${RECIBO_ID}/imprimir`,
     );
+  });
+});
+
+describe('ReciboDetallePage — anulación (HU-27)', () => {
+  it('muestra el motivo, la fecha y quién anuló', async () => {
+    obtener.mockResolvedValue(
+      reciboDetalle({
+        estado: 'ANULADO',
+        ancladoEn: null,
+        motivoAnulacion: 'Pago duplicado',
+        anuladoEn: '2026-12-02T16:00:00.000Z',
+      }),
+    );
+    vi.mocked(recibosApi.quienAnulo).mockResolvedValue({
+      usuarioEmail: 'admin@oasis.com',
+      creadoEn: '2026-12-02T16:00:00.000Z',
+    });
+    montar();
+
+    expect(await screen.findByText('Recibo anulado')).toBeInTheDocument();
+    expect(screen.getByText('Pago duplicado')).toBeInTheDocument();
+    expect(screen.getByTestId('fecha-anulacion')).toHaveTextContent('02/12/2026');
+    expect(await screen.findByText('admin@oasis.com')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Anular recibo' })).not.toBeInTheDocument();
   });
 });
 

@@ -1,4 +1,9 @@
-import type { ActualizarClienteInput, Cliente, CrearClienteInput } from '@oasis/shared';
+import type {
+  ActualizarClienteInput,
+  Cliente,
+  CrearClienteInput,
+  CrearCuentaClienteInput,
+} from '@oasis/shared';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
 
@@ -15,7 +20,13 @@ export function useClientes(filtros: FiltrosClientes = {}, habilitado = true) {
   });
 }
 
-/** Etiqueta de un cliente ya elegido fuera del combobox (p. ej. un filtro de la URL). */
+/**
+"
+        " * El cliente con su cuenta (D7): la ficha, y la etiqueta de un cliente ya elegido fuera del
+"
+        " * combobox (p. ej. un filtro de la URL).
+"
+        " */
 export function useCliente(id: string | undefined) {
   return useQuery({
     queryKey: ['clientes', 'detalle', id],
@@ -53,6 +64,18 @@ export function useDesactivarCliente() {
     mutationFn: (id: string) => clientesApi.desactivar(id),
     onSuccess: () => {
       toast.success('Cliente desactivado');
+      void queryClient.invalidateQueries({ queryKey: ['clientes'] });
+    },
+  });
+}
+
+/** HU-05 (D1): crea la cuenta del cliente y devuelve la contraseña temporal una sola vez. */
+export function useCrearCuentaCliente() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, datos }: { id: string; datos: CrearCuentaClienteInput }) =>
+      clientesApi.crearCuenta(id, datos),
+    onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: ['clientes'] });
     },
   });

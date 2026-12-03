@@ -1,4 +1,5 @@
 import type {
+  AnularReciboInput,
   EstadoRecibo,
   ReciboDetalle,
   ReciboImprimible,
@@ -10,25 +11,41 @@ import type {
 import { api } from '@/lib/api-client';
 import { construirQuery } from '@/lib/utils';
 
-export interface UltimoReintento {
+export interface RegistroAccionRecibo {
   usuarioEmail: string;
   creadoEn: string;
 }
 
 export const recibosApi = {
-  listar: (filtros: { page: number; pageSize: number; estado?: EstadoRecibo }) =>
-    api.get<RespuestaPaginada<ReciboResumen>>(`/recibos${construirQuery({ ...filtros })}`),
+  listar: (filtros: {
+    page: number;
+    pageSize: number;
+    estado?: EstadoRecibo;
+    /** HU-10 (D7): los recibos de la ficha del cliente. */
+    clienteId?: string;
+  }) => api.get<RespuestaPaginada<ReciboResumen>>(`/recibos${construirQuery({ ...filtros })}`),
   obtener: (id: string) => api.get<ReciboDetalle>(`/recibos/${id}`),
   imprimible: (id: string) => api.get<ReciboImprimible>(`/recibos/${id}/imprimible`),
   /** El API responde 404 si el recibo no es del cliente de la sesión. */
   miImprimible: (id: string) => api.get<ReciboImprimible>(`/mis-recibos/${id}/imprimible`),
   reintentar: (id: string) => api.post<ReciboDetalle>(`/recibos/${id}/reintentar`),
+  /** HU-27 (D17): solo el ADMIN anula y solo un recibo ANCLADO. */
+  anular: (id: string, datos: AnularReciboInput) =>
+    api.post<ReciboDetalle>(`/recibos/${id}/anular`, datos),
   /** D10: quién reintentó por última vez, leído de la bitácora (solo ADMIN). */
-  ultimoReintento: async (id: string): Promise<UltimoReintento | null> => {
-    const pagina = await api.get<RespuestaPaginada<RegistroBitacora>>(
-      `/bitacora${construirQuery({ page: 1, pageSize: 1, accion: 'REINTENTAR', entidad: 'Recibo', entidadId: id })}`,
-    );
-    const registro = pagina.data[0];
-    return registro ? { usuarioEmail: registro.usuarioEmail, creadoEn: registro.creadoEn } : null;
-  },
+  ultimoReintento: async (id: string): Promise<RegistroAccionRecibo | null> =>
+    leerAccion(id, 'REINTENTAR'),
+  /** D17: quién anuló el recibo, también de la bitácora (solo ADMIN). */
+  quienAnulo: async (id: string): Promise<RegistroAccionRecibo | null> => leerAccion(id, 'ANULAR'),
 };
+
+async function leerAccion(
+  id: string,
+  accion: 'REINTENTAR' | 'ANULAR',
+): Promise<RegistroAccionRecibo | null> {
+  const pagina = await api.get<RespuestaPaginada<RegistroBitacora>>(
+    `/bitacora${construirQuery({ page: 1, pageSize: 1, accion, entidad: 'Recibo', entidadId: id })}`,
+  );
+  const registro = pagina.data[0];
+  return registro ? { usuarioEmail: registro.usuarioEmail, creadoEn: registro.creadoEn } : null;
+}

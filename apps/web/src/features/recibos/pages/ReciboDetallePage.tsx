@@ -1,5 +1,5 @@
 import type { ReciboDetalle } from '@oasis/shared';
-import { ChevronDown, Printer, Receipt, RotateCcw } from 'lucide-react';
+import { Ban, ChevronDown, Printer, Receipt, RotateCcw } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { Link, useParams } from 'react-router-dom';
 
@@ -25,9 +25,10 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { useAuthStore } from '@/lib/auth-store';
 import { formatearFecha } from '@/lib/format';
 
+import { AnularReciboDialog } from '../components/AnularReciboDialog';
 import { LineaTiempoAnclaje } from '../components/LineaTiempoAnclaje';
 import { TarjetaVerificacion } from '../components/TarjetaVerificacion';
-import { useReintentarRecibo, useRecibo, useUltimoReintento } from '../hooks';
+import { useQuienAnulo, useReintentarRecibo, useRecibo, useUltimoReintento } from '../hooks';
 
 const RECIBOS = { a: '/recibos', texto: 'Recibos' };
 
@@ -106,6 +107,42 @@ function Reintento({ recibo }: { recibo: ReciboDetalle }) {
   );
 }
 
+function Anulacion({ recibo }: { recibo: ReciboDetalle }) {
+  const esAdmin = useAuthStore((estado) => estado.usuario?.rol === 'ADMIN');
+  const quien = useQuienAnulo(recibo.id, esAdmin);
+
+  return (
+    <Card className="min-w-0">
+      <CardHeader>
+        <CardTitle className="flex items-center gap-2">
+          <span
+            aria-hidden="true"
+            className="grid size-9 place-items-center rounded-md bg-estado-neutro-fondo text-estado-neutro"
+          >
+            <Ban className="size-4" />
+          </span>
+          Recibo anulado
+        </CardTitle>
+      </CardHeader>
+      <CardContent>
+        <dl className="grid gap-x-6 gap-y-3.5 sm:grid-cols-2">
+          <Dato termino="Motivo" ancho>
+            {recibo.motivoAnulacion ?? 'Sin motivo registrado'}
+          </Dato>
+          <Dato termino="Anulado el" testId="fecha-anulacion">
+            {formatearFecha(recibo.anuladoEn)}
+          </Dato>
+          {quien.data ? (
+            <Dato termino="Anulado por" testId="anulado-por">
+              {quien.data.usuarioEmail}
+            </Dato>
+          ) : null}
+        </dl>
+      </CardContent>
+    </Card>
+  );
+}
+
 export function ReciboDetallePage() {
   const { id } = useParams<{ id: string }>();
   const consulta = useRecibo(id);
@@ -150,6 +187,7 @@ export function ReciboDetallePage() {
         <div>
           <BotonVolver a="/recibos" />
         </div>
+        <AnularReciboDialog recibo={recibo} />
         <Button asChild variant="secondary">
           <Link viewTransition to={`/recibos/${recibo.id}/imprimir`}>
             <Printer aria-hidden="true" /> Imprimir
@@ -170,6 +208,8 @@ export function ReciboDetallePage() {
         </p>
         <EstadoInsignia dominio="recibo" estado={recibo.estado} data-testid="estado-recibo" />
       </header>
+
+      {recibo.estado === 'ANULADO' ? <Anulacion recibo={recibo} /> : null}
 
       <div className="grid gap-4 lg:grid-cols-[2fr_1fr]">
         <div className="grid min-w-0 content-start gap-4">

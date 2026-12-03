@@ -1,11 +1,16 @@
-import type { ReciboDetalle, ReciboImprimible, ReciboResumen } from '@oasis/shared';
-import { idUuidParamSchema, listarRecibosQuerySchema } from '@oasis/shared';
+import type {
+  AnularReciboInput,
+  ReciboDetalle,
+  ReciboImprimible,
+  ReciboResumen,
+} from '@oasis/shared';
+import { anularReciboSchema, idUuidParamSchema, listarRecibosQuerySchema } from '@oasis/shared';
 import { Controller, Get, HttpCode, HttpStatus, Inject, Post } from '@nestjs/common';
 import { ApiOperation, ApiTags } from '@nestjs/swagger';
 
 import { Auditar } from '../../../../common/auditoria/auditar.decorator';
-import { Roles } from '../../../../common/auth/decorators';
-import { ZodParam, ZodQuery } from '../../../../common/pipes/zod-validation.pipe';
+import { Roles, UsuarioActual, type UsuarioAutenticado } from '../../../../common/auth/decorators';
+import { ZodBody, ZodParam, ZodQuery } from '../../../../common/pipes/zod-validation.pipe';
 import { AnularReciboUseCase } from '../../application/use-cases/anular-recibo.use-case';
 import { ObtenerReciboImprimibleUseCase } from '../../application/use-cases/obtener-recibo-imprimible.use-case';
 import { ObtenerReciboUseCase } from '../../application/use-cases/obtener-recibo.use-case';
@@ -39,12 +44,14 @@ export class RecibosController {
       page: number;
       pageSize: number;
       estado?: Recibo['estado'];
+      clienteId?: string;
     },
   ) {
     const pagina = await this.recibos.listar({
       pagina: query.page,
       porPagina: query.pageSize,
       estado: query.estado,
+      clienteId: query.clienteId,
     });
     return {
       data: pagina.items.map((recibo) => this.aResumen(recibo)),
@@ -82,9 +89,18 @@ export class RecibosController {
   @Auditar('ANULAR', 'Recibo')
   @HttpCode(HttpStatus.OK)
   @Roles('ADMIN')
-  @ApiOperation({ summary: 'Anula un recibo (ADMIN)' })
-  async anular(@ZodParam(idUuidParamSchema) params: { id: string }): Promise<ReciboDetalle> {
-    return this.aDetalle(await this.anularRecibo.ejecutar(params.id));
+  @ApiOperation({ summary: 'Anula un recibo ANCLADO con su motivo (ADMIN, HU-27)' })
+  async anular(
+    @ZodParam(idUuidParamSchema) params: { id: string },
+    @ZodBody(anularReciboSchema) datos: AnularReciboInput,
+    @UsuarioActual() usuario: UsuarioAutenticado,
+  ): Promise<ReciboDetalle> {
+    return this.aDetalle(
+      await this.anularRecibo.ejecutar(params.id, {
+        motivo: datos.motivo,
+        anuladoPorId: usuario.id,
+      }),
+    );
   }
 
   private aResumen(recibo: Recibo): ReciboResumen {
@@ -113,6 +129,8 @@ export class RecibosController {
       contractAddress: recibo.contractAddress,
       intentos: recibo.intentos,
       ultimoError: recibo.ultimoError,
+      motivoAnulacion: recibo.motivoAnulacion,
+      anuladoEn: recibo.anuladoEn,
       explorerUrl: recibo.txHash ? `${this.cadena.explorerBaseUrl}/tx/${recibo.txHash}` : null,
     };
   }

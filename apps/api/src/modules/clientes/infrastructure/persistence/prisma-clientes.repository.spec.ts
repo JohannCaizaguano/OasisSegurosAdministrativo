@@ -3,7 +3,7 @@ import type { PrismaService } from '../../../../infrastructure/prisma/prisma.ser
 import { PrismaClientesRepository } from './prisma-clientes.repository';
 
 describe('PrismaClientesRepository', () => {
-  it('divide la búsqueda en palabras y exige que todas coincidan (D8)', async () => {
+  it('busca cada palabra normalizada contra la columna busqueda (D8)', async () => {
     const findMany = jest.fn().mockResolvedValue([]);
     const prisma = {
       cliente: { findMany, count: jest.fn().mockResolvedValue(0) },
@@ -11,27 +11,79 @@ describe('PrismaClientesRepository', () => {
     };
     const repositorio = new PrismaClientesRepository(prisma as unknown as PrismaService);
 
-    await repositorio.listar({ q: 'juan pérez', activo: true, pagina: 1, porPagina: 20 });
+    await repositorio.listar({ q: ' José  PÉREZ ', activo: true, pagina: 1, porPagina: 20 });
 
     const consulta = findMany.mock.calls[0][0] as {
-      where: { activo?: boolean; AND?: { OR: object[] }[] };
+      where: { activo?: boolean; AND?: object[] };
     };
     expect(consulta.where.activo).toBe(true);
-    expect(consulta.where.AND).toHaveLength(2);
-    for (const palabra of consulta.where.AND ?? []) {
-      expect(palabra.OR).toEqual([
-        { identificacion: { contains: expect.any(String), mode: 'insensitive' } },
-        { nombres: { contains: expect.any(String), mode: 'insensitive' } },
-        { apellidos: { contains: expect.any(String), mode: 'insensitive' } },
-        { razonSocial: { contains: expect.any(String), mode: 'insensitive' } },
-        { email: { contains: expect.any(String), mode: 'insensitive' } },
-      ]);
-    }
-    const palabras = (consulta.where.AND ?? []).map(
-      (condicion) =>
-        (condicion.OR[0] as { identificacion: { contains: string } }).identificacion.contains,
+    expect(consulta.where.AND).toEqual([
+      { busqueda: { contains: 'jose' } },
+      { busqueda: { contains: 'perez' } },
+    ]);
+  });
+
+  it('escribe la copia normalizada al crear (D8)', async () => {
+    const create = jest.fn().mockResolvedValue({
+      id: 'c1',
+      tipoPersona: 'NATURAL',
+      tipoIdentificacion: 'CEDULA',
+      identificacion: '1710034065',
+      nombres: 'Ana',
+      apellidos: 'Pérez',
+      razonSocial: null,
+      email: 'ana@example.com',
+      telefono: null,
+      activo: true,
+      createdAt: new Date(),
+      updatedAt: new Date(),
+    });
+    const repositorio = new PrismaClientesRepository({
+      cliente: { create },
+    } as unknown as PrismaService);
+
+    await repositorio.crear({
+      tipoIdentificacion: 'CEDULA',
+      identificacion: '1710034065',
+      nombres: 'Ana',
+      apellidos: 'Pérez',
+      email: 'ana@example.com',
+    });
+
+    expect(create.mock.calls[0][0].data.busqueda).toBe('ana perez 1710034065 ana@example.com');
+  });
+
+  it('editar el nombre actualiza busqueda (D8)', async () => {
+    const update = jest.fn().mockResolvedValue({
+      id: 'c1',
+      tipoPersona: 'NATURAL',
+      tipoIdentificacion: 'CEDULA',
+      identificacion: '1710034065',
+      nombres: 'Ana María',
+      apellidos: 'Pérez',
+      razonSocial: null,
+      email: 'ana@example.com',
+      telefono: null,
+      activo: true,
+      createdAt: new Date(),
+      updatedAt: new Date(),
+    });
+    const findUniqueOrThrow = jest.fn().mockResolvedValue({
+      nombres: 'Ana',
+      apellidos: 'Pérez',
+      razonSocial: null,
+      identificacion: '1710034065',
+      email: 'ana@example.com',
+    });
+    const repositorio = new PrismaClientesRepository({
+      cliente: { update, findUniqueOrThrow },
+    } as unknown as PrismaService);
+
+    await repositorio.actualizar('c1', { nombres: 'Ana María' });
+
+    expect(update.mock.calls[0][0].data.busqueda).toBe(
+      'ana maria perez 1710034065 ana@example.com',
     );
-    expect(palabras).toEqual(['juan', 'pérez']);
   });
 
   it('traduce el P2002 al crear en un 409 en el campo identificacion', async () => {
