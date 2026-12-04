@@ -2,7 +2,7 @@
 
 - **Estado**: aceptado
 - **Fecha**: 2026-10
-- **Sprint**: S8 (reutilizada en S9)
+- **Sprint**: versión posterior (HU-21, HU-41, HU-43 y HU-44 salieron del alcance en la replanificación del 04/12/2026)
 
 ## Contexto
 

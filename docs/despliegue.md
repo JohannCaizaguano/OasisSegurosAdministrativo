@@ -263,7 +263,7 @@ pnpm --filter @oasis/api exec tsx prisma/backfill-aplicaciones.ts
 
 ## 7. Día de la evaluación
 
-La evaluación de la HT-10 sigue el capítulo III del trabajo de titulación: escenarios E1 y E2, cinco
+La evaluación de la HT-10 (sprint 7) sigue el capítulo III del trabajo de titulación: escenarios E1 y E2, cinco
 repeticiones de cada uno en orden sorteado y medidas de ISO/IEC 25023:2016. El procedimiento
 completo y los scripts están en `infra/evaluacion/README.md`.
 
@@ -277,8 +277,10 @@ docker compose -f compose.prod.yaml -f compose.monitoring.yaml \
   -f infra/evaluacion/compose.evaluacion.yaml up -d
 ```
 
-Si la medición se hace en el stack de evaluación aparte que prevé el plan del S9 (D2), los mismos
-archivos se levantan con `-p oasis-eval` y el exportador recibe `--proyecto oasis-eval`.
+El plan del S7 (D15) mide en este mismo stack, antes de que Oasis cargue datos reales (S8): el piloto
+es el 05/12/2026, las diez repeticiones el 06 y el 07/12/2026 y el análisis el 08/12/2026. Si hubiera
+datos reales, la medición se haría en un stack aparte: los mismos archivos con `-p oasis-eval` y el
+exportador con `--proyecto oasis-eval`.
 
 ### 7.2 Repeticiones
 

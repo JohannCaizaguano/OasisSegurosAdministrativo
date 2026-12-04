@@ -1,4 +1,14 @@
-# Sprint S9 — Plan de implementación
+# Sprint S9 — Plan de implementación (retirado)
+
+> **Este sprint se retiró en la replanificación del 04/12/2026** (backlog v1.9): el proyecto pasa
+> a 8 sprints y cierra el 23/12/2026. El documento que sigue se conserva solo como referencia del
+> detalle técnico; **no se ejecuta**. Destino de cada elemento:
+>
+> - HT-10 Evaluación de la eficiencia de desempeño → [S7](sprint-s7-plan.md).
+> - HT-11 Capacitación y entrega → [S8](sprint-s8-plan.md).
+> - HU-47, HU-41, HU-46, HU-40 y HU-44 → versión posterior (HU-47, HU-46 y HU-40 son BAJA; HU-41 y
+>   HU-44, MEDIA, aceptadas por el Product Owner).
+> - Las incidencias de la aceptación se absorben en la holgura del S8.
 
 - **Historias:** HT-10 Evaluación de la eficiencia de desempeño (14 h), HU-47 Actualizar datos de
   contacto (3 h), HT-11 Capacitación y entrega (10 h), HU-41 Descargar recibo en PDF (5 h), HU-46

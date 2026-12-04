@@ -77,12 +77,14 @@ Las decisiones D1–D25 del plan no se reabrieron. Además:
    ventana modal queda para acciones cortas, formularios y vistas rápidas; toda página de detalle
    lleva Migas y «Volver». Cambia la «ventana modal» del ADR-031, que sigue vigente en lo demás.
 2. **HU-30 adelantada.** `/indicadores` y `/mis-indicadores` entraron con el inicio de Claroscuro v2
-   (ADR-033) aunque HU-30 es del S8: en el S8 se cierra contra sus criterios y se descuentan las
-   horas. Es el desvío de alcance más relevante del sprint.
+   (ADR-033) aunque HU-30 era del S8. Con la replanificación del 04/12/2026, HU-30 pasa a una
+   versión posterior: sus rutas quedan en la `v1.0.0`, pero la historia no se cierra contra sus
+   criterios. Es el desvío de alcance más relevante del sprint.
 3. **Backlog v1.8, no v1.6.** La tabla de cambios ya estaba en 1.7, así que la edición autorizada
    entró como 1.8: cinco historias nuevas de prioridad BAJA y sin sprint asignado (HU-54 dirección
    del cliente, HU-55 cargo del usuario, HU-56 estado de servicios y tareas programadas, HU-57
-   búsqueda global de pólizas y recibos, HU-58 exportar listas). No se implementan.
+   búsqueda global de pólizas y recibos, HU-58 exportar listas). No se implementan; con la
+   replanificación del 04/12/2026 pasan a una versión posterior.
 4. **Contraseña temporal por correo.** La contraseña se devuelve una sola vez en la respuesta y
    viaja en el correo `cuenta-creada`; sin correo, `correoEnviado: false` y la SPA avisa de
    entregarla por otro medio (D1).
@@ -148,24 +150,25 @@ Las 54 h son del backlog (D23). El trabajo de Claroscuro v2 no suma horas (D23 d
 
 ## 9. Deuda y fuera de alcance
 
-| Deuda                                                                               | Destino                           |
-| ----------------------------------------------------------------------------------- | --------------------------------- |
-| Sesiones abiertas y segundo factor (HU-52)                                          | S8                                |
-| Recuperar contraseña por correo (HU-31) y bloqueo tras 5 intentos                   | S7                                |
-| El API exige 8 caracteres de contraseña; la interfaz, 12                            | S7                                |
-| `enMora` en pólizas CANCELADA con cuotas vencidas                                   | S7                                |
-| `GET /pagos` del personal: índice compuesto `(poliza_id, estado)` si la tabla crece | Sin sprint                        |
-| `/mis-pagos/:id` y `/mis-recibos/:id` sin consumir en la SPA                        | S8 (HU-30/HU-47)                  |
-| Chunk de la SPA por encima del umbral de aviso                                      | Sin sprint                        |
-| `LineaTiempoAnclaje` no se usa en la pestaña Anclaje (exige un recibo concreto)     | S8                                |
-| Tres pruebas de formularios intermitentes bajo carga                                | Sin sprint                        |
-| Texto de la política v1.0 con «[a completar por Oasis]»                             | Autor/Oasis                       |
-| HU-54 a HU-58 del backlog v1.8                                                      | Por asignar en la replanificación |
-| Confirmación del Product Owner y aceptación en la revisión                          | Autor                             |
+| Deuda                                                                               | Destino                         |
+| ----------------------------------------------------------------------------------- | ------------------------------- |
+| Sesiones abiertas y segundo factor (HU-52)                                          | Versión posterior               |
+| Recuperar contraseña por correo (HU-31) y bloqueo tras 5 intentos                   | S8                              |
+| El API exige 8 caracteres de contraseña; la interfaz, 12                            | S8 (HU-31)                      |
+| `enMora` en pólizas CANCELADA con cuotas vencidas                                   | S8                              |
+| `GET /pagos` del personal: índice compuesto `(poliza_id, estado)` si la tabla crece | Sin sprint                      |
+| `/mis-pagos/:id` y `/mis-recibos/:id` sin consumir en la SPA                        | Versión posterior (HU-30/HU-47) |
+| Chunk de la SPA por encima del umbral de aviso                                      | Sin sprint                      |
+| `LineaTiempoAnclaje` no se usa en la pestaña Anclaje (exige un recibo concreto)     | Versión posterior               |
+| Tres pruebas de formularios intermitentes bajo carga                                | Sin sprint                      |
+| Texto de la política v1.0 con «[a completar por Oasis]»                             | Autor/Oasis                     |
+| HU-54 a HU-58 del backlog v1.8                                                      | Versión posterior               |
+| Confirmación del Product Owner y aceptación en la revisión                          | Autor (pasa al S7)              |
 
-Fuera de alcance, sin cambios: pago en línea con PayPhone (HU-48 y HU-49, retirados), PDF generado en
-el servidor (HU-41, S9), recordatorios de cuota (HU-40, S9), exportación de pagos (HU-21, S8) y
-catálogos administrables (HU-46, S9).
+Fuera de alcance: pago en línea con PayPhone (HU-48 y HU-49, retirados) y, desde la replanificación
+del 04/12/2026, el PDF generado en el servidor (HU-41), los recordatorios de cuota (HU-40), la
+exportación de pagos (HU-21) y los catálogos administrables (HU-46), que pasan a una versión
+posterior.
 
 ## 10. Acciones del autor
 
@@ -177,8 +180,9 @@ catálogos administrables (HU-46, S9).
 - [ ] Revisar las capturas del punto de control y dar el «aprobado».
 - [ ] Push de las dos ramas y abrir los dos PR; aceptación del Product Owner en la revisión.
 
-Sin lo anterior, el S7 queda bloqueado (R1): empezaría por HU-50, HU-31 y HU-17, que no necesitan
-servidor.
+Estas acciones pasan al S7 (replanificación del 04/12/2026), junto con HT-15.1 y las pruebas
+manuales de la sección 11. Sin el VPS y el dominio, el S7 queda bloqueado (R1): solo avanzan las
+herramientas locales de HT-05, HT-06 y HT-10, y la evaluación se retrasa.
 
 ## 11. Pruebas manuales
 
@@ -188,6 +192,8 @@ servidor.
 | Abrir los tres correos en Mailpit en vista móvil y de texto plano  | ✅ Revisados en las capturas del punto de control                                       |
 | Lector de pantalla en la política y en el asistente de importación | ⏳ Pendiente del autor; axe y los nombres accesibles están cubiertos por Playwright     |
 | Imprimir un recibo a PDF A4                                        | ⏳ Pendiente del autor (heredado del S5)                                                |
+
+Las pruebas pendientes pasan al S7 (replanificación del 04/12/2026).
 
 ## 12. Cómo verificar
 

@@ -2,7 +2,7 @@
 
 - **Estado**: aceptado
 - **Fecha**: 2026-10
-- **Sprint**: S7
+- **Sprint**: S8
 
 ## Contexto
 

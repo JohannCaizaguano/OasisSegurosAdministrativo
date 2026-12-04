@@ -71,7 +71,7 @@ leyendo varios archivos.
   `20261026000000_cobertura_ramos_s5` (D18) deja activos VIDA, ASISTENCIA_MEDICA, VEHICULOS,
   EQUIPOS_ELECTRONICOS, AEREO_DRONES y EQUIPOS_MAQUINARIA, y desactiva SALUD, INCENDIO y FIANZAS;
   las pólizas con esos ramos se conservan (RN-09) y el seed usa los mismos códigos. El catálogo se
-  administra en HU-46 (S9): hoy es de solo lectura.
+  administra en HU-46 (versión posterior): hoy es de solo lectura.
 - Ciclo de vida de la póliza (ADR-018): nace VIGENTE; `POST /polizas/:id/estado` solo acepta
   VIGENTE → VENCIDA o CANCELADA (ambos terminales) y queda en la bitácora como `CAMBIAR_ESTADO`;
   `PATCH /polizas/:id` solo edita pólizas VIGENTE y no admite `clienteId` ni `estado`; la prima no

@@ -1,8 +1,10 @@
 # Evaluación de la eficiencia de desempeño (HT-10)
 
 Herramientas para medir el SRPP con ISO/IEC 25023:2016 tal como lo define el capítulo III del
-trabajo de titulación (apartados 3.1.3 a 3.1.5). La evaluación se ejecuta en el sprint 9 sobre la
-versión `v1.0.0` en el VPS de pruebas, con datos sintéticos.
+trabajo de titulación (apartados 3.1.3 a 3.1.5). La evaluación se ejecuta en el sprint 7 sobre la
+versión `v1.0.0` en el VPS de pruebas, con datos sintéticos: piloto el 05/12/2026 (no se cuenta),
+diez repeticiones el 06 y el 07/12/2026 en el orden de `sortear_orden.py` y análisis el 08/12/2026.
+El entorno es el de la tabla 3-4 del trabajo de titulación (VPS OVHcloud, k6 en un equipo externo).
 
 | Archivo                     | Qué hace                                                                                      |
 | --------------------------- | --------------------------------------------------------------------------------------------- |

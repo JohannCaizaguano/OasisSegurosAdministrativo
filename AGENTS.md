@@ -10,7 +10,8 @@ Sistema de Registro de Pagos de Primas (SRPP) del bróker **Oasis Seguros** (Qui
 Ecuador): clientes, pólizas, cuotas y pagos; cada pago validado emite un recibo digital
 cuyo hash con sal se ancla en Polygon PoS (Amoy). Solo el personal y los clientes de Oasis
 usan el sistema, con inicio de sesión (ADR-015): el cliente consulta sus pólizas, verifica sus
-recibos y reporta con comprobante lo que pagó fuera del débito bancario (HU-17). Las aseguradoras
+recibos y, en una versión posterior, reportará con comprobante lo que pagó fuera del débito bancario
+(HU-17). Las aseguradoras
 cobran las primas y notifican los pagos (HU-50); el pago en línea con PayPhone (ADR-014) salió
 del alcance en el backlog v1.5 (HU-48 y HU-49). Las aseguradoras son datos, no usuarias.
 Es el proyecto de titulación de Ingeniería de Software de la ESPOCH: el código, la

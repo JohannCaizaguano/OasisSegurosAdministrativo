@@ -1,6 +1,6 @@
 # Historias de usuario y Product Backlog — SRPP (Oasis Seguros)
 
-> Fuente de verdad del alcance funcional y documento de requisitos del SRPP. Versión 1.7 (24/11/2026), transcrita del documento .docx entregado a Oasis Seguros. La ERS se retiró: las reglas de negocio (RN-xx) y la equivalencia de los RF-xx y RNF-xx que aún se citan en el repositorio están en `REGLAS_NEGOCIO.md`.
+> Fuente de verdad del alcance funcional y documento de requisitos del SRPP. Versión 1.9 (04/12/2026), transcrita del documento .docx entregado a Oasis Seguros. La ERS se retiró: las reglas de negocio (RN-xx) y la equivalencia de los RF-xx y RNF-xx que aún se citan en el repositorio están en `REGLAS_NEGOCIO.md`.
 
 Sistema de Registro de Pagos de Primas (SRPP) — Scrum con sprints de dos semanas
 
@@ -27,18 +27,19 @@ Documento elaborado en el marco del proyecto técnico de titulación de la Carre
 | 1.6 | 23/10/2026 | HT-10 alineada con la operacionalización del trabajo de titulación: escenarios E1 (5 usuarios virtuales) y E2 (20) sobre OP1 a OP4 y OP6, ocho medidas de ISO/IEC 25023:2016 (PTb-1-G a PTb-5-G y PRu-1-G a PRu-3-G), puntaje ponderado e hipótesis; requisitos RNF-01 a RNF-06 y RNF-44 (ERS v1.8); sin cambios en horas ni sprints | J. Caizaguano |
 | 1.7 | 24/11/2026 | Alineación con el trabajo de titulación: el Product Backlog y las historias de usuario pasan a ser el documento de requisitos y se retira la ERS (se elimina la columna Requisitos); Product Owner confirmado (José Khipo); definición de terminado con la verificación de tipos y las condiciones del contrato; HT-10 con las operaciones OP1 a OP6, los escenarios EC-xx y la hipótesis en E2; avance al cierre del S5 | J. Caizaguano |
 | 1.8 | 02/12/2026 | Cinco historias nuevas de prioridad BAJA para la replanificación, aprobadas al cerrar el S6: HU-54 dirección del cliente (EP-02), HU-55 cargo del usuario del personal (EP-01), HU-56 estado de los servicios y tareas programadas (EP-07), HU-57 búsqueda global de pólizas y recibos (EP-03) y HU-58 exportación de las listas de clientes, pólizas y cartera (EP-09); 72 elementos y 458 horas, ninguna de ellas con sprint asignado; el S6 cierra con la implementación del diseño final de la interfaz (HT-13) | J. Caizaguano |
+| 1.9 | 04/12/2026 | Replanificación de 9 a 8 sprints, con el Product Owner: el S7 pasa a «Liberación y evaluación» (HT-05, HT-06, HT-07 y HT-10) y el S8 a «Pagos notificados, aceptación y entrega» (HU-50, HU-31, HT-09, HT-08 y HT-11); se retira el S9 y el proyecto cierra el 23/12/2026; HU-17, HU-21, HU-30, HU-40, HU-46 y HU-47 (BAJA) y HU-41, HU-43, HU-44 y HU-52 (MEDIA, aceptadas por el Product Owner) pasan a una versión posterior, junto con HU-54 a HU-58; se planifican 57 elementos y 384 horas, con 430 horas de capacidad y 46 de holgura | J. Caizaguano |
 
 ## 1. INTRODUCCIÓN
 
-El Product Backlog del SRPP contiene 67 elementos: 51 historias de usuario y 16 historias técnicas, con un total de 436 horas estimadas, todas planificadas en los 9 sprints.
+El Product Backlog del SRPP contiene 72 elementos con un total de 458 horas estimadas. Esta entrega planifica 57 elementos y 384 horas en 8 sprints (el alcance original era de 67 elementos y 436 horas); los otros 15 elementos y 74 horas quedan para una versión posterior.
 
-- **Periodo: 9 sprints de dos semanas, del 7 de septiembre de 2026 al 8 de enero de 2027.**
-- **Capacidad: 50 horas por sprint de S1 a S3 y 56 horas desde S4 (25 y 28 horas por semana), también en las semanas con feriado (486 horas en total).**
-- **Holgura: 50 horas libres distribuidas en los sprints; las correcciones posteriores a las pruebas de aceptación (S8) se absorben en S9.**
+- **Periodo: 8 sprints de dos semanas, del 7 de septiembre de 2026 al 23 de diciembre de 2026 (cierre del proyecto).**
+- **Capacidad: 50 horas por sprint de S1 a S3 y 56 horas desde S4 (25 y 28 horas por semana), también en las semanas con feriado (430 horas en total).**
+- **Holgura: 46 horas libres distribuidas en los sprints; las correcciones posteriores a las pruebas de aceptación (S8) se absorben en la holgura del propio S8.**
 
 Al trabajar con Scrum, este Product Backlog y sus historias de usuario son el documento de requisitos del SRPP; no se mantiene una especificación de requisitos aparte. Los requisitos no funcionales se expresan como escenarios de calidad (EC-xx) del Documento de Arquitectura.
 
-Avance al 24 de noviembre de 2026: los sprints S1 a S5 están cerrados y el Product Owner aceptó el incremento de cada uno en su revisión; el S6 está en curso. Al cierre del S5 quedaban 200 horas del backlog, porque la HT-15 sigue pendiente.
+Avance al 4 de diciembre de 2026: los sprints S1 a S6 están cerrados (293 horas) y el S7 está en curso. Quedan 91 horas por entregar en el S7 y el S8, más las acciones del autor que los sprints S4 y S6 dejaron pendientes (HT-15.1 y la aceptación del Product Owner del S6, entre otras), que pasan al S7.
 
 ### 1.1. Roles del equipo Scrum
 
@@ -176,29 +177,29 @@ Product Backlog ordenado por sprint.
 | HU-29 | Consultar mis pólizas y pagos | EP-06 | ALTA | 9 | HU-05, HU-24 | S6 |
 | HU-39 | Notificar al cliente la validación o el rechazo del pago | EP-04 | MEDIA | 3 | HT-12, HU-18, HU-19 | S6 |
 | HT-05 | Contenerización con Docker | EP-07 | ALTA | 13 | HU-23 | S7 |
-| HU-50 | Registrar pagos notificados por la aseguradora | EP-04 | ALTA | 8 | HU-16, HU-18, HU-34 | S7 |
-| HU-31 | Recuperar contraseña por correo | EP-01 | MEDIA | 4 | HT-12 | S7 |
 | HT-06 | Despliegue en VPS con CI/CD | EP-07 | ALTA | 13 | HT-05 | S7 |
-| HU-17 | Reportar pago con comprobante | EP-04 | BAJA | 11 | HU-16, HU-03 | S7 |
-| HT-07 | Instrumentación y monitoreo | EP-08 | ALTA | 8 | HT-06 | S8 |
-| HT-08 | Endurecimiento de seguridad | EP-07 | ALTA | 9 | HT-06 | S8 |
-| HU-43 | Reporte de conciliación por aseguradora | EP-09 | MEDIA | 6 | HU-20 | S8 |
-| HU-52 | Proteger las cuentas del personal | EP-01 | MEDIA | 5 | HU-04, HT-12 | S8 |
+| HT-07 | Instrumentación y monitoreo | EP-08 | ALTA | 8 | HT-06 | S7 |
+| HT-10 | Evaluación de la eficiencia de desempeño | EP-08 | ALTA | 14 | HT-07 | S7 |
+| HU-50 | Registrar pagos notificados por la aseguradora | EP-04 | ALTA | 8 | HU-16, HU-18, HU-34 | S8 |
+| HU-31 | Recuperar contraseña por correo | EP-01 | MEDIA | 4 | HT-12 | S8 |
 | HT-09 | Pruebas de aceptación con Oasis Seguros | EP-08 | ALTA | 12 | HT-06 | S8 |
-| HU-21 | Exportar pagos a CSV | EP-04 | BAJA | 4 | HU-20 | S8 |
-| HU-30 | Panel de indicadores | EP-06 | BAJA | 6 | HU-20, HU-24 | S8 |
-| HT-10 | Evaluación de la eficiencia de desempeño | EP-08 | ALTA | 14 | HT-07 | S9 |
-| HU-47 | Actualizar datos de contacto | EP-06 | BAJA | 3 | HU-29 | S9 |
-| HT-11 | Capacitación y entrega del sistema | EP-08 | ALTA | 10 | HT-09 | S9 |
-| HU-41 | Descargar recibo en PDF | EP-05 | MEDIA | 5 | HU-25 | S9 |
-| HU-46 | Administrar catálogos | EP-03 | BAJA | 4 | HU-03 | S9 |
-| HU-40 | Recordatorio de vencimiento de cuota | EP-03 | BAJA | 3 | HT-12, HU-37 | S9 |
-| HU-44 | Reporte de cartera vencida | EP-09 | MEDIA | 5 | HU-38 | S9 |
-| HU-54 | Registrar la dirección del cliente | EP-02 | BAJA | 3 | HU-07 | por asignar en la replanificación |
-| HU-55 | Registrar el cargo del usuario del personal | EP-01 | BAJA | 2 | HU-04 | por asignar en la replanificación |
-| HU-56 | Consultar el estado de los servicios y las tareas programadas | EP-07 | BAJA | 6 | HT-07, HU-37, HU-42 | por asignar en la replanificación |
-| HU-57 | Buscar pólizas y recibos desde el buscador global | EP-03 | BAJA | 6 | HU-09, HU-14, HU-20 | por asignar en la replanificación |
-| HU-58 | Exportar las listas de clientes, pólizas y cartera | EP-09 | BAJA | 5 | HU-09, HU-14, HU-38, HU-21 | por asignar en la replanificación |
+| HT-08 | Endurecimiento de seguridad | EP-07 | ALTA | 9 | HT-06 | S8 |
+| HT-11 | Capacitación y entrega del sistema | EP-08 | ALTA | 10 | HT-09 | S8 |
+| HU-17 | Reportar pago con comprobante | EP-04 | BAJA | 11 | HU-16, HU-03 | Versión posterior |
+| HU-21 | Exportar pagos a CSV | EP-04 | BAJA | 4 | HU-20 | Versión posterior |
+| HU-30 | Panel de indicadores | EP-06 | BAJA | 6 | HU-20, HU-24 | Versión posterior |
+| HU-40 | Recordatorio de vencimiento de cuota | EP-03 | BAJA | 3 | HT-12, HU-37 | Versión posterior |
+| HU-46 | Administrar catálogos | EP-03 | BAJA | 4 | HU-03 | Versión posterior |
+| HU-47 | Actualizar datos de contacto | EP-06 | BAJA | 3 | HU-29 | Versión posterior |
+| HU-41 | Descargar recibo en PDF | EP-05 | MEDIA | 5 | HU-25 | Versión posterior |
+| HU-43 | Reporte de conciliación por aseguradora | EP-09 | MEDIA | 6 | HU-20 | Versión posterior |
+| HU-44 | Reporte de cartera vencida | EP-09 | MEDIA | 5 | HU-38 | Versión posterior |
+| HU-52 | Proteger las cuentas del personal | EP-01 | MEDIA | 5 | HU-04, HT-12 | Versión posterior |
+| HU-54 | Registrar la dirección del cliente | EP-02 | BAJA | 3 | HU-07 | Versión posterior |
+| HU-55 | Registrar el cargo del usuario del personal | EP-01 | BAJA | 2 | HU-04 | Versión posterior |
+| HU-56 | Consultar el estado de los servicios y las tareas programadas | EP-07 | BAJA | 6 | HT-07, HU-37, HU-42 | Versión posterior |
+| HU-57 | Buscar pólizas y recibos desde el buscador global | EP-03 | BAJA | 6 | HU-09, HU-14, HU-20 | Versión posterior |
+| HU-58 | Exportar las listas de clientes, pólizas y cartera | EP-09 | BAJA | 5 | HU-09, HU-14, HU-38, HU-21 | Versión posterior |
 
 ## 5. HISTORIAS DE USUARIO
 
@@ -1095,10 +1096,12 @@ Historias agrupadas por épica.
 ## 6. SPRINT BACKLOG POR SPRINT
 
 - Cada sprint dura dos semanas, de lunes a viernes de la semana siguiente.
-- Capacidad: 50 horas por sprint de S1 a S3 y 56 horas desde S4. Los sprints con feriado (S5 por el 02 y 03 de noviembre, S8 por el 25 de diciembre y S9 por el 01 de enero) conservan la capacidad completa porque el desarrollador también trabaja esos días.
+- Capacidad: 50 horas por sprint de S1 a S3 y 56 horas desde S4. Los sprints con feriado (S5 por el 02 y 03 de noviembre y S8 por el 25 de diciembre) conservan la capacidad completa porque el desarrollador también trabaja esos días.
 - La segunda semana del Sprint 3 se dedica a implementar el sistema de diseño aprobado (HT-13).
-- No hay un sprint de reserva: las correcciones posteriores a las pruebas de aceptación (S8) se absorben en la holgura de S9.
-- Estado al 24 de noviembre de 2026: S1 a S5 cerrados (S5 terminó el 12/11/2026) y S6 en curso. En la planificación del S6, el Product Owner priorizó la implementación del diseño final de la interfaz (Claroscuro v2).
+- No hay un sprint de reserva: las correcciones posteriores a las pruebas de aceptación (S8) se absorben en la holgura del propio S8. El proyecto cierra el 23 de diciembre de 2026.
+- Estado al 4 de diciembre de 2026: S1 a S6 cerrados (S6 terminó el 27/11/2026) y S7 en curso. En la planificación del S6, el Product Owner priorizó la implementación del diseño final de la interfaz (Claroscuro v2).
+- Replanificación del 4 de diciembre de 2026 (versión 1.9): se retira el S9 y se difieren primero las historias de prioridad BAJA y se renegocian con el Product Owner las de prioridad MEDIA, según la regla del plan para los riesgos «fecha de cierre sin margen» y «desvío acumulado». Es la segunda materialización del riesgo R5 (la primera fue el 07/10/2026).
+- La versión 1.0.0 es lo que hay en la rama principal al cerrar el S6 y es la versión que evalúa HT-10; lo que entrega el S8 sale como 1.1.0. Los pendientes de los sprints S4 y S6 que son acciones del autor pasan al S7.
 
 **Tabla 6-1: Asignación de historias a los sprints de dos semanas**
 
@@ -1110,7 +1113,7 @@ Historias agrupadas por épica.
 | S4 | 19/10/2026<br>30/10/2026 | Plan de cuotas; registro, validación y rechazo de pagos; seguridad de la cadena de suministro; emisión y anclaje de recibos en Polygon; seguridad del contrato y de la cuenta operadora | HU-16, HU-18, HU-19, HU-35, HU-37, HT-14, HU-22, HU-23, HU-42, HT-15 | 54 / 56 |
 | S5 | 02/11/2026<br>13/11/2026 | Estado de anclaje, recibo imprimible, reintento de recibos y procedimientos de protección de datos; verificación de recibos, pagos aplicados a cuotas, listado de pagos, seguimiento de cuotas y cobertura de la póliza (sprint con feriados) | HU-24, HU-25, HU-26, HT-16, HU-28, HU-36, HU-20, HU-38, HU-51 | 43 / 56 |
 | S6 | 16/11/2026<br>27/11/2026 | Cuentas de cliente, importación de la cartera y solicitudes del titular de datos; portal del cliente, correos y anulación de recibos | HU-05, HU-10, HU-15, HU-33, HU-34, HU-53, HT-12, HU-27, HU-29, HU-39 | 54 / 56 |
-| S7 | 30/11/2026<br>11/12/2026 | Contenerización, pagos notificados por las aseguradoras y recuperación de contraseña; despliegue en el servidor y reporte de pagos con comprobante | HT-05, HU-50, HU-31, HT-06, HU-17 | 49 / 56 |
-| S8 | 14/12/2026<br>25/12/2026 | Monitoreo, seguridad, reportes de conciliación y protección de las cuentas del personal; pruebas de aceptación, exportación de pagos a CSV y panel de indicadores (sprint con feriado) | HT-07, HT-08, HU-43, HU-52, HT-09, HU-21, HU-30 | 50 / 56 |
-| S9 | 28/12/2026<br>08/01/2027 | Pruebas de rendimiento y actualización de datos de contacto; capacitación, entrega y cierre del proyecto; recibo PDF, catálogos, recordatorio de cuotas y cartera vencida (sprint con feriado) | HT-10, HU-47, HT-11, HU-41, HU-46, HU-40, HU-44 | 44 / 56 |
+| S7 | 30/11/2026<br>11/12/2026 | Liberación y evaluación: contenerización, despliegue en el servidor con CI/CD, monitoreo y evaluación de la eficiencia de desempeño de la versión 1.0.0 | HT-05, HT-06, HT-07, HT-10 | 48 / 56 |
+| S8 | 14/12/2026<br>25/12/2026 | Pagos notificados, aceptación y entrega: pagos notificados por las aseguradoras, recuperación de contraseña, pruebas de aceptación, endurecimiento de seguridad, capacitación y entrega; cierre del proyecto el 23/12/2026 (sprint con feriado; versión 1.1.0) | HU-50, HU-31, HT-09, HT-08, HT-11 | 43 / 56 |
+| Versión posterior | Sin fecha | Historias diferidas con la aceptación del Product Owner: reporte de pagos con comprobante, exportación de pagos, panel de indicadores, recordatorio de cuotas, catálogos, datos de contacto, recibo PDF, reportes de conciliación y de cartera vencida, protección de las cuentas del personal y las historias HU-54 a HU-58 | HU-17, HU-21, HU-30, HU-40, HU-46, HU-47, HU-41, HU-43, HU-44, HU-52, HU-54, HU-55, HU-56, HU-57, HU-58 | 74 h (15 elementos) |
 
