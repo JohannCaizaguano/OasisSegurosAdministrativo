@@ -1,2 +1,9 @@
 # Falso positivo: marcador "genera-un-secreto-de-32-bytes-hex" de .env.example (HT-14, revisado 25/10/2026).
 0c3317596de4bc554e4e78588d147cc43da52be4:.env.example:generic-api-key:40
+# Falso positivo: contraseña de una cuenta creada por la propia e2e de Playwright (revisado 03/12/2026).
+815d805c4921af48fb9ae29d4bda20a3bf701a9e:apps/web/e2e/personal.spec.ts:generic-api-key:57
+# Falso positivo: marcador "genera-otro-secreto…" de .env.example (revisado 03/12/2026).
+946cacbf491aca8a08b6a2728453a47f786063d0:.env.example:generic-api-key:50
+# Falso positivo: nombres de variables (-e EMAIL -e PASSWORD) del comando k6 en despliegue.md.
+946cacbf491aca8a08b6a2728453a47f786063d0:docs/despliegue.md:generic-api-key:269
+4f53ced7819d3a75db61e499d76bfd3baab843d6:docs/despliegue.md:generic-api-key:269
