@@ -78,15 +78,17 @@ test('al recargar con ?polizaId= o ?clienteId= los combobox muestran la etiqueta
 
   await page.goto(`/pagos?polizaId=${poliza.id}`);
   await esperarCarga(page);
-  await expect(page.getByRole('combobox', { name: 'Póliza' })).toHaveValue(poliza.numero);
+  await expect(page.getByRole('combobox', { name: 'Póliza', exact: true })).toHaveValue(
+    poliza.numero,
+  );
 
   await page.goto(`/pagos?clienteId=${poliza.clienteId}`);
   await esperarCarga(page);
-  await expect(page.getByRole('combobox', { name: 'Cliente' })).toHaveValue(nombre);
+  await expect(page.getByRole('combobox', { name: 'Cliente', exact: true })).toHaveValue(nombre);
 
   await page.goto(`/cartera?clienteId=${poliza.clienteId}`);
   await esperarCarga(page);
-  await expect(page.getByRole('combobox', { name: 'Cliente' })).toHaveValue(nombre);
+  await expect(page.getByRole('combobox', { name: 'Cliente', exact: true })).toHaveValue(nombre);
 });
 
 test('el filtro de Pagos encuentra una póliza CANCELADA y el formulario no la ofrece (RN-01)', async ({
@@ -104,7 +106,7 @@ test('el filtro de Pagos encuentra una póliza CANCELADA y el formulario no la o
   await page.goto('/pagos');
   await esperarCarga(page);
 
-  const filtro = page.getByRole('combobox', { name: 'Póliza' });
+  const filtro = page.getByRole('combobox', { name: 'Póliza', exact: true });
   await filtro.fill(poliza.numero);
   const lista = page.getByRole('listbox', { name: 'Pólizas' });
   const opcion = lista.getByRole('option', { name: new RegExp(poliza.numero) });
@@ -114,11 +116,11 @@ test('el filtro de Pagos encuentra una póliza CANCELADA y el formulario no la o
   await expect(page).toHaveURL(new RegExp(`polizaId=${poliza.id}`));
   await expect(filtro).toHaveValue(poliza.numero);
   await esperarCarga(page);
-  await expect(page.getByText(referencia)).toBeVisible();
+  await expect(page.getByText(referencia, { exact: true })).toBeVisible();
 
   await page.getByTestId('boton-nuevo-pago').click();
   const dialogo = page.getByRole('dialog', { name: 'Registrar pago' });
-  const enFormulario = dialogo.getByRole('combobox', { name: 'Póliza' });
+  const enFormulario = dialogo.getByRole('combobox', { name: 'Póliza', exact: true });
   await enFormulario.fill(poliza.numero);
   await expect(dialogo.getByRole('listbox', { name: 'Pólizas vigentes' })).toBeVisible();
   await expect(dialogo.getByText('Sin resultados')).toBeVisible();
@@ -139,8 +141,8 @@ test('«Limpiar filtros» y la X de los combobox vacían la URL y la etiqueta', 
   await page.goto(`/pagos?polizaId=${poliza.id}&clienteId=${poliza.clienteId}`);
   await esperarCarga(page);
 
-  const polizaDePagos = page.getByRole('combobox', { name: 'Póliza' });
-  const clienteDePagos = page.getByRole('combobox', { name: 'Cliente' });
+  const polizaDePagos = page.getByRole('combobox', { name: 'Póliza', exact: true });
+  const clienteDePagos = page.getByRole('combobox', { name: 'Cliente', exact: true });
   await expect(polizaDePagos).toHaveValue(poliza.numero);
   await expect(clienteDePagos).toHaveValue(nombre);
 
@@ -154,15 +156,15 @@ test('«Limpiar filtros» y la X de los combobox vacían la URL y la etiqueta', 
   await expect(page.getByTestId('filtro-poliza-pagos-quitar')).toBeVisible();
   await page.getByTestId('filtro-poliza-pagos-quitar').click();
   await expect(page).not.toHaveURL(/polizaId/);
-  await expect(page.getByRole('combobox', { name: 'Póliza' })).toHaveValue('');
+  await expect(page.getByRole('combobox', { name: 'Póliza', exact: true })).toHaveValue('');
   await page.getByTestId('filtro-cliente-pagos-quitar').click();
   await expect(page).toHaveURL(/\/pagos$/);
-  await expect(page.getByRole('combobox', { name: 'Cliente' })).toHaveValue('');
+  await expect(page.getByRole('combobox', { name: 'Cliente', exact: true })).toHaveValue('');
 
   await page.goto(`/cartera?clienteId=${poliza.clienteId}`);
   await esperarCarga(page);
-  await expect(page.getByRole('combobox', { name: 'Cliente' })).toHaveValue(nombre);
+  await expect(page.getByRole('combobox', { name: 'Cliente', exact: true })).toHaveValue(nombre);
   await page.getByTestId('filtro-cliente-cartera-quitar').click();
   await expect(page).toHaveURL(/\/cartera$/);
-  await expect(page.getByRole('combobox', { name: 'Cliente' })).toHaveValue('');
+  await expect(page.getByRole('combobox', { name: 'Cliente', exact: true })).toHaveValue('');
 });

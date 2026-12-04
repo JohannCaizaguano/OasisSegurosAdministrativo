@@ -8,19 +8,21 @@
 
 HT-12 pide un servicio de correo con adaptador SMTP (Nodemailer), envío desde una cola con
 reintentos e identidad visual de Oasis. Lo usan HU-05 (cuenta creada, con la contraseña temporal),
-HU-39 (validación y rechazo), HU-31 (recuperación),
-HU-52 (avisos de seguridad), HU-40 (recordatorios) y HU-47 (cambio de correo). Ningún envío debe
-retrasar la respuesta al usuario.
+HU-39 (validación y rechazo), HU-31 (recuperación), HU-52 (avisos de seguridad), HU-40
+(recordatorios) y HU-47 (cambio de correo). Ningún envío debe retrasar la respuesta al usuario.
 
 ## Decisión
 
 - **Cola `notificaciones`.** El API encola `{ plantilla, para, datos }` después del commit; el worker
-  renderiza y envía con concurrencia 5, 5 intentos y espera exponencial desde 30 s. Si encolar
-  falla, se registra el error y la respuesta sigue siendo exitosa.
+  renderiza y envía con concurrencia 5, 5 intentos y espera exponencial desde 30 s. Los trabajos
+  completados se eliminan (`removeOnComplete`) y los fallidos se conservan 7 días (`removeOnFail`).
+  Si encolar falla, se registra el error y la respuesta sigue siendo 200.
 - **Puerto y adaptador.** `NotificacionesPort` con un adaptador Nodemailer SMTP; las credenciales
   (`SMTP_*`) y `APP_PUBLIC_URL` existen solo en el entorno del worker.
-- **Plantillas** como funciones puras que devuelven asunto, HTML con estilos en línea y texto plano,
-  con escape de todos los valores y el isologo servido desde la SPA.
+- **Plantillas** `cuenta-creada`, `pago-validado` y `pago-rechazado`: funciones puras que devuelven
+  asunto, HTML con estilos en línea y texto plano, con escape de todos los valores, un layout común
+  (lienzo arena, encabezado de noche, botón dorado con texto en tinta, tablas en línea y pie con el
+  aviso legal y el contacto) y el isologo servido desde la SPA.
 - **Proveedores.** Mailpit en desarrollo; Brevo por SMTP en producción, con SPF, DKIM y DMARC. El
   código no depende del proveedor.
 

@@ -39,7 +39,7 @@ export function TableRow({ className, ...props }: HTMLAttributes<HTMLTableRowEle
   return (
     <tr
       className={cn(
-        '[tbody>&]:border-t [tbody>&]:hover:bg-secondary/60',
+        'transition-colors duration-150 [tbody>&]:border-t [tbody>&]:hover:bg-background',
         className,
       )}
       {...props}

@@ -189,7 +189,7 @@ components:
 
 # Design System: SRPP Oasis Seguros · Claroscuro
 
-> **Estado del documento.** Es el diseño final aprobado el 05/11/2026 ([ADR-030](../../docs/adr/ADR-030-colores-alineados-con-la-landing.md) y [ADR-031](../../docs/adr/ADR-031-diseno-final-claroscuro-v2.md)): paleta de la landing, botón principal en tinta y los patrones de lista, ventana modal, cuenta y sistema del prototipo. **La SPA todavía implementa la versión anterior**; la fase de diseño del S5 la lleva a este documento. Hasta entonces, el código existente se rige por los tokens de `src/index.css`. El inventario de lo que falta está en [`docs/diseno/README.md`](../../docs/diseno/README.md).
+> **Estado del documento.** Es el diseño final aprobado el 05/11/2026 ([ADR-030](../../docs/adr/ADR-030-colores-alineados-con-la-landing.md) y [ADR-031](../../docs/adr/ADR-031-diseno-final-claroscuro-v2.md)): paleta de la landing, botón principal en tinta y los patrones de lista y de detalle, las ventanas, la cuenta y el sistema del prototipo. El 30/11/2026 el autor pidió **amplificar** Claroscuro v2 sin cambiar de mundo ([ADR-033](../../docs/adr/ADR-033-amplificacion-claroscuro-v2.md)): movimiento con transiciones de vista, navegación del personal en el teléfono con barra inferior, buscador con accesos rápidos e inicio con indicadores reales; este documento ya lo describe. El 02/12/2026 el autor separó las páginas de detalle de las ventanas ([ADR-034](../../docs/adr/ADR-034-paginas-de-detalle-y-ventanas.md)): cliente, póliza, pago y recibo tienen página propia y la ventana queda para las acciones cortas, los formularios y las vistas rápidas. La SPA está implementada con este diseño desde el S6 y `src/index.css` lleva estos tokens.
 
 ## Overview
 
@@ -276,11 +276,11 @@ Cinco parejas texto/fondo, todas ≥ 5,2:1: éxito (validado, pagada, vigente, v
 - **Mesa de validación:** dos paneles; el documento (comprobante o notificación de la aseguradora) a la izquierda y la decisión a la derecha, con las acciones al pie.
 - **Portal (teléfono):** una columna con padding de 16px, cuerpo de 16px, barra inferior de 4 pestañas (Inicio, Pólizas, Recibos, Cuenta) y un pie fijo con la acción principal del paso.
 - **Ingreso:** fotografía del oasis a la izquierda (o arriba en el teléfono) con el isologo, el título y el subtítulo centrados, y el formulario de 480px como máximo sobre el lienzo.
-- **Puntos de quiebre:** a 760px el riel pasa a ser una barra superior horizontal con desplazamiento, la cabecera deja de ser fija y las listas ocultan sus columnas secundarias (contacto, ramo, prima); a 980px se oculta también la aseguradora; a 480px el portal ocupa toda la pantalla y la guía del prototipo se oculta. Sin desplazamiento horizontal desde 360px.
+- **Puntos de quiebre:** bajo 760px el riel se oculta y el personal navega con la **barra inferior** (ver Navigation), la cabecera se compacta a 56px y sigue fija, las franjas de cifras pasan a una fila con desplazamiento, los filtros (salvo el buscador) se pliegan en una hoja inferior, las filas de lista se vuelven tarjetas y las listas ocultan sus columnas secundarias (contacto, ramo, prima); a 980px se oculta también la aseguradora; a 480px el portal ocupa toda la pantalla y la guía del prototipo se oculta. Sin desplazamiento horizontal desde 360px.
 
 ### Named Rules
 
-**The Task First Rule.** El inicio del personal abre con lo que hay que hacer (por validar, vence esta semana) y el del cliente con lo urgente (cuota vencida, pago en validación); los gráficos decorativos no tienen lugar.
+**The Task First Rule.** El inicio del personal abre con lo que hay que hacer (por validar, vence esta semana) y el del cliente con lo urgente (cuota vencida, pago en validación). Un gráfico entra solo si responde una pregunta de trabajo con datos reales (cuánto se cobró, cuánto está vencido, dónde está la prima) y lleva a la lista que lo compone; los gráficos decorativos no tienen lugar.
 
 ## Elevation & Depth
 
@@ -337,13 +337,17 @@ Esquinas suaves y contenidas: 6px en elementos pequeños (fecha, botón «Mostra
 
 ### Navigation
 
-- **Riel del personal:** noche, 92px, isologo arriba, ítems de 56px con icono de 22px en arena tenue y etiqueta de 12px. El ítem activo usa la noche alta con texto e icono en oro, sin filos laterales. La insignia de pendientes es una píldora dorada. El orden es Inicio, Clientes, Pólizas, Pagos, Cartera, Recibos, Reportes y, para el administrador, Admin.; «Registrar pago» ya no es un destino del riel: vive como bloque de Inicio y como botón de Pagos. El usuario no vive en el riel sino en la cabecera.
-- **Barra inferior del teléfono:** papel con un hilo superior, 4 pestañas con icono de 22px y etiqueta de 12px; la activa va en café de enlace y 700.
-- **Migas de pan:** «Pagos / Mesa de validación», con el tramo anterior como enlace.
+- **Riel del personal:** noche, 92px, isologo arriba, ítems de 56px con icono de 22px en arena tenue y etiqueta de 12px. El ítem activo usa la noche alta con texto e icono en oro, sin filos laterales. La insignia de pendientes es una píldora dorada. El orden es Inicio, Clientes, Pólizas, Pagos, Cartera, Solicitudes, Recibos, Reportes y, para el administrador, Admin.; «Registrar pago» ya no es un destino del riel: vive como bloque de Inicio y como botón de Pagos. «Verificar recibo» no es un destino: el verificador vive en el detalle del recibo y en la URL del QR (`/recibos/verificar/:codigo`); `/recibos/verificar` sin código vuelve a Recibos. Aseguradoras, Usuarios y Bitácora pasan al hub **Admin.**, con pestañas. El usuario no vive en el riel sino en la cabecera.
+- **Riel expandible:** desde 1280px nace expandido a 248px (isologo con «Oasis Seguros» y «Panel administrativo», ítems de 44px con icono de 20px y etiqueta de 14px agrupados en Operación, Documentos y, para el administrador, Administración; al pie la tarjeta de la cuenta y «Contraer menú»); entre 760 y 1279px queda contraído en 92px. La elección se recuerda en el navegador y el ancho cambia en 250ms con la curva de cajón. La cuenta del personal vive al pie del riel en escritorio y en la cabecera en el teléfono.
+- **Indicador deslizante:** el fondo del ítem activo (riel y barras inferiores) es un único elemento detrás del icono y del texto que se desliza con una transición CSS de 300ms; nunca se dibuja encima del contenido. Durante la transición de vista la navegación se muestra en vivo, sin fundido.
+- **Barra inferior del personal (bajo 760px):** papel con un hilo superior y el área segura del sistema; cinco destinos al alcance del pulgar: Inicio, Pagos (con la píldora de por validar en **tinta con texto blanco**: el oro no va sobre papel), Pólizas, Cartera y **Más**. El activo lleva su icono dentro de una píldora de 56×32px en arena hundida y la etiqueta en 700.
+- **Hoja «Más»:** hoja inferior con asa que sube desde el borde: mosaicos de dos columnas (Clientes, Recibos, Solicitudes y, para el administrador, Admin.) y el bloque de la cuenta (avatar, nombre, rol en palabras, «Cambiar contraseña» y «Cerrar sesión» en rojo). «Más» se marca activo cuando la vista actual vive en la hoja.
+- **Barra inferior del portal:** papel con un hilo superior, 4 pestañas con icono de 22px y etiqueta de 12px; la activa lleva la píldora deslizante tras el icono y la etiqueta en tinta y 700. Desde 760px es una fila de pestañas con un subrayado de 2px en tinta bajo la activa.
+- **Migas de pan:** «Pagos / Mesa de validación», con el tramo anterior como enlace. La página de detalle añade «Volver» a su lado (ver «Volver»).
 
 ### Cabecera del personal
 
-Una línea sobre el lienzo, fija al desplazarse en escritorio: a la izquierda el **buscador global** de 44px (campo con lupa y la tecla `/` como atajo; busca clientes, pólizas y recibos y los agrupa en una lista desplegable de hasta cuatro por grupo); a la derecha la **campana de avisos** (círculo de 44px con punto de error si hay algo pendiente; el menú lista pagos por validar, cuotas vencidas y, para el administrador, recibos que requieren atención y saldo bajo) y el **menú de usuario** (avatar de 40px, nombre y rol; abre «Mi cuenta», «Qué cambia en el diseño final» solo en el prototipo y «Cerrar sesión» en rojo). El nombre y el rol salen de la sesión; nunca se escriben en el componente. Los menús son tarjetas de papel con la sombra flotante, entran con un escalado de .96 en 200ms, se cierran con Esc o con un clic fuera y devuelven el foco a su botón.
+Una línea sobre el lienzo, fija al desplazarse: a la izquierda el **buscador global** de 44px («Buscar cliente o ir a…», con `/` y `Ctrl K`/`⌘K` como atajos; busca clientes y, con el campo vacío, ofrece **Accesos rápidos** en la misma lista: pagos por validar, registrar pago, nueva póliza, cartera vencida y verificar recibo). En el teléfono la cabecera mide 56px: isologo de 36px, un botón «Buscar» que abre el buscador en un diálogo arriba, la campana y el avatar; a la derecha la **campana de avisos** (círculo de 44px con punto de error si hay algo pendiente; el menú lista pagos por validar, cuotas vencidas y, para el administrador, recibos que requieren atención y saldo bajo) y el **menú de usuario** (avatar de 40px en tinta, porque el oro no va sobre el lienzo; nombre y rol en palabras al lado en escritorio; abre «Mi cuenta», «Qué cambia en el diseño final» solo en el prototipo y «Cerrar sesión» en rojo). El nombre y el rol salen de la sesión; nunca se escriben en el componente. Los menús son tarjetas de papel con la sombra flotante, entran con un escalado de .96 en 200ms, se cierran con Esc o con un clic fuera y devuelven el foco a su botón.
 
 ### Lista de datos
 
@@ -351,7 +355,7 @@ Toda lista del personal (Clientes, Pólizas, Pagos, Cartera, Recibos) comparte l
 
 - **Franja de cifras que filtran** sobre la tarjeta de la lista (ver «Cifras que filtran»).
 - **Barra de la lista:** conteo («16 clientes»), buscador de 40px, uno o dos filtros y «Exportar» como acción de texto a la derecha.
-- **Fila con identidad:** avatar de 40px con iniciales (círculo para personas, cuadrado de 8px para sociedades, siempre arena hundida con tinta) y dos líneas: el dato principal como botón (abre la ventana modal) y, debajo, su apoyo. El clic en cualquier punto de la fila abre el detalle; el botón de la última columna («Ver», «Cuotas», «Revisar») es la ruta por teclado.
+- **Fila con identidad:** avatar de 40px con iniciales (círculo para personas, cuadrado de 8px para sociedades, siempre arena hundida con tinta) y dos líneas: el dato principal como botón (abre la página de detalle) y, debajo, su apoyo. El clic en cualquier punto de la fila abre su página; el botón de la última columna («Ver», «Cuotas», «Revisar») es la ruta por teclado.
 - **Íconos de ramo apilados:** hasta dos círculos de 28px traslapados 8px, con el ícono lucide del ramo, más «+N»; junto va el conteo de pólizas en una casilla de 26px. El conjunto lleva `role="img"` con los nombres de los ramos.
 - **Plazo en texto:** bajo la vigencia, «Vence en 6 días» (aviso) o «Venció hace 4 días» (error) con un reloj o una alerta de 13px; más de 30 días se expresa en meses y en tinta tierra.
 - **Estado:** insignia de siempre; «En mora» se suma a la de vigencia en lugar de sustituirla y lleva un parpadeo de opacidad de 2s en su icono (solo opacidad; se detiene con movimiento reducido).
@@ -361,15 +365,21 @@ Toda lista del personal (Clientes, Pólizas, Pagos, Cartera, Recibos) comparte l
 
 Debajo de la lista: a la izquierda «Mostrando 9–16 de 16»; a la derecha, «Anterior», los números de página, «Siguiente». Cada botón de 40px con papel y sombra de tarjeta; la página actual va en tinta con texto blanco y `aria-current="page"`; los extremos desactivados bajan al 45%. Con más de siete páginas se muestran la primera, la última y la actual con sus vecinas, separadas por «…». Cambiar un filtro, la búsqueda o una cifra vuelve a la página 1.
 
-### Ventana modal de detalle
+### Páginas de detalle
 
-Cliente y póliza se consultan en una **ventana modal centrada** de hasta 680px sobre un velo de tinta al 50%, sin salir de la lista:
+Cliente, póliza, pago y recibo se consultan en su **página propia** (`/clientes/:id`, `/polizas/:id`, `/pagos/:id`, `/recibos/:id`), no en una ventana: la entidad completa no cabe en un diálogo y la página tiene URL, se recarga y se comparte. La lista no se pierde: su fila lleva a la página, y la página abre con `Migas` y «Volver».
 
-- **Encabezado de noche** con el brillo dorado, avatar de 64px en oro, nombre o número en Outfit 700, identificación y estado, y la X de 44px arriba a la derecha.
-- **Cuerpo con desplazamiento propio:** contacto en filas de papel con ícono en una casilla, pólizas como filas navegables (la ventana pasa de cliente a póliza y ofrece «Volver a María»), cuotas con su estado y una **línea de actividad** de puntos de 24px (pagos validados, por validar, rechazados y cuotas vencidas).
-- **Resumen de la póliza:** panel de noche con prima, pagado y saldo (saldo en oro), barra de avance con el degradado dorado y la vigencia con su plazo.
-- **Pie fijo:** «Cerrar», una acción secundaria y la acción principal (tinta). Una póliza no vigente deshabilita «Registrar pago» y dice por qué.
-- **Comportamiento:** aparece con escalado de .96 y opacidad en 250ms con la curva de cajón; se cierra con Esc, con la X o con un clic en el velo; el resto de la página queda inerte, el foco entra a la X y vuelve al botón que la abrió. En el teléfono ocupa el ancho menos 16px y el contenido se desplaza dentro.
+- **Cabecera:** `Encabezado` con el título (nombre del cliente, número de la póliza, código del recibo), una línea de contexto (identificación y estado, vencimiento, ramo) y las acciones a la derecha —«Editar», «Registrar pago», «Cuotas», «Imprimir», «Anular»—, con una sola primaria. Debajo, el resumen de la entidad en **panel de noche** con el brillo dorado: avatar en oro del cliente (círculo o cuadrado de 8px, según la persona), el número y su estado para la póliza, el código para el recibo. En la póliza, la prima, lo pagado y el saldo (saldo en oro) llevan la barra de avance con el degradado dorado y la vigencia con su plazo. Una póliza no vigente deshabilita «Registrar pago» y dice por qué.
+- **Cuerpo:** datos y contacto en tarjetas de papel con el ícono en una casilla; pólizas, pagos y recibos como filas navegables a su página; las cuotas con su estado y la **línea de actividad** de puntos de 24px (pagos validados, por validar, rechazados y cuotas vencidas). El desplazamiento es el de la página, no el de un diálogo.
+- **En el teléfono:** una columna, las acciones en su propia línea bajo el título y el resumen de noche primero; la página ocupa el ancho completo.
+
+### Vista rápida
+
+Dentro de un detalle, el resumen de otra entidad se abre en un **diálogo de papel** sobre el velo de tinta al 50%, sin salir de la página: identidad, estado, monto y fecha, y la acción de texto **«Abrir pago →»** (o «Abrir póliza →», «Abrir recibo →») que lleva a su página. Es la forma de ver un pago desde la póliza y de la **verificación rápida de un recibo**, que responde «Auténtico» o «No coincide» con su descripción y enlaza al detalle. Entra con escalado de .96 y opacidad en 250ms; se cierra con Esc, con la X o con un clic en el velo, y devuelve el foco al botón que lo abrió. No repite la página: solo el resumen y el enlace.
+
+### Volver
+
+Toda página de detalle lleva **«Volver»** en el `Encabezado`, junto a las acciones: una flecha con el texto «Volver» en escritorio y solo la flecha en el teléfono, con el nombre accesible «Volver». Vuelve con `navigate(-1)` cuando se llegó desde la app; si se entró por un enlace directo o por el QR del recibo no hay historial de la app y va a la lista de la entidad (`/clientes`, `/polizas`, `/pagos`, `/recibos`). Mide 44 × 44 px en el teléfono.
 
 ### Diálogos de alta
 
@@ -381,7 +391,7 @@ Tarjeta de papel bajo las cifras del inicio con cuatro campos en una fila (póli
 
 ### Mi cuenta y sesiones
 
-Página para todo el personal (y pantalla de Cuenta en el portal): **datos** (nombre, correo, rol, cargo y último ingreso, de solo lectura; los cambia un administrador), **cambio de contraseña** (actual, nueva y repetición; los requisitos se marcan en vivo: 12 caracteres, mayúscula y minúscula, un número; «Mostrar las contraseñas»), **segundo factor** (administradores) y **sesiones abiertas** (dispositivo, ciudad y cuándo; «Cerrar» una o «Cerrar las otras sesiones»). El ingreso bloquea 60s tras 5 intentos fallidos y ofrece recuperar la contraseña con un paso real.
+Página para todo el personal (y pantalla de Cuenta en el portal): **datos** (nombre, correo, rol, cargo y último ingreso, de solo lectura; los cambia un administrador), **cambio de contraseña** (actual, nueva y repetición; los requisitos se marcan en vivo: 12 caracteres, mayúscula y minúscula, un número; «Mostrar las contraseñas»), **segundo factor** (administradores) y **sesiones abiertas** (dispositivo, ciudad y cuándo; «Cerrar» una o «Cerrar las otras sesiones»). Las sesiones abiertas y el segundo factor son de la HU-52 (S8) y no están implementados: la página implementada muestra los datos y el cambio de contraseña. El ingreso bloquea 60s tras 5 intentos fallidos y ofrece recuperar la contraseña con un paso real.
 
 ### Sistema (administración)
 
@@ -443,6 +453,25 @@ Panel de noche con la insignia de estado, el ramo y la cuota, el monto en oro co
 ### Bienvenida sobre fotografía (signature)
 
 Isologo de 150–236px, título display y subtítulo centrados sobre la foto del oasis, con un velo vertical y un velo radial oscuro detrás del texto. El contraste se mide sobre el peor píxel de la foto: el título ≥ 3:1 (texto grande) y el subtítulo ≥ 4,5:1 en 1440, 1280 y 390px. Una barra de 80×3px con el gradiente dorado cierra el bloque.
+
+## Motion
+
+El movimiento explica, no decora: confirma una acción, muestra de dónde viene algo y da continuidad al cambiar de vista. Rápido porque el personal está en flujo; nada bloquea la interacción. El catálogo vive en las utilidades `animate-*` y en el bloque de transiciones de vista de `src/index.css`.
+
+- **Cambio de vista:** View Transitions nativas en todos los enlaces (`viewTransition`). La navegación (riel, cabeceras y barras) tiene nombre propio y queda quieta; el contenido sale con un fundido de 120ms y entra subiendo 8px en 300ms con la curva de cajón; el indicador del ítem activo se desliza (ver Navigation). Sin soporte del navegador, la vista entra con el fade-up del prototipo.
+- **Superposiciones:** menús y listas desplegables entran desde su origen con escala .96 en 180ms y salen en 120ms; diálogos, en 250ms y 150ms; las hojas inferiores suben desde el borde en 320ms y bajan en 200ms; el velo funde en 200ms. Salir siempre es más rápido que entrar.
+- **Respuesta:** botones `scale(.97)` y filas de lista `scale(.99)` al presionar en 120–150ms; los iconos de la navegación bajan a .94.
+- **Datos que llegan:** las cifras cuentan hasta su valor en 700ms con salida exponencial (el valor exacto está en el nombre accesible desde el primer cuadro); las barras de los gráficos y de avance crecen desde su base, escalonadas 25–40ms con un tope de 300ms; las filas de una lista entran escalonadas 30ms (máximo 8) solo al cargar o al cambiar de página.
+- **Plegar y desplegar:** filas de grid de `0fr` a `1fr` en 250ms; nunca se anima `height`.
+- **Movimiento reducido:** fuera desplazamientos, escalados y el conteo de cifras; quedan los fundidos y los cambios de color.
+
+### Inicio del personal
+
+Panel de trabajo en una sola consulta (`GET /indicadores`, HU-30). Abre con el saludo por la hora de Guayaquil y la fecha, y «Registrar pago» en tinta. Fila principal: el **panel de noche «Por validar»** (cifra de 56px en oro, monto total, los cuatro pagos que más esperan con «Espera N días» y el botón dorado «Validar pagos»; es la única tarjeta de noche de la vista) y **«Cobranza de <mes>»** (cifra del mes, comparación con el anterior en texto, flecha y tono, avance de lo cubierto de lo que vence en el mes y barras de 12 meses: el actual en tinta y los demás en borde de campo, con etiqueta de papel al pasar el cursor o enfocar, y tabla oculta para lectores de pantalla). Después, una franja de cifras compactas que filtran (pólizas vigentes, prima vigente, clientes activos y en mora), la **cartera** como barra apilada al día, por vencer y vencida en los tonos de estado con su leyenda en texto, las **próximas cuotas** con su plazo, y la prima por **aseguradora** y por **ramo** en barras horizontales (cobrado en tinta y pendiente en borde de campo). El administrador ve además la salud del anclaje y los recibos verificables, en proceso y que requieren atención.
+
+### Inicio del portal
+
+Abre con el héroe de noche y lo más urgente: cuota vencida, pago en validación o próxima cuota; si no hay nada, «Está al día». Cada póliza es una tarjeta con el ramo en un círculo, sus insignias, una barra de avance de lo pagado sobre la prima (tinta sobre arena hundida) y la próxima cuota con su plazo; al tocarla despliega sus cuotas. En «Mis pagos» los pagos en curso muestran su seguimiento completo y el historial va condensado en filas (cinco, con «Ver todos los pagos»), cada una con sus acciones del recibo.
 
 ## Do's and Don'ts
 

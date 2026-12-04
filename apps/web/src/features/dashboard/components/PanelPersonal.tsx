@@ -1,146 +1,193 @@
-import type { ReactNode } from 'react';
-import { Link } from 'react-router-dom';
+import { Building2, Shapes } from 'lucide-react';
+import type { CSSProperties, ReactNode } from 'react';
 
-import { AvisoError, AvisoVacio, EsqueletoTabla } from '@/components/DataState';
-import { EstadoInsignia } from '@/components/EstadoInsignia';
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from '@/components/ui/table';
+import { AvisoError, AvisoVacio } from '@/components/DataState';
+import { RamoEtiqueta } from '@/components/RamoEtiqueta';
+import { Skeleton } from '@/components/ui/skeleton';
 import { useAuthStore } from '@/lib/auth-store';
-import { formatearFecha } from '@/lib/format';
+import { cn } from '@/lib/utils';
 
-import { usePorValidar, useResumenPagos, useResumenRecibos } from '../hooks';
+import { useIndicadores } from '../hooks';
+import { ActividadReciente } from './ActividadReciente';
+import { BarrasSegmento } from './BarrasSegmento';
+import { CarteraResumen } from './CarteraResumen';
+import { CifrasPanel } from './CifrasPanel';
+import { Cobranza } from './Cobranza';
+import { PorValidar } from './PorValidar';
+import { RegistroRapido } from './RegistroRapido';
+import { ProximasCuotas } from './ProximasCuotas';
+import { RecibosAnclaje } from './RecibosAnclaje';
 import { SaludAnclaje } from './SaludAnclaje';
+import { TarjetaPanel } from './TarjetaPanel';
 
-function Cifra({ titulo, valor, pie }: { titulo: string; valor: ReactNode; pie: string }) {
+/** Los datos de una tarjeta crecen cuando ella ya llegó (DESIGN.md §Datos que llegan). */
+const TRAS_LA_TARJETA_MS = 200;
+
+/**
+ * Celda de la rejilla con su entrada: sube escalonada 40 ms por índice. La entrada va en la celda
+ * y no en la tarjeta para que el `transform` del hover no compita con el de la animación.
+ */
+function Celda({
+  indice,
+  className,
+  children,
+}: {
+  indice: number;
+  className?: string;
+  children: ReactNode;
+}) {
   return (
-    <Card className="flex flex-col gap-1.5 p-[18px]">
-      <h2 className="font-sans text-label font-normal text-muted-foreground">{titulo}</h2>
-      <p className="cifra text-cifra font-bold">{valor}</p>
-      <p className="text-caption text-muted-foreground">{pie}</p>
-    </Card>
+    <div
+      className={cn('escalonado min-w-0 animate-panel', className)}
+      style={{ '--i': indice } as CSSProperties}
+    >
+      {children}
+    </div>
   );
 }
 
-/** Inicio del personal (The Task First Rule): primero lo que hay que validar, luego el resto. */
+function Leyenda() {
+  return (
+    <p className="flex items-center gap-3 text-caption text-muted-foreground" aria-hidden="true">
+      <span className="inline-flex items-center gap-1.5">
+        <span className="size-2.5 rounded-full bg-primary" /> Cobrado
+      </span>
+      <span className="inline-flex items-center gap-1.5">
+        <span className="size-2.5 rounded-full bg-input" /> Pendiente
+      </span>
+    </p>
+  );
+}
+
+function EsqueletoPanel() {
+  return (
+    <div
+      className="grid grid-cols-[minmax(0,1fr)] gap-4 riel:gap-5 lg:grid-cols-12"
+      aria-busy="true"
+      role="status"
+    >
+      <span className="sr-only">Cargando el panel…</span>
+      <Skeleton className="h-[420px] rounded-lg lg:col-span-5" />
+      <Skeleton className="h-[420px] rounded-lg lg:col-span-7" />
+      <div className="grid grid-cols-2 gap-3 lg:col-span-12 lg:grid-cols-4 lg:gap-5">
+        {Array.from({ length: 4 }, (_, i) => (
+          <Skeleton key={i} className="h-[150px] rounded-lg" />
+        ))}
+      </div>
+      <Skeleton className="h-[460px] rounded-lg lg:col-span-7" />
+      <Skeleton className="h-[460px] rounded-lg lg:col-span-5" />
+    </div>
+  );
+}
+
+/**
+ * Inicio del personal (The Task First Rule): primero lo que hay que validar, luego el resto. En
+ * el teléfono el orden del DOM es la prioridad (por validar, cifras, cobranza, cuotas, actividad);
+ * en escritorio la cobranza sube junto a «Por validar».
+ */
 export function PanelPersonal() {
-  const porValidar = usePorValidar();
-  const pagos = useResumenPagos();
-  const recibos = useResumenRecibos();
+  const indicadores = useIndicadores();
   // DESIGN.md: lo que es solo del administrador se oculta al operador, no se deshabilita.
   const esAdmin = useAuthStore((estado) => estado.usuario?.rol === 'ADMIN');
-  const verificables =
-    recibos.data?.data.filter((recibo) => recibo.estado === 'ANCLADO').length ?? 0;
+
+  if (indicadores.isLoading) {
+    return <EsqueletoPanel />;
+  }
+  if (indicadores.isError || !indicadores.data) {
+    return <AvisoError error={indicadores.error} alReintentar={() => void indicadores.refetch()} />;
+  }
+
+  const datos = indicadores.data;
 
   return (
-    <div className="grid gap-5">
-      <div className="grid grid-cols-[repeat(auto-fit,minmax(200px,1fr))] gap-4">
-        <section
-          data-superficie="noche"
-          aria-labelledby="cifra-por-validar"
-          className="flex flex-col gap-1.5 rounded-lg bg-sidebar bg-[image:var(--night-glow)] p-[18px] text-sidebar-foreground shadow-noche"
-        >
-          <h2
-            id="cifra-por-validar"
-            className="font-sans text-label font-normal text-sidebar-foreground"
-          >
-            Por validar
-          </h2>
-          <p
-            className="cifra text-cifra font-bold text-sidebar-primary"
-            data-testid="cifra-por-validar"
-          >
-            {porValidar.data?.meta.total ?? '…'}
-          </p>
-          <Link
-            to="/pagos?estado=REGISTRADO"
-            className="mt-auto inline-flex min-h-control items-center self-start font-semibold text-sidebar-primary underline underline-offset-3"
-          >
-            Revisar los pagos
-          </Link>
-        </section>
-        <Cifra
-          titulo="Pagos registrados"
-          valor={pagos.data?.meta.total ?? '…'}
-          pie="En todos los estados"
-        />
-        <Cifra
-          titulo="Recibos emitidos"
-          valor={recibos.data?.meta.total ?? '…'}
-          pie={`Verificables entre los últimos 5: ${verificables}`}
+    <div className="grid grid-cols-[minmax(0,1fr)] gap-4 riel:gap-5 lg:grid-cols-12">
+      <Celda indice={0} className="lg:order-first lg:col-span-5">
+        <PorValidar datos={datos.porValidar} />
+      </Celda>
+
+      <div className="lg:col-span-12">
+        <CifrasPanel
+          polizas={datos.polizas}
+          cartera={datos.cartera}
+          aseguradoras={datos.porAseguradora.length}
+          ramos={datos.porRamo.length}
+          indiceInicial={2}
         />
       </div>
 
-      {esAdmin && <SaludAnclaje />}
+      <Celda indice={1} className="lg:col-span-12">
+        <RegistroRapido />
+      </Celda>
 
-      <Card className="min-w-0">
-        <CardHeader className="flex-row flex-wrap items-baseline justify-between gap-2 pb-3">
-          <CardTitle>Últimos recibos</CardTitle>
-          <Link to="/recibos" className="font-semibold text-link underline underline-offset-3">
-            Ver todos los recibos
-          </Link>
-        </CardHeader>
-        <CardContent>
-          {recibos.isLoading ? (
-            <EsqueletoTabla />
-          ) : recibos.isError ? (
-            <AvisoError error={recibos.error} alReintentar={() => void recibos.refetch()} />
-          ) : recibos.data?.data.length === 0 ? (
-            <AvisoVacio
-              descripcion="Cada pago validado emite un recibo."
-              accion={
-                <Link
-                  to="/pagos"
-                  className="inline-flex min-h-control items-center font-semibold text-link underline underline-offset-3"
-                >
-                  Ir a Pagos
-                </Link>
-              }
-            >
-              Sin recibos todavía
+      <Celda indice={1} className="lg:order-first lg:col-span-7">
+        <Cobranza cobranza={datos.cobranza} />
+      </Celda>
+
+      <Celda indice={4} className="lg:col-span-7">
+        <ProximasCuotas cuotas={datos.proximasCuotas} />
+      </Celda>
+
+      <Celda indice={5} className="lg:col-span-5">
+        <ActividadReciente />
+      </Celda>
+
+      <Celda indice={6} className="lg:col-span-5">
+        <CarteraResumen cartera={datos.cartera} retardoMs={TRAS_LA_TARJETA_MS} />
+      </Celda>
+
+      <Celda indice={6} className="lg:col-span-7">
+        <TarjetaPanel
+          titulo="Por aseguradora"
+          id="titulo-aseguradora"
+          Icono={Building2}
+          acciones={<Leyenda />}
+        >
+          {datos.porAseguradora.length === 0 ? (
+            <AvisoVacio descripcion="Aparecerán con las pólizas vigentes.">
+              Sin aseguradoras con pólizas
             </AvisoVacio>
           ) : (
-            <Table>
-              <TableHeader>
-                <TableRow>
-                  <TableHead>Código</TableHead>
-                  <TableHead>Estado</TableHead>
-                  <TableHead>Anclado</TableHead>
-                  <TableHead className="text-right">Detalle</TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {recibos.data?.data.map((recibo) => (
-                  <TableRow key={recibo.id}>
-                    <TableCell className="cifra font-semibold">{recibo.codigo}</TableCell>
-                    <TableCell>
-                      <EstadoInsignia dominio="recibo" estado={recibo.estado} />
-                    </TableCell>
-                    <TableCell className="whitespace-nowrap">
-                      {formatearFecha(recibo.ancladoEn)}
-                    </TableCell>
-                    <TableCell className="text-right">
-                      <Link
-                        className="inline-flex min-h-control items-center font-semibold text-link underline underline-offset-3"
-                        to={`/recibos/${recibo.id}`}
-                        aria-label={`Ver el recibo ${recibo.codigo}`}
-                      >
-                        Ver
-                      </Link>
-                    </TableCell>
-                  </TableRow>
-                ))}
-              </TableBody>
-            </Table>
+            <BarrasSegmento
+              retardoMs={TRAS_LA_TARJETA_MS}
+              className="sm:grid-cols-2 sm:gap-x-6"
+              segmentos={datos.porAseguradora.map((a) => ({
+                ...a,
+                enlace: `/cartera?aseguradoraId=${a.id}`,
+              }))}
+            />
           )}
-        </CardContent>
-      </Card>
+        </TarjetaPanel>
+      </Celda>
+
+      <Celda indice={6} className="lg:col-span-12">
+        <TarjetaPanel titulo="Por ramo" id="titulo-ramo" Icono={Shapes} acciones={<Leyenda />}>
+          {datos.porRamo.length === 0 ? (
+            <AvisoVacio descripcion="Aparecerán con las pólizas vigentes.">
+              Sin ramos con pólizas
+            </AvisoVacio>
+          ) : (
+            <BarrasSegmento
+              retardoMs={TRAS_LA_TARJETA_MS}
+              className="sm:grid-cols-2 sm:gap-x-6 lg:grid-cols-3"
+              segmentos={datos.porRamo.map((r) => ({
+                ...r,
+                nombre: <RamoEtiqueta codigo={r.codigo} nombre={r.nombre} />,
+              }))}
+            />
+          )}
+        </TarjetaPanel>
+      </Celda>
+
+      {esAdmin && (
+        <>
+          <Celda indice={6} className="lg:col-span-5">
+            <SaludAnclaje />
+          </Celda>
+          <Celda indice={6} className="lg:col-span-7">
+            <RecibosAnclaje recibos={datos.recibos} />
+          </Celda>
+        </>
+      )}
     </div>
   );
 }

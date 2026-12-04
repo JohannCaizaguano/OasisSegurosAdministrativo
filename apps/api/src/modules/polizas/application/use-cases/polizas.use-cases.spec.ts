@@ -31,6 +31,7 @@ function crearPoliza(parcial: Partial<Parameters<typeof Poliza.reconstituir>[0]>
     ramo: 'Vida',
     ramoCodigo: 'VIDA',
     primaTotal: '1500.5',
+    saldo: '1500.50',
     fechaInicio: '2026-01-01',
     fechaFin: '2026-12-31',
     estado: 'VIGENTE',

@@ -13,12 +13,17 @@ import { RedisModule } from './infrastructure/redis/redis.module';
 import { AnclajeProcessor } from './modules/recibos/infrastructure/queue/anclaje.processor';
 import { BarridoPendientesTask } from './modules/recibos/infrastructure/queue/barrido-pendientes.task';
 import { RecibosModule } from './modules/recibos/recibos.module';
+import { NOTIFICACIONES } from './modules/notificaciones/application/ports/notificaciones.port';
+import { NotificacionesModule } from './modules/notificaciones/notificaciones.module';
+import { NotificacionesProcessor } from './modules/notificaciones/infrastructure/queue/notificaciones.processor';
+import { CONFIG_CORREO } from './modules/notificaciones/infrastructure/smtp/configuracion-correo';
+import { NodemailerAdapter } from './modules/notificaciones/infrastructure/smtp/nodemailer.adapter';
 import { POLIZAS_REPOSITORY } from './modules/polizas/application/ports/polizas.repository.port';
 import { MarcarCuotasVencidasUseCase } from './modules/polizas/application/use-cases/marcar-cuotas-vencidas.use-case';
 import { PrismaPolizasRepository } from './modules/polizas/infrastructure/persistence/prisma-polizas.repository';
 import { VencimientoCuotasTask } from './modules/polizas/infrastructure/schedule/vencimiento-cuotas.task';
 import { TOKENS_TRANSVERSALES } from './shared-kernel/tokens';
-import { umbralSaldoOperadoraDelEntorno } from './config/env.schema';
+import { configuracionCorreoDelEntorno, umbralSaldoOperadoraDelEntorno } from './config/env.schema';
 import {
   SaldoOperadoraTask,
   UMBRAL_SALDO_OPERADORA,
@@ -42,8 +47,13 @@ import type { ClockPort } from './shared-kernel/clock.port';
     CuentaOperadoraModule,
     MetricsModule.forRoot('oasis-worker'),
     RecibosModule,
+    NotificacionesModule,
   ],
   providers: [
+    // HT-12 (ADR-006 y ADR-023): solo el worker tiene SMTP y envía correos.
+    { provide: CONFIG_CORREO, useFactory: () => configuracionCorreoDelEntorno() },
+    { provide: NOTIFICACIONES, useClass: NodemailerAdapter },
+    NotificacionesProcessor,
     AnclajeProcessor,
     BarridoPendientesTask,
     // Solo el caso de uso del vencimiento: el worker no expone los controladores de pólizas.

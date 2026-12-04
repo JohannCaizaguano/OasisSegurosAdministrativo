@@ -12,7 +12,9 @@ export async function iniciarSesion(page: Page, email: string, password: string)
   await page.getByLabel('Correo electrónico').fill(email);
   await page.getByLabel('Contraseña').fill(password);
   await page.getByTestId('boton-login').click();
-  await expect(page.getByRole('heading', { name: /Hola,/ })).toBeVisible();
+  await expect(
+    page.getByRole('heading', { name: /^(Hola|Buenos días|Buenas tardes|Buenas noches),/ }),
+  ).toBeVisible();
 }
 
 /** Espera a que la página deje de mostrar esqueletos de carga. */
@@ -38,6 +40,11 @@ export async function cabecerasDeSesion(
   return { Authorization: `Bearer ${accessToken}`, 'X-Forwarded-For': ip };
 }
 
+/** Semilla de 6 dígitos distinta en cada llamada: dos workers pueden compartir el milisegundo. */
+function semillaDeIdentificacion(): number {
+  return Number.parseInt(randomUUID().slice(-6), 16) % 1_000_000;
+}
+
 /**
  * Póliza VIGENTE propia de la prueba (D22): los datos del seed no se alteran y RN-02 no agota su
  * saldo entre corridas. Sin `clienteId`, crea también un cliente nuevo.
@@ -50,18 +57,27 @@ export async function crearPolizaPropia(
   let clienteId = opciones.clienteId;
   if (!clienteId) {
     const sufijo = Date.now();
-    const cliente = await request.post('/api/v1/clientes', {
-      headers,
-      data: {
-        tipoIdentificacion: 'CEDULA',
-        identificacion: cedulaValida(sufijo),
-        nombres: 'Cliente',
-        apellidos: `E2E ${sufijo}`,
-        email: `e2e.${sufijo}@example.com`,
-      },
-    });
-    expect(cliente.ok(), await cliente.text()).toBeTruthy();
-    clienteId = ((await cliente.json()) as { id: string }).id;
+    // La identificación se sortea y, si coincidiera con otra fila, se reintenta con otra semilla.
+    for (let intento = 0; intento < 3 && !clienteId; intento += 1) {
+      const cliente = await request.post('/api/v1/clientes', {
+        headers,
+        data: {
+          tipoIdentificacion: 'CEDULA',
+          identificacion: cedulaValida(semillaDeIdentificacion()),
+          nombres: 'Cliente',
+          apellidos: `E2E ${sufijo}`,
+          email: `e2e.${sufijo}.${intento}@example.com`,
+        },
+      });
+      if (cliente.ok()) {
+        clienteId = ((await cliente.json()) as { id: string }).id;
+        break;
+      }
+      expect(cliente.status(), await cliente.text()).toBe(409);
+    }
+    if (!clienteId) {
+      throw new Error('No fue posible crear el cliente propio de la prueba');
+    }
   }
   const aseguradoras = (await (
     await request.get('/api/v1/aseguradoras?page=1&pageSize=1', { headers })

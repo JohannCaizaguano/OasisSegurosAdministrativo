@@ -1,5 +1,7 @@
 import type { EstadoPoliza } from '@oasis/shared';
 
+import type { RegistroAplicacion } from '../../../../shared-kernel/registro';
+import type { ColaNotificacionesPort } from '../../../notificaciones/application/ports/cola-notificaciones.port';
 import type { PagosRepositoryPort } from '../ports/pagos.repository.port';
 import { Pago, type PropsPago } from '../../domain/pago';
 import { CrearPagoUseCase, ListarPagosUseCase, RechazarPagoUseCase } from './pagos.use-cases';
@@ -27,7 +29,17 @@ function crearDobles(estado: EstadoPoliza | null = 'VIGENTE', saldo: string | nu
     estadoPoliza: jest.fn().mockResolvedValue(estado),
     saldoPoliza: jest.fn().mockResolvedValue(saldo),
   };
-  return { pagos };
+  const cola = { encolar: jest.fn().mockResolvedValue(undefined) };
+  const registro = { info: jest.fn(), warn: jest.fn(), error: jest.fn() };
+  return { pagos, cola, registro };
+}
+
+function rechazar(deps: ReturnType<typeof crearDobles>) {
+  return new RechazarPagoUseCase(
+    deps.pagos,
+    deps.cola as unknown as ColaNotificacionesPort,
+    deps.registro as unknown as RegistroAplicacion,
+  );
 }
 
 describe('CrearPagoUseCase (RN-01)', () => {
@@ -110,7 +122,7 @@ describe('CrearPagoUseCase (RN-02, D7)', () => {
   });
 });
 
-function pagoEn(estado: PropsPago['estado']): Pago {
+function pagoEn(estado: PropsPago['estado'], extra: Partial<PropsPago> = {}): Pago {
   return Pago.reconstituir({
     id: '22222222-2222-2222-2222-222222222222',
     polizaId: POLIZA_ID,
@@ -129,6 +141,10 @@ function pagoEn(estado: PropsPago['estado']): Pago {
     nota: null,
     createdAt: '2026-10-01T00:00:00.000Z',
     updatedAt: '2026-10-01T00:00:00.000Z',
+    numeroPoliza: 'VEH-2026-02001',
+    clienteEmail: 'ana@example.com',
+    clienteNombre: 'Ana Pérez',
+    ...extra,
   });
 }
 
@@ -136,14 +152,10 @@ describe('RechazarPagoUseCase (HU-19)', () => {
   it('rechaza un pago REGISTRADO con el autor y la fecha del rechazo', async () => {
     const deps = crearDobles();
     jest.mocked(deps.pagos.buscarPorId).mockResolvedValue(pagoEn('REGISTRADO'));
+    jest.mocked(deps.pagos.rechazar).mockResolvedValue(pagoEn('RECHAZADO'));
     const cuando = new Date('2026-10-02T10:00:00.000Z');
 
-    await new RechazarPagoUseCase(deps.pagos).ejecutar(
-      'p1',
-      'operador-1',
-      cuando,
-      'Pago duplicado',
-    );
+    await rechazar(deps).ejecutar('p1', 'operador-1', cuando, 'Pago duplicado');
 
     expect(deps.pagos.rechazar).toHaveBeenCalledWith('p1', 'operador-1', cuando, 'Pago duplicado');
   });
@@ -155,11 +167,64 @@ describe('RechazarPagoUseCase (HU-19)', () => {
       jest.mocked(deps.pagos.buscarPorId).mockResolvedValue(pagoEn(estado));
 
       await expect(
-        new RechazarPagoUseCase(deps.pagos).ejecutar('p1', 'u', new Date(), 'Pago duplicado'),
+        rechazar(deps).ejecutar('p1', 'u', new Date(), 'Pago duplicado'),
       ).rejects.toMatchObject({ codigo: 'REGLA_NEGOCIO' });
       expect(deps.pagos.rechazar).not.toHaveBeenCalled();
+      expect(deps.cola.encolar).not.toHaveBeenCalled();
     },
   );
+});
+
+describe('RechazarPagoUseCase: aviso al cliente (HU-39, D16)', () => {
+  it('encola pago-rechazado con la póliza, el monto y el motivo', async () => {
+    const deps = crearDobles();
+    jest.mocked(deps.pagos.buscarPorId).mockResolvedValue(pagoEn('REGISTRADO'));
+    jest.mocked(deps.pagos.rechazar).mockResolvedValue(pagoEn('RECHAZADO'));
+
+    await rechazar(deps).ejecutar('p1', 'operador-1', new Date('2026-10-02'), 'Pago duplicado');
+
+    expect(deps.cola.encolar).toHaveBeenCalledWith({
+      plantilla: 'pago-rechazado',
+      para: 'ana@example.com',
+      datos: {
+        nombre: 'Ana Pérez',
+        numeroPoliza: 'VEH-2026-02001',
+        monto: '100.00',
+        fechaPago: '01/10/2026',
+        motivo: 'Pago duplicado',
+      },
+    });
+  });
+
+  it('sin correo del cliente no encola y lo registra como info', async () => {
+    const deps = crearDobles();
+    const sinCorreo = pagoEn('RECHAZADO', { clienteEmail: null });
+    jest
+      .mocked(deps.pagos.buscarPorId)
+      .mockResolvedValue(pagoEn('REGISTRADO', { clienteEmail: null }));
+    jest.mocked(deps.pagos.rechazar).mockResolvedValue(sinCorreo);
+
+    await rechazar(deps).ejecutar('p1', 'operador-1', new Date(), 'Pago duplicado');
+
+    expect(deps.cola.encolar).not.toHaveBeenCalled();
+    expect(deps.registro.info).toHaveBeenCalledWith(
+      expect.objectContaining({ motivo: 'SIN_CORREO' }),
+      expect.any(String),
+    );
+  });
+
+  it('si la cola falla registra el error y el rechazo sigue siendo exitoso', async () => {
+    const deps = crearDobles();
+    jest.mocked(deps.pagos.buscarPorId).mockResolvedValue(pagoEn('REGISTRADO'));
+    jest.mocked(deps.pagos.rechazar).mockResolvedValue(pagoEn('RECHAZADO'));
+    deps.cola.encolar.mockRejectedValue(new Error('Redis caído'));
+
+    await expect(
+      rechazar(deps).ejecutar('p1', 'operador-1', new Date(), 'Pago duplicado'),
+    ).resolves.toBeDefined();
+    expect(deps.registro.error).toHaveBeenCalled();
+    expect(deps.registro.info).not.toHaveBeenCalled();
+  });
 });
 
 describe('ListarPagosUseCase (HU-20, D15)', () => {

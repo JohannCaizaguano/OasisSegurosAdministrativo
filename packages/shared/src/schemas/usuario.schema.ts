@@ -1,6 +1,8 @@
 import { z } from 'zod';
+import { ESTADOS_CUENTA } from '../constants/estados';
 import { rolSchema } from '../constants/roles';
 import { contrasenaSchema } from './auth.schema';
+import { vacioComoAusente } from './common.schema';
 
 export const ROLES_PERSONAL = ['ADMIN', 'OPERADOR'] as const;
 export type RolPersonal = (typeof ROLES_PERSONAL)[number];
@@ -50,3 +52,25 @@ export type UsuarioCreado = z.infer<typeof usuarioCreadoSchema>;
 
 export const contrasenaTemporalSchema = z.object({ contrasenaTemporal: contrasenaSchema });
 export type ContrasenaTemporal = z.infer<typeof contrasenaTemporalSchema>;
+
+export const estadoCuentaSchema = z.enum(ESTADOS_CUENTA);
+
+/**
+ * HU-05 (D1): el ADMIN crea la cuenta sin dictar contraseña; el correo alternativo es opcional y,
+ * si falta, se usa el del cliente.
+ */
+export const crearCuentaClienteSchema = z.object({
+  email: z.preprocess(
+    vacioComoAusente,
+    z.string().trim().toLowerCase().pipe(z.email('Correo electrónico inválido')).optional(),
+  ),
+});
+export type CrearCuentaClienteInput = z.infer<typeof crearCuentaClienteSchema>;
+
+/** D1: la contraseña temporal se responde una sola vez, junto con el resultado del correo. */
+export const cuentaClienteRespuestaSchema = z.object({
+  usuario: usuarioSchema,
+  contrasenaTemporal: contrasenaSchema,
+  correoEnviado: z.boolean(),
+});
+export type CuentaClienteRespuesta = z.infer<typeof cuentaClienteRespuestaSchema>;

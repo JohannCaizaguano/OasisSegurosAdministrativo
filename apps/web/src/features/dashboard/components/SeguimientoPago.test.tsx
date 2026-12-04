@@ -37,6 +37,18 @@ describe('SeguimientoPago', () => {
     expect(final).toHaveTextContent('Pendiente');
   });
 
+  it('marca como paso actual solo el que está en curso', () => {
+    render(<SeguimientoPago pago={BASE} />);
+    expect(pasos().map((paso) => paso.getAttribute('aria-current'))).toEqual([null, 'step', null]);
+    cleanup();
+    render(
+      <SeguimientoPago
+        pago={{ ...BASE, estado: 'VALIDADO', validadoEn: '2026-10-21T15:00:00Z' }}
+      />,
+    );
+    expect(pasos().every((paso) => !paso.hasAttribute('aria-current'))).toBe(true);
+  });
+
   it('un pago validado muestra los tres pasos completos con su fecha', () => {
     render(
       <SeguimientoPago

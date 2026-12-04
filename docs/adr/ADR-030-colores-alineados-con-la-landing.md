@@ -1,6 +1,6 @@
 # ADR-030 · Colores del sistema alineados con la landing
 
-- **Estado**: aceptado (implementación pendiente: fase de diseño del S5)
+- **Estado**: implementado (S6, 27/11/2026)
 - **Fecha**: 2026-11
 - **Sprint**: S5
 
@@ -39,6 +39,5 @@ Se adopta la propuesta B («Misma tarjeta»):
 
 - Positivas: el salto de la landing al ingreso no cambia de fondo, de negro ni de botón; todo el
   color sigue en un solo bloque de tokens.
-- Negativas: el código (`index.css`, `button.tsx`) conserva la paleta anterior hasta la fase de
-  diseño del S5. El hueso exacto separa menos el lienzo del papel, así que las tarjetas dependen del
+- Negativas: el hueso exacto separa menos el lienzo del papel, así que las tarjetas dependen del
   anillo y la sombra.

@@ -1,4 +1,4 @@
-import { ChevronDown } from 'lucide-react';
+import { ChevronDown, Info } from 'lucide-react';
 import type { ComponentProps } from 'react';
 
 import { EstadoInsignia } from '@/components/EstadoInsignia';
@@ -20,15 +20,17 @@ function estadosDistintos(dominio: Dominio): Array<[string, Presentacion]> {
 /** Leyenda plegable con `<details>` nativo: sin hover, funciona con teclado y en el celular. */
 export function LeyendaEstados({ dominio }: { dominio: Dominio }) {
   return (
-    <details data-testid="leyenda-estados" className="rounded-md bg-secondary px-4 py-2">
-      <summary className="list-none [&::-webkit-details-marker]:hidden flex min-h-control justify-between gap-2 cursor-pointer items-center font-semibold text-link underline underline-offset-3">
+    <details data-testid="leyenda-estados" className="group/leyenda">
+      {/* Un enlace discreto y no una tarjeta: la ayuda está a mano sin ocupar una fila de la vista. */}
+      <summary className="inline-flex min-h-control cursor-pointer list-none items-center gap-1.5 rounded-md text-label font-semibold text-link underline-offset-3 hover:underline [&::-webkit-details-marker]:hidden">
+        <Info aria-hidden="true" className="size-4 shrink-0" />
         ¿Qué significa cada estado?
         <ChevronDown
           aria-hidden="true"
-          className="size-4 shrink-0 transition-transform [details[open]_&]:rotate-180"
+          className="size-4 shrink-0 transition-transform group-open/leyenda:rotate-180"
         />
       </summary>
-      <dl className="grid gap-3 py-3">
+      <dl className="mt-1 grid animate-aviso gap-3 rounded-md bg-card p-4 shadow-sm">
         {estadosDistintos(dominio).map(([estado, { descripcion }]) => (
           <div key={estado} className="grid items-start gap-1.5 sm:grid-cols-[11rem_1fr] sm:gap-4">
             <dt>

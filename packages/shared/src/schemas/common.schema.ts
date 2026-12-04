@@ -1,5 +1,8 @@
 import { z } from 'zod';
 
+/** Un input vacío ('') es "sin valor", no un valor inválido. */
+export const vacioComoAusente = (valor: unknown) => (valor === '' ? undefined : valor);
+
 export const idUuidSchema = z.uuid();
 
 export const idUuidParamSchema = z.object({

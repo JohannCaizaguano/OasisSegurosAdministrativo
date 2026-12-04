@@ -25,7 +25,8 @@ export class RestablecerContrasenaUseCase {
     }
     const contrasenaTemporal = this.generador.generar();
     const passwordHash = await this.hasher.hashear(contrasenaTemporal);
-    await this.usuarios.cambiarHash(id, passwordHash);
+    // D2: la contraseña restablecida también es temporal y obliga a cambiarla al ingresar.
+    await this.usuarios.cambiarHash(id, passwordHash, true);
     await this.sesiones.cerrarTodas(id);
     return { contrasenaTemporal };
   }

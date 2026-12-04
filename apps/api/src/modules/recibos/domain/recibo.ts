@@ -29,6 +29,20 @@ export interface PropsRecibo extends DatosNuevoRecibo {
   numeroPoliza?: string;
   /** Cliente dueño de la póliza del pago (RN-07). */
   clienteId?: string;
+  /** HU-27 (D17): datos de la anulación; nulos mientras el recibo sigue vigente. */
+  motivoAnulacion?: string | null;
+  /** keccak256 del motivo, el mismo que se registra con `anular()` en el contrato. */
+  motivoHash?: string | null;
+  anuladoPorId?: string | null;
+  anuladoEn?: string | null;
+  /** D13 (HU-53): el contenido y la sal se borraron al eliminar los datos del titular. */
+  anonimizadoEn?: string | null;
+}
+
+export interface DatosAnulacion {
+  motivo: string;
+  motivoHash: string;
+  anuladoPorId: string;
 }
 
 export interface DatosAnclaje {
@@ -141,6 +155,31 @@ export class Recibo extends Entity<PropsRecibo> {
     return this.props.clienteId;
   }
 
+  get motivoAnulacion(): string | null {
+    return this.props.motivoAnulacion ?? null;
+  }
+
+  get anuladoEn(): string | null {
+    return this.props.anuladoEn ?? null;
+  }
+
+  get motivoHash(): string | null {
+    return this.props.motivoHash ?? null;
+  }
+
+  get anuladoPorId(): string | null {
+    return this.props.anuladoPorId ?? null;
+  }
+
+  get anonimizadoEn(): string | null {
+    return this.props.anonimizadoEn ?? null;
+  }
+
+  /** D13: un recibo anonimizado ya no se puede verificar: su sal dejó de existir. */
+  estaAnonimizado(): boolean {
+    return (this.props.anonimizadoEn ?? null) !== null;
+  }
+
   estaAnclado(): boolean {
     return this.props.estado === 'ANCLADO';
   }
@@ -188,11 +227,16 @@ export class Recibo extends Entity<PropsRecibo> {
     this.props.ultimoError = null;
   }
 
-  anular(): void {
+  /** HU-27 (D17): el motivo viaja a la cadena como `keccak256(motivo)`; nada se borra (RN-05). */
+  anular(datos: DatosAnulacion, cuando: Date): void {
     if (this.estaAnulado()) {
       throw new ReglaNegocioError('El recibo ya está anulado');
     }
     this.props.estado = 'ANULADO';
+    this.props.motivoAnulacion = datos.motivo;
+    this.props.motivoHash = datos.motivoHash;
+    this.props.anuladoPorId = datos.anuladoPorId;
+    this.props.anuladoEn = cuando.toISOString();
   }
 
   registrarIntento(error?: string): void {

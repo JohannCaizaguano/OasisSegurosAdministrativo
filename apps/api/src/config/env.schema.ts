@@ -13,6 +13,12 @@ const direccionOpcional = z.preprocess(
     .optional(),
 );
 
+/** Trata la cadena vacía como ausente (las variables opcionales de `.env` llegan así). */
+const textoOpcional = z.preprocess(
+  (valor) => (typeof valor === 'string' && valor.trim() === '' ? undefined : valor),
+  z.string().optional(),
+);
+
 /** Acepta solo "true"/"false" (evita el `z.coerce.boolean()` que convierte "false" en true). */
 const booleano = z
   .enum(['true', 'false'])
@@ -71,8 +77,24 @@ export const envSchema = z.object({
 
 export type Env = z.infer<typeof envSchema>;
 
-/** Entorno del worker: agrega la clave de firma custodial y el umbral de su saldo. */
+/**
+ * HT-12 (D14, ADR-023): variables del correo, solo del proceso worker. En desarrollo apuntan a
+ * Mailpit (T6) y en producción a Brevo (HT-06); el API nunca las lee.
+ */
+const correoSchema = z.object({
+  SMTP_HOST: z.string().min(1).default('localhost'),
+  SMTP_PORT: z.coerce.number().int().min(1).max(65535).default(1025),
+  SMTP_SECURE: booleano,
+  SMTP_USER: textoOpcional,
+  SMTP_PASS: textoOpcional,
+  SMTP_FROM: z.string().min(3).default('Oasis Seguros <no-responder@oasis.local>'),
+  /** URL pública del sistema: enlaces de los correos y del QR del recibo. */
+  APP_PUBLIC_URL: z.url('APP_PUBLIC_URL inválida').default('http://localhost:5173'),
+});
+
+/** Entorno del worker: agrega la clave de firma custodial, el umbral de su saldo y el correo. */
 export const workerEnvSchema = envSchema.extend({
+  ...correoSchema.shape,
   OPERATOR_PRIVATE_KEY: z
     .string()
     .regex(/^0x[0-9a-fA-F]{64}$/, 'OPERATOR_PRIVATE_KEY debe ser una clave privada de 32 bytes'),
@@ -125,6 +147,55 @@ export function claveOperadoraDelEntorno(
     );
   }
   return parseo.data as `0x${string}`;
+}
+
+/** Configuración SMTP ya validada, tal como la consume el adaptador de Nodemailer. */
+export interface ConfiguracionCorreo {
+  host: string;
+  port: number;
+  secure: boolean;
+  usuario?: string;
+  contrasena?: string;
+  remitente: string;
+  appPublicUrl: string;
+}
+
+/** Los valores de desarrollo (Mailpit, localhost) no pueden llegar a producción por omisión. */
+function exigirCorreoDeProduccion(raw: Record<string, unknown>, appPublicUrl: string): void {
+  const problemas = ['SMTP_HOST', 'SMTP_PORT', 'APP_PUBLIC_URL']
+    .filter((variable) => raw[variable] === undefined || raw[variable] === '')
+    .map((variable) => `  - ${variable}: obligatoria en producción`);
+  if (
+    problemas.length === 0 &&
+    ['localhost', '127.0.0.1', '[::1]'].includes(new URL(appPublicUrl).hostname)
+  ) {
+    problemas.push('  - APP_PUBLIC_URL: no puede apuntar a localhost en producción');
+  }
+  if (problemas.length > 0) {
+    throw new Error(`Configuración de correo inválida:\n${problemas.join('\n')}`);
+  }
+}
+
+/** Lee la configuración del correo (HT-12); solo la invoca el proceso worker. */
+export function configuracionCorreoDelEntorno(
+  raw: Record<string, unknown> = process.env,
+): ConfiguracionCorreo {
+  const parseo = correoSchema.safeParse(raw);
+  if (!parseo.success) {
+    throw new Error(`Configuración de correo inválida:\n${formatearErrores(parseo.error)}`);
+  }
+  if (raw.NODE_ENV === 'production') {
+    exigirCorreoDeProduccion(raw, parseo.data.APP_PUBLIC_URL);
+  }
+  return {
+    host: parseo.data.SMTP_HOST,
+    port: parseo.data.SMTP_PORT,
+    secure: parseo.data.SMTP_SECURE,
+    usuario: parseo.data.SMTP_USER,
+    contrasena: parseo.data.SMTP_PASS,
+    remitente: parseo.data.SMTP_FROM,
+    appPublicUrl: parseo.data.APP_PUBLIC_URL,
+  };
 }
 
 /** Lee y valida el umbral del saldo de la operadora (HU-42); solo lo invoca el worker. */

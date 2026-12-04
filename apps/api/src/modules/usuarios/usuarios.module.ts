@@ -66,5 +66,7 @@ import { UsuariosController } from './presentation/http/usuarios.controller';
       ) => new RestablecerContrasenaUseCase(repo, generador, hasher, sesiones),
     },
   ],
+  // HU-05 reutiliza el generador de contraseñas y el repositorio de cuentas (D1).
+  exports: [USUARIOS_REPOSITORY, GENERADOR_CONTRASENA],
 })
 export class UsuariosModule {}

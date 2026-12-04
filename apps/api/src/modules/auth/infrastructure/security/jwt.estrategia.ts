@@ -17,6 +17,10 @@ interface PayloadJwt {
   rol: Rol;
   clienteId?: string | null;
   sid?: string;
+  /** D2: contraseña temporal pendiente de cambio. */
+  dc?: boolean;
+  /** D4: política de datos pendiente de aceptar. */
+  pp?: boolean;
 }
 
 @Injectable()
@@ -43,6 +47,8 @@ export class JwtEstrategia extends PassportStrategy(Strategy, 'jwt') {
       rol: payload.rol,
       clienteId: payload.clienteId ?? null,
       sid: payload.sid,
+      debeCambiarContrasena: payload.dc === true,
+      politicaPendiente: payload.pp === true,
     };
   }
 }

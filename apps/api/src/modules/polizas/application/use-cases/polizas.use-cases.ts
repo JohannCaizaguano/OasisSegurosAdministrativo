@@ -1,3 +1,5 @@
+import type { Cuota } from '@oasis/shared';
+
 import {
   NoEncontradoError,
   ProhibidoError,
@@ -63,14 +65,36 @@ export class ListarPolizasUseCase {
 export class ListarPolizasDeClienteUseCase {
   constructor(private readonly polizas: PolizasRepositoryPort) {}
 
-  ejecutar(
+  /** D25: la lista del portal suma la próxima cuota y la vencida en la misma consulta. */
+  async ejecutar(
     clienteId: string | null | undefined,
-    filtros: Omit<FiltrosPolizas, 'clienteId'>,
+    filtros: Omit<FiltrosPolizas, 'clienteId' | 'conCuotas'>,
   ): Promise<PaginaPolizas> {
     if (!clienteId) {
       throw new ProhibidoError('El usuario no está asociado a un cliente');
     }
-    return this.polizas.listar({ ...filtros, clienteId });
+    return this.polizas.listar({ ...filtros, clienteId, conCuotas: true });
+  }
+}
+
+export interface PolizaDelCliente {
+  poliza: Poliza;
+  cuotas: Cuota[];
+}
+
+/** D19: el detalle del portal, con las cuotas; la póliza de otro cliente es un 404. */
+export class ObtenerPolizaDeClienteUseCase {
+  constructor(private readonly polizas: PolizasRepositoryPort) {}
+
+  async ejecutar(id: string, clienteId: string | null | undefined): Promise<PolizaDelCliente> {
+    if (!clienteId) {
+      throw new ProhibidoError('El usuario no está asociado a un cliente');
+    }
+    const poliza = await this.polizas.buscarPorId(id, { clienteId, conCuotas: true });
+    if (!poliza) {
+      throw new NoEncontradoError('Póliza', id);
+    }
+    return { poliza, cuotas: await this.polizas.listarCuotas(id) };
   }
 }
 

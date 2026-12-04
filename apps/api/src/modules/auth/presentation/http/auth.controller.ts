@@ -2,15 +2,21 @@ import { Body, Controller, Get, HttpCode, Post, Req, Res } from '@nestjs/common'
 import { ApiOperation, ApiTags } from '@nestjs/swagger';
 import { Throttle } from '@nestjs/throttler';
 import type { Request, Response } from 'express';
-import type { LoginInput, LoginResponse, UsuarioSesion } from '@oasis/shared';
-import { loginSchema, ROLES } from '@oasis/shared';
-import type { CambiarContrasenaInput } from '@oasis/shared';
-import { cambiarContrasenaSchema } from '@oasis/shared';
+import type {
+  CambiarContrasenaInput,
+  LoginInput,
+  LoginResponse,
+  SesionActual,
+  UsuarioSesion,
+} from '@oasis/shared';
+import { cambiarContrasenaSchema, loginSchema, ROLES } from '@oasis/shared';
 
 import { NoAutorizadoError } from '../../../../shared-kernel/domain-error';
 import { limitesThrottle } from '../../../../config/throttle';
 import { Auditar } from '../../../../common/auditoria/auditar.decorator';
 import {
+  PermitirConCambioPendiente,
+  PermitirConPoliticaPendiente,
   Public,
   Roles,
   UsuarioActual,
@@ -23,9 +29,7 @@ import { LoginUseCase } from '../../application/use-cases/login.use-case';
 import { ObtenerSesionUseCase } from '../../application/use-cases/obtener-sesion.use-case';
 import { RefrescarSesionUseCase } from '../../application/use-cases/refrescar-sesion.use-case';
 import type { UsuarioCredenciales } from '../../domain/usuario-credenciales';
-
-export const REFRESH_COOKIE = 'oasis_refresh';
-const RUTA_COOKIE = '/api/v1/auth';
+import { escribirCookieRefresh, limpiarCookieRefresh, leerCookieRefresh } from './refresh-cookie';
 
 @ApiTags('auth')
 @Controller('auth')
@@ -50,7 +54,7 @@ export class AuthController {
     @Res({ passthrough: true }) respuesta: Response,
   ): Promise<LoginResponse> {
     const { usuario, tokens } = await this.login.ejecutar(input.email, input.password);
-    this.escribirCookie(peticion, respuesta, tokens.refreshToken, tokens.familia.expiraEn);
+    escribirCookieRefresh(peticion, respuesta, tokens.refreshToken, tokens.familia.expiraEn);
     return { accessToken: tokens.accessToken, usuario: this.aSesion(usuario) };
   }
 
@@ -63,12 +67,12 @@ export class AuthController {
     @Req() peticion: Request,
     @Res({ passthrough: true }) respuesta: Response,
   ): Promise<LoginResponse> {
-    const token = (peticion.cookies as Record<string, string> | undefined)?.[REFRESH_COOKIE];
+    const token = leerCookieRefresh(peticion);
     if (!token) {
       throw new NoAutorizadoError('No hay sesión activa');
     }
     const { usuario, tokens } = await this.refrescar.ejecutar(token);
-    this.escribirCookie(peticion, respuesta, tokens.refreshToken, tokens.familia.expiraEn);
+    escribirCookieRefresh(peticion, respuesta, tokens.refreshToken, tokens.familia.expiraEn);
     return { accessToken: tokens.accessToken, usuario: this.aSesion(usuario) };
   }
 
@@ -81,29 +85,45 @@ export class AuthController {
     @Req() peticion: Request,
     @Res({ passthrough: true }) respuesta: Response,
   ): Promise<void> {
-    const token = (peticion.cookies as Record<string, string> | undefined)?.[REFRESH_COOKIE];
-    await this.cerrar.ejecutar(token);
-    this.limpiarCookie(peticion, respuesta);
+    await this.cerrar.ejecutar(leerCookieRefresh(peticion));
+    limpiarCookieRefresh(peticion, respuesta);
   }
 
   @Roles(...ROLES)
+  @PermitirConCambioPendiente()
+  @PermitirConPoliticaPendiente()
   @Get('me')
-  @ApiOperation({ summary: 'Devuelve el usuario autenticado' })
-  async obtenerSesion(@UsuarioActual() usuario: UsuarioAutenticado): Promise<UsuarioSesion> {
+  @ApiOperation({
+    summary: 'Devuelve el usuario autenticado y sus avisos de contraseña y política',
+  })
+  async obtenerSesion(@UsuarioActual() usuario: UsuarioAutenticado): Promise<SesionActual> {
     return this.sesion.ejecutar(usuario.id);
   }
 
   @Roles(...ROLES)
+  @PermitirConCambioPendiente()
+  @PermitirConPoliticaPendiente()
   @Throttle({ default: { limit: limitesThrottle().login, ttl: 60_000 } })
   @Post('cambiar-contrasena')
   @Auditar('MODIFICAR', 'Usuario')
-  @HttpCode(204)
-  @ApiOperation({ summary: 'Cambia la contraseña y cierra las demás sesiones del usuario' })
+  @HttpCode(200)
+  @ApiOperation({
+    summary: 'Cambia la contraseña y entrega tokens nuevos (cierra las demás sesiones)',
+  })
   async cambiarContrasena(
     @UsuarioActual() usuario: UsuarioAutenticado,
     @Body(new ZodValidationPipe(cambiarContrasenaSchema)) input: CambiarContrasenaInput,
-  ): Promise<void> {
-    await this.cambiar.ejecutar(usuario.id, usuario.sid, input.actual, input.nueva);
+    @Req() peticion: Request,
+    @Res({ passthrough: true }) respuesta: Response,
+  ): Promise<LoginResponse> {
+    const { usuario: actualizado, tokens } = await this.cambiar.ejecutar(
+      usuario.id,
+      usuario.sid,
+      input.actual,
+      input.nueva,
+    );
+    escribirCookieRefresh(peticion, respuesta, tokens.refreshToken, tokens.familia.expiraEn);
+    return { accessToken: tokens.accessToken, usuario: this.aSesion(actualizado) };
   }
 
   private aSesion(usuario: UsuarioCredenciales): UsuarioSesion {
@@ -114,33 +134,5 @@ export class AuthController {
       nombre: usuario.nombre,
       clienteId: usuario.clienteId,
     };
-  }
-
-  /**
-   * `secure` se deriva del protocolo real de la petición (`trust proxy`), no de
-   * NODE_ENV: en local por HTTP sigue funcionando.
-   */
-  private escribirCookie(
-    peticion: Request,
-    respuesta: Response,
-    token: string,
-    expiraEn: number,
-  ): void {
-    respuesta.cookie(REFRESH_COOKIE, token, {
-      httpOnly: true,
-      secure: peticion.secure,
-      sameSite: 'strict',
-      path: RUTA_COOKIE,
-      maxAge: Math.max(0, expiraEn * 1_000 - Date.now()),
-    });
-  }
-
-  private limpiarCookie(peticion: Request, respuesta: Response): void {
-    respuesta.clearCookie(REFRESH_COOKIE, {
-      httpOnly: true,
-      secure: peticion.secure,
-      sameSite: 'strict',
-      path: RUTA_COOKIE,
-    });
   }
 }

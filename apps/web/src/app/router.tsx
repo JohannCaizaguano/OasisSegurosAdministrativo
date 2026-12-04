@@ -6,26 +6,14 @@ import {
   useLocation,
   type RouteObject,
 } from 'react-router-dom';
+import { House, ShieldCheck } from 'lucide-react';
 
-import { AppLayout } from '@/components/layout/AppLayout';
-import { AseguradorasPage } from '@/features/aseguradoras/pages/AseguradorasPage';
-import { BitacoraPage } from '@/features/auditoria/pages/BitacoraPage';
-import { CarteraPage } from '@/features/cartera/pages/CarteraPage';
-import { CambiarContrasenaPage } from '@/features/auth/pages/CambiarContrasenaPage';
+import { Button } from '@/components/ui/button';
 import { LoginPage } from '@/features/auth/pages/LoginPage';
-import { ClientesPage } from '@/features/clientes/pages/ClientesPage';
-import { DashboardPage } from '@/features/dashboard/pages/DashboardPage';
-import { PagosPage } from '@/features/pagos/pages/PagosPage';
-import { PolizaDetallePage } from '@/features/polizas/pages/PolizaDetallePage';
-import { PolizasPage } from '@/features/polizas/pages/PolizasPage';
-import { ReciboDetallePage } from '@/features/recibos/pages/ReciboDetallePage';
-import { ReciboImprimiblePage } from '@/features/recibos/pages/ReciboImprimiblePage';
-import { RecibosPage } from '@/features/recibos/pages/RecibosPage';
-import { UsuariosPage } from '@/features/usuarios/pages/UsuariosPage';
-import { VerificacionPage } from '@/features/verificacion/pages/VerificacionPage';
 import { useAuthStore } from '@/lib/auth-store';
 
 import { RutaProtegida } from './Guards';
+import { PaginaSistema } from './PaginaSistema';
 
 /** Redirige al inicio a los usuarios ya autenticados que visitan /login. */
 function SoloInvitados() {
@@ -38,20 +26,32 @@ function SoloInvitados() {
 
 function NoEncontrado() {
   return (
-    <div className="mx-auto grid min-h-screen max-w-lg content-center gap-4 p-6 text-center">
-      <h1 className="text-headline font-bold">Página no encontrada</h1>
-      <p className="text-caption text-muted-foreground">
-        La dirección solicitada no corresponde a ninguna sección de Oasis Seguros.
-      </p>
-      <div className="flex justify-center gap-2">
-        <Link className="font-semibold text-link underline" to="/">
+    <PaginaSistema
+      cifra="404"
+      titulo="Página no encontrada"
+      frase="La dirección solicitada no corresponde a ninguna sección de Oasis Seguros. Revise el enlace o vuelva al inicio."
+    >
+      <Button asChild>
+        <Link viewTransition to="/">
+          <House aria-hidden="true" />
           Ir al inicio
         </Link>
-      </div>
-    </div>
+      </Button>
+      <Button asChild variant="secondary">
+        <Link viewTransition to="/recibos/verificar">
+          <ShieldCheck aria-hidden="true" />
+          Verificar un recibo
+        </Link>
+      </Button>
+    </PaginaSistema>
   );
 }
 
+/*
+ * Cada página fuera del inicio y el login es su propio fragmento (`lazy`): el navegador descarga
+ * y evalúa solo lo que abre. El router espera el fragmento antes de cambiar de vista, así que la
+ * transición no pasa por un estado vacío.
+ */
 export const rutas: RouteObject[] = [
   {
     element: <SoloInvitados />,
@@ -60,44 +60,226 @@ export const rutas: RouteObject[] = [
   {
     element: <RutaProtegida />,
     children: [
+      // D2 y D4 de S6: los dos pasos obligatorios de la cuenta van sin riel ni barra inferior, para
+      // que no haya otra salida que completarlos.
       {
-        element: <AppLayout />,
+        path: '/cambiar-contrasena',
+        lazy: () =>
+          import('@/features/auth/pages/CambiarContrasenaObligatorioPage').then((m) => ({
+            Component: m.CambiarContrasenaObligatorioPage,
+          })),
+      },
+      {
+        path: '/politica',
+        lazy: () =>
+          import('@/features/politica/pages/PoliticaPage').then((m) => ({
+            Component: m.PoliticaPage,
+          })),
+      },
+      {
+        // El ingreso solo descarga el login: el layout y el inicio llegan tras autenticarse.
+        lazy: () =>
+          import('@/components/layout/AppLayout').then((m) => ({ Component: m.AppLayout })),
         children: [
-          { path: '/', element: <DashboardPage /> },
+          {
+            path: '/',
+            lazy: () =>
+              import('@/features/dashboard/pages/DashboardPage').then((m) => ({
+                Component: m.DashboardPage,
+              })),
+          },
           {
             // HU-28 (D3): el cliente verifica sus propios recibos; el API decide qué ve.
             element: <RutaProtegida roles={['ADMIN', 'OPERADOR', 'CLIENTE']} />,
             children: [
-              { path: '/recibos/verificar', element: <VerificacionPage /> },
-              { path: '/recibos/verificar/:codigo', element: <VerificacionPage /> },
+              {
+                // D4: el verificador vive arriba de Recibos; la dirección vieja sin código vuelve
+                // a la lista. Con código no cambia: es la URL del QR de los recibos impresos.
+                path: '/recibos/verificar',
+                element: <Navigate to="/recibos" replace />,
+              },
+              {
+                path: '/recibos/verificar/:codigo',
+                lazy: () =>
+                  import('@/features/verificacion/pages/VerificacionPage').then((m) => ({
+                    Component: m.VerificacionPage,
+                  })),
+              },
             ],
           },
           {
             element: <RutaProtegida roles={['ADMIN', 'OPERADOR']} />,
             children: [
-              { path: '/pagos', element: <PagosPage /> },
-              { path: '/cartera', element: <CarteraPage /> },
-              { path: '/recibos', element: <RecibosPage /> },
-              { path: '/recibos/:id', element: <ReciboDetallePage /> },
-              { path: '/recibos/:id/imprimir', element: <ReciboImprimiblePage /> },
-              { path: '/clientes', element: <ClientesPage /> },
-              { path: '/polizas', element: <PolizasPage /> },
-              { path: '/polizas/:id', element: <PolizaDetallePage /> },
-              { path: '/aseguradoras', element: <AseguradorasPage /> },
+              {
+                path: '/pagos',
+                lazy: () =>
+                  import('@/features/pagos/pages/PagosPage').then((m) => ({
+                    Component: m.PagosPage,
+                  })),
+              },
+              {
+                path: '/pagos/:id',
+                lazy: () =>
+                  import('@/features/pagos/pages/PagoDetallePage').then((m) => ({
+                    Component: m.PagoDetallePage,
+                  })),
+              },
+              {
+                path: '/cartera',
+                lazy: () =>
+                  import('@/features/cartera/pages/CarteraPage').then((m) => ({
+                    Component: m.CarteraPage,
+                  })),
+              },
+              {
+                path: '/recibos',
+                lazy: () =>
+                  import('@/features/recibos/pages/RecibosPage').then((m) => ({
+                    Component: m.RecibosPage,
+                  })),
+              },
+              {
+                path: '/recibos/:id',
+                lazy: () =>
+                  import('@/features/recibos/pages/ReciboDetallePage').then((m) => ({
+                    Component: m.ReciboDetallePage,
+                  })),
+              },
+              {
+                path: '/recibos/:id/imprimir',
+                lazy: () =>
+                  import('@/features/recibos/pages/ReciboImprimiblePage').then((m) => ({
+                    Component: m.ReciboImprimiblePage,
+                  })),
+              },
+              {
+                path: '/clientes',
+                lazy: () =>
+                  import('@/features/clientes/pages/ClientesPage').then((m) => ({
+                    Component: m.ClientesPage,
+                  })),
+              },
+              {
+                path: '/clientes/:id',
+                lazy: () =>
+                  import('@/features/clientes/pages/ClienteDetallePage').then((m) => ({
+                    Component: m.ClienteDetallePage,
+                  })),
+              },
+              {
+                path: '/polizas',
+                lazy: () =>
+                  import('@/features/polizas/pages/PolizasPage').then((m) => ({
+                    Component: m.PolizasPage,
+                  })),
+              },
+              {
+                path: '/polizas/:id',
+                lazy: () =>
+                  import('@/features/polizas/pages/PolizaDetallePage').then((m) => ({
+                    Component: m.PolizaDetallePage,
+                  })),
+              },
+              {
+                // HU-53 (D12): las solicitudes del titular, con su plazo de respuesta.
+                path: '/solicitudes-titular',
+                lazy: () =>
+                  import('@/features/titulares/pages/SolicitudesTitularPage').then((m) => ({
+                    Component: m.SolicitudesTitularPage,
+                  })),
+              },
+              {
+                // HU-34 (D9): la importación es del personal; el API exige los mismos roles.
+                path: '/importar',
+                lazy: () =>
+                  import('@/features/importaciones/pages/ImportarPage').then((m) => ({
+                    Component: m.ImportarPage,
+                  })),
+              },
             ],
           },
           {
             element: <RutaProtegida roles={['CLIENTE']} />,
-            children: [{ path: '/portal/recibos/:id', element: <ReciboImprimiblePage /> }],
+            children: [
+              {
+                path: '/portal',
+                lazy: () =>
+                  import('@/features/portal/pages/PortalInicioPage').then((m) => ({
+                    Component: m.PortalInicioPage,
+                  })),
+              },
+              {
+                path: '/portal/polizas',
+                lazy: () =>
+                  import('@/features/portal/pages/PortalPolizasPage').then((m) => ({
+                    Component: m.PortalPolizasPage,
+                  })),
+              },
+              {
+                path: '/portal/polizas/:id',
+                lazy: () =>
+                  import('@/features/portal/pages/PortalPolizaDetallePage').then((m) => ({
+                    Component: m.PortalPolizaDetallePage,
+                  })),
+              },
+              {
+                path: '/portal/recibos',
+                lazy: () =>
+                  import('@/features/portal/pages/PortalRecibosPage').then((m) => ({
+                    Component: m.PortalRecibosPage,
+                  })),
+              },
+              {
+                path: '/portal/recibos/:id',
+                lazy: () =>
+                  import('@/features/recibos/pages/ReciboImprimiblePage').then((m) => ({
+                    Component: m.ReciboImprimiblePage,
+                  })),
+              },
+              {
+                path: '/portal/cuenta',
+                lazy: () =>
+                  import('@/features/portal/pages/PortalCuentaPage').then((m) => ({
+                    Component: m.PortalCuentaPage,
+                  })),
+              },
+            ],
           },
           {
             element: <RutaProtegida roles={['ADMIN']} />,
             children: [
-              { path: '/bitacora', element: <BitacoraPage /> },
-              { path: '/usuarios', element: <UsuariosPage /> },
+              {
+                path: '/admin',
+                lazy: () =>
+                  import('@/features/admin/pages/AdminPage').then((m) => ({
+                    Component: m.AdminPage,
+                  })),
+              },
+              // D4: el hub reúne Usuarios, Bitácora, Aseguradoras y Anclaje; sus direcciones viejas
+              // siguen vivas como redirecciones a la pestaña que las monta.
+              { path: '/usuarios', element: <Navigate to="/admin?pestana=usuarios" replace /> },
+              { path: '/bitacora', element: <Navigate to="/admin?pestana=bitacora" replace /> },
+              {
+                path: '/aseguradoras',
+                element: <Navigate to="/admin?pestana=aseguradoras" replace />,
+              },
             ],
           },
-          { path: '/cuenta/contrasena', element: <CambiarContrasenaPage /> },
+          {
+            // D19 de S6: la cuenta del personal; el CLIENTE usa /portal/cuenta.
+            element: <RutaProtegida roles={['ADMIN', 'OPERADOR']} />,
+            children: [
+              {
+                path: '/cuenta',
+                lazy: () =>
+                  import('@/features/usuarios/pages/MiCuentaPage').then((m) => ({
+                    Component: m.MiCuentaPage,
+                  })),
+              },
+              // D4: los enlaces y las pruebas viejas siguen entrando por aquí.
+              { path: '/cuenta/contrasena', element: <Navigate to="/cuenta#contrasena" replace /> },
+            ],
+          },
         ],
       },
     ],

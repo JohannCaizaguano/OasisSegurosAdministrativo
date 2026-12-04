@@ -9,6 +9,8 @@ export default defineConfig({
   timeout: 120_000,
   expect: { timeout: 20_000 },
   fullyParallel: false,
+  // Un solo API y un nodo Hardhat atienden a todos: más navegadores saturan la máquina y la cadena.
+  workers: 2,
   retries: 0,
   reporter: [['list']],
   use: {

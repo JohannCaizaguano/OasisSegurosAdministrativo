@@ -15,6 +15,14 @@ export interface FiltrosPolizas {
   orden: OrdenPoliza;
   pagina: number;
   porPagina: number;
+  /** D25: las lecturas del portal cargan las cuotas no PAGADAS para calcular el avance. */
+  conCuotas?: boolean;
+}
+
+/** D19: el `clienteId` viaja en el `where` de la consulta, nunca se filtra después. */
+export interface OpcionesPoliza {
+  clienteId?: string;
+  conCuotas?: boolean;
 }
 
 export interface PaginaPolizas {
@@ -77,7 +85,7 @@ export interface CuotaEnCartera {
 export interface PolizasRepositoryPort {
   crear(datos: DatosCrearPoliza): Promise<Poliza>;
   listar(filtros: FiltrosPolizas): Promise<PaginaPolizas>;
-  buscarPorId(id: string): Promise<Poliza | null>;
+  buscarPorId(id: string, opciones?: OpcionesPoliza): Promise<Poliza | null>;
   /** Con `cuotas`, reemplaza el plan en la misma transacción (D13). */
   actualizar(id: string, datos: DatosActualizarPoliza, cuotas?: CuotaDelPlan[]): Promise<Poliza>;
   cambiarEstado(id: string, estado: EstadoPoliza): Promise<Poliza>;

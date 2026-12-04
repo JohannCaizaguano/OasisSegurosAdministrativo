@@ -14,6 +14,8 @@ const MAPA_DOMINIO: Record<string, number> = {
   REGLA_NEGOCIO: HttpStatus.UNPROCESSABLE_ENTITY,
   DEPENDENCIA_EXTERNA: HttpStatus.BAD_GATEWAY,
   DEMASIADAS_CONSULTAS: HttpStatus.TOO_MANY_REQUESTS,
+  // D9 de S6: un archivo de importación de más de 5 MB.
+  ARCHIVO_DEMASIADO_GRANDE: HttpStatus.PAYLOAD_TOO_LARGE,
 };
 
 interface CuerpoError {

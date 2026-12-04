@@ -131,6 +131,53 @@ describe('Acceso por rol (e2e)', () => {
     expect(rolesDe(RequestMethod.GET, '/api/v1/cuotas')).toEqual(['ADMIN', 'OPERADOR']);
   });
 
+  it('la matriz de S6 protege importación, titulares, anulación, política, cuentas y portal (D1, D4, D10, D12, D17, D19)', () => {
+    const rolesDe = (metodo: RequestMethod, ruta: string) =>
+      RUTAS.find((r) => r.metodo === metodo && r.ruta === ruta)
+        ?.roles.slice()
+        .sort();
+
+    expect(rolesDe(RequestMethod.POST, '/api/v1/importaciones/vista-previa')).toEqual([
+      'ADMIN',
+      'OPERADOR',
+    ]);
+    expect(rolesDe(RequestMethod.POST, '/api/v1/importaciones/:vistaPreviaId/confirmar')).toEqual([
+      'ADMIN',
+      'OPERADOR',
+    ]);
+    expect(rolesDe(RequestMethod.GET, '/api/v1/importaciones/plantillas/:tipo')).toEqual([
+      'ADMIN',
+      'OPERADOR',
+    ]);
+    expect(rolesDe(RequestMethod.POST, '/api/v1/solicitudes-titular')).toEqual([
+      'ADMIN',
+      'OPERADOR',
+    ]);
+    expect(rolesDe(RequestMethod.GET, '/api/v1/solicitudes-titular')).toEqual([
+      'ADMIN',
+      'OPERADOR',
+    ]);
+    expect(rolesDe(RequestMethod.POST, '/api/v1/solicitudes-titular/:id/resolver')).toEqual([
+      'ADMIN',
+      'OPERADOR',
+    ]);
+    expect(rolesDe(RequestMethod.GET, '/api/v1/solicitudes-titular/:id/exportacion')).toEqual([
+      'ADMIN',
+      'OPERADOR',
+    ]);
+    expect(rolesDe(RequestMethod.POST, '/api/v1/recibos/:id/anular')).toEqual(['ADMIN']);
+    expect(rolesDe(RequestMethod.POST, '/api/v1/politica/aceptar')).toEqual([
+      'ADMIN',
+      'CLIENTE',
+      'OPERADOR',
+    ]);
+    expect(rolesDe(RequestMethod.POST, '/api/v1/clientes/:id/cuenta')).toEqual(['ADMIN']);
+    expect(rolesDe(RequestMethod.GET, '/api/v1/mis-polizas/:id')).toEqual(['CLIENTE']);
+    expect(rolesDe(RequestMethod.GET, '/api/v1/mis-pagos/:id')).toEqual(['CLIENTE']);
+    expect(rolesDe(RequestMethod.GET, '/api/v1/mis-recibos')).toEqual(['CLIENTE']);
+    expect(rolesDe(RequestMethod.GET, '/api/v1/mis-recibos/:id')).toEqual(['CLIENTE']);
+  });
+
   it('el CLIENTE solo obtiene sus pólizas y pagos', async () => {
     const sufijo = Date.now();
     const aseguradora = await prisma.aseguradora.findFirstOrThrow();
@@ -141,6 +188,7 @@ describe('Acceso por rol (e2e)', () => {
 
     const otroCliente = await prisma.cliente.create({
       data: {
+        tipoPersona: 'NATURAL',
         tipoIdentificacion: 'CEDULA',
         identificacion: cedulaValida(sufijo + 3030),
         nombres: 'Otro',
@@ -155,6 +203,8 @@ describe('Acceso por rol (e2e)', () => {
         nombre: 'Otro Cliente',
         rol: 'CLIENTE',
         clienteId: otroCliente.id,
+        politicaVersion: '1.0',
+        politicaAceptadaEn: new Date(),
       },
     });
     const hoy = new Date();

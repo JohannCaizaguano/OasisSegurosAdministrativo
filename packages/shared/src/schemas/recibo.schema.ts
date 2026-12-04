@@ -38,6 +38,9 @@ export const reciboDetalleSchema = z.strictObject({
   intentos: z.number().int().nonnegative(),
   ultimoError: z.string().nullish(),
   explorerUrl: z.string().nullish(),
+  /** HU-27 (D17): motivo y fecha de la anulación; `null` mientras el recibo sigue vigente. */
+  motivoAnulacion: z.string().nullable(),
+  anuladoEn: z.iso.datetime().nullable(),
 });
 export type ReciboDetalle = z.infer<typeof reciboDetalleSchema>;
 
@@ -71,8 +74,22 @@ export type ReciboImprimible = z.infer<typeof reciboImprimibleSchema>;
 
 export const listarRecibosQuerySchema = paginacionQuerySchema.extend({
   estado: estadoReciboSchema.optional(),
+  /** HU-10 (D7): los recibos de la ficha del cliente. */
+  clienteId: z.uuid().optional(),
 });
 export type ListarRecibosQuery = z.infer<typeof listarRecibosQuerySchema>;
+
+/**
+ * D19: el recibo en el portal del cliente. Estricto para que la sal, el payload y el motivo de la
+ * anulación (que puede citar datos personales) no lleguen al cliente.
+ */
+export const miReciboSchema = z.strictObject({
+  ...reciboResumenSchema.shape,
+  numeroPoliza: z.string(),
+  monto: montoDecimalSchema,
+  fechaPago: z.iso.date(),
+});
+export type MiRecibo = z.infer<typeof miReciboSchema>;
 
 /**
  * Código público del recibo (`RC-` + 12 hex); se valida para que una cadena
@@ -103,3 +120,16 @@ export const verificacionReciboSchema = z.object({
   verificadoEn: z.iso.datetime(),
 });
 export type VerificacionRecibo = z.infer<typeof verificacionReciboSchema>;
+
+/** HU-27 (D17): cuerpo de `POST /recibos/:id/anular`; solo el ADMIN y solo recibos ANCLADOS. */
+export const anularReciboSchema = z.object({
+  confirmado: z.literal(true, {
+    error: 'Debe confirmar la anulación para continuar',
+  }),
+  motivo: z
+    .string()
+    .trim()
+    .min(10, 'El motivo debe tener al menos 10 caracteres')
+    .max(300, 'El motivo no puede superar los 300 caracteres'),
+});
+export type AnularReciboInput = z.infer<typeof anularReciboSchema>;

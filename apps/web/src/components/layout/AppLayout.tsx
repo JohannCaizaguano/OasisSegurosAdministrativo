@@ -1,13 +1,16 @@
 import { useEffect } from 'react';
 import { Outlet, useLocation } from 'react-router-dom';
 
-import isologo from '@/assets/isologo-oasis.png';
+import isologo from '@/assets/isologo-oasis.webp';
 import { AvisoInactividad } from '@/features/auth/components/AvisoInactividad';
 import { useAuthStore } from '@/lib/auth-store';
 
 import { BarraInferiorCliente } from './BarraInferiorCliente';
+import { BarraInferiorPersonal } from './BarraInferiorPersonal';
+import { CabeceraPersonal } from './CabeceraPersonal';
 import { MenuUsuario } from './MenuUsuario';
 import { RielPersonal } from './RielPersonal';
+import { useEsEscritorio } from './use-media';
 
 /** React Router no desplaza a los anclajes: las pestañas del portal apuntan a secciones del inicio. */
 function useDesplazarAlAncla() {
@@ -34,11 +37,14 @@ function SaltarAlContenido() {
   );
 }
 
-/** Transición de vista del prototipo (`.view`): cada página nueva entra con fade-up; el ancla no la repite. */
+// Con View Transitions la entrada la dibuja el navegador (index.css); sin ellas, el fade-up del prototipo.
+const conTransicionNativa = typeof document !== 'undefined' && 'startViewTransition' in document;
+
+/** Cada página nueva entra de nuevo; el ancla del portal no la repite. */
 function Vista() {
   const { pathname } = useLocation();
   return (
-    <div key={pathname} className="animate-vista">
+    <div key={pathname} className={conTransicionNativa ? undefined : 'animate-vista'}>
       <Outlet />
     </div>
   );
@@ -46,6 +52,7 @@ function Vista() {
 
 export function AppLayout() {
   const usuario = useAuthStore((estado) => estado.usuario);
+  const escritorio = useEsEscritorio();
   useDesplazarAlAncla();
 
   if (usuario?.rol === 'CLIENTE') {
@@ -55,7 +62,7 @@ export function AppLayout() {
         <header
           data-superficie="noche"
           data-no-imprimir
-          className="bg-sidebar text-sidebar-foreground"
+          className="bg-sidebar text-sidebar-foreground [view-transition-name:cabecera-portal]"
         >
           <div className="mx-auto flex h-16 max-w-5xl items-center justify-between gap-4 px-4 riel:px-[30px]">
             <img src={isologo} alt="Oasis Seguros" width={44} height={44} className="size-11" />
@@ -78,14 +85,20 @@ export function AppLayout() {
   return (
     <div className="min-h-dvh riel:flex">
       <SaltarAlContenido />
-      {usuario ? <RielPersonal rol={usuario.rol} /> : null}
-      <main
-        id="contenido"
-        tabIndex={-1}
-        className="min-w-0 flex-1 px-4 pt-[18px] pb-10 outline-none riel:px-[30px] riel:pt-[22px]"
-      >
-        <Vista />
-      </main>
+      {/* Solo uno de los dos lleva la cuenta (`menu-usuario`): el riel en escritorio, la cabecera en el teléfono. */}
+      {usuario && escritorio ? <RielPersonal rol={usuario.rol} /> : null}
+      {/* Cabecera y barra inferior son fijas en el teléfono: el `main` deja su alto libre. */}
+      <div className="flex min-w-0 flex-1 flex-col">
+        {usuario ? <CabeceraPersonal /> : null}
+        <main
+          id="contenido"
+          tabIndex={-1}
+          className="min-w-0 flex-1 px-4 pt-[calc(3.5rem+1rem)] pb-[calc(5.5rem+env(safe-area-inset-bottom))] outline-none riel:px-[30px] riel:pt-[22px] riel:pb-10"
+        >
+          <Vista />
+        </main>
+      </div>
+      {usuario ? <BarraInferiorPersonal rol={usuario.rol} /> : null}
       <AvisoInactividad />
     </div>
   );

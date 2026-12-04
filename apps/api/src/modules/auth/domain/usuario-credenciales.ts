@@ -1,4 +1,4 @@
-import type { Rol } from '@oasis/shared';
+import { POLITICA_DATOS_VERSION, type Rol } from '@oasis/shared';
 
 import { Entity } from '../../../shared-kernel/entity';
 
@@ -10,6 +10,11 @@ export interface PropsUsuarioCredenciales {
   activo: boolean;
   clienteId?: string | null;
   nombre: string;
+  /** D2: contraseña temporal pendiente de cambio. */
+  debeCambiarContrasena?: boolean;
+  /** D4: versión de la política que aceptó; `null` si nunca la aceptó. */
+  politicaVersion?: string | null;
+  politicaAceptadaEn?: string | null;
 }
 
 /**
@@ -49,7 +54,35 @@ export class UsuarioCredenciales extends Entity<PropsUsuarioCredenciales> {
     return this.props.nombre;
   }
 
+  get debeCambiarContrasena(): boolean {
+    return this.props.debeCambiarContrasena ?? false;
+  }
+
+  get politicaVersion(): string | null {
+    return this.props.politicaVersion ?? null;
+  }
+
+  get politicaAceptadaEn(): string | null {
+    return this.props.politicaAceptadaEn ?? null;
+  }
+
+  /** D4: solo el CLIENTE acepta la política, y solo mientras su versión no sea la vigente. */
+  get politicaPendiente(): boolean {
+    return this.props.rol === 'CLIENTE' && this.politicaVersion !== POLITICA_DATOS_VERSION;
+  }
+
   puedeIniciarSesion(): boolean {
     return this.props.activo;
+  }
+
+  /** D2: la contraseña temporal ya se cambió, así que el claim `dc` deja de emitirse. */
+  marcarContrasenaCambiada(): void {
+    this.props.debeCambiarContrasena = false;
+  }
+
+  /** D4: deja la versión aceptada en la columna vigente del usuario. */
+  marcarPoliticaAceptada(version: string, aceptadaEn: string): void {
+    this.props.politicaVersion = version;
+    this.props.politicaAceptadaEn = aceptadaEn;
   }
 }

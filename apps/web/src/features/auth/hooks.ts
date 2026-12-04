@@ -1,6 +1,6 @@
-import type { CambiarContrasenaInput, LoginInput } from '@oasis/shared';
+import type { AceptarPoliticaInput, CambiarContrasenaInput, LoginInput } from '@oasis/shared';
 import { AVISO_INACTIVIDAD_MS, INACTIVIDAD_SESION_MS, LATIDO_SESION_MS } from '@oasis/shared';
-import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useCallback, useEffect, useRef, useState } from 'react';
 
 import { useAuthStore, type MotivoCierre } from '@/lib/auth-store';
@@ -21,17 +21,49 @@ const EVENTOS_ACTIVIDAD = [
 /** `pointermove` llega decenas de veces por segundo: la actividad se comparte cada 5 s como mucho. */
 const ESCRITURA_ACTIVIDAD_MS = 5_000;
 
+/** Solo autentica: la página abre la sesión tras mostrar la confirmación en el botón. */
 export function useLogin() {
-  const establecerSesion = useAuthStore((estado) => estado.establecerSesion);
   return useMutation({
     mutationFn: (datos: LoginInput) => authApi.login(datos),
-    onSuccess: establecerSesion,
   });
 }
 
+/** D2: el cambio (obligatorio o no) entrega tokens nuevos; el store los toma en el acto. */
 export function useCambiarContrasena() {
+  const establecerSesion = useAuthStore((estado) => estado.establecerSesion);
+  const queryClient = useQueryClient();
   return useMutation({
     mutationFn: (datos: CambiarContrasenaInput) => authApi.cambiarContrasena(datos),
+    onSuccess: (respuesta) => {
+      establecerSesion(respuesta);
+      void queryClient.invalidateQueries({ queryKey: ['sesion'] });
+    },
+  });
+}
+
+/** D4: aceptar la política vigente renueva los tokens y quita el aviso `pp`. */
+export function useAceptarPolitica() {
+  const establecerSesion = useAuthStore((estado) => estado.establecerSesion);
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (datos: AceptarPoliticaInput) => authApi.aceptarPolitica(datos),
+    onSuccess: (respuesta) => {
+      establecerSesion(respuesta);
+      void queryClient.invalidateQueries({ queryKey: ['sesion'] });
+    },
+  });
+}
+
+/**
+ * `GET /auth/me`: los dos avisos con los que `RutaProtegida` decide a dónde mandar la sesión.
+ * Es una sola consulta compartida por la guarda y por las páginas que la necesitan.
+ */
+export function useSesionActual(habilitada = true) {
+  return useQuery({
+    queryKey: ['sesion'],
+    queryFn: () => authApi.me(),
+    enabled: habilitada,
+    staleTime: 60_000,
   });
 }
 

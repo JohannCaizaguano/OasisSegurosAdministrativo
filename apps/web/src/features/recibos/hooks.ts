@@ -13,13 +13,19 @@ function enCurso(estado: EstadoRecibo | undefined): boolean {
   return estado === 'PENDIENTE_ANCLAJE' || estado === 'ENVIADO';
 }
 
-export function useRecibos(filtros: { page: number; pageSize: number; estado?: EstadoRecibo }) {
+/** `sondeo` se apaga en las consultas que solo leen `meta.total` (las cifras de la franja). */
+export function useRecibos(
+  filtros: { page: number; pageSize: number; estado?: EstadoRecibo; clienteId?: string },
+  sondeo = true,
+) {
   return useQuery({
     queryKey: ['recibos', filtros],
     queryFn: () => recibosApi.listar(filtros),
     placeholderData: (anterior) => anterior,
     refetchInterval: (consulta) =>
-      consulta.state.data?.data.some((recibo) => enCurso(recibo.estado)) ? SONDEO_MS : false,
+      sondeo && consulta.state.data?.data.some((recibo) => enCurso(recibo.estado))
+        ? SONDEO_MS
+        : false,
   });
 }
 
@@ -39,6 +45,43 @@ export function useReciboImprimible(id: string | undefined, esCliente: boolean) 
     queryFn: () =>
       esCliente ? recibosApi.miImprimible(id as string) : recibosApi.imprimible(id as string),
     enabled: !!id,
+  });
+}
+
+export function useAnularRecibo() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, motivo }: { id: string; motivo: string }) =>
+      recibosApi.anular(id, { confirmado: true, motivo }),
+    onSuccess: (recibo) => {
+      toast.success(`Recibo ${recibo.codigo} anulado`, {
+        description: 'El pago dejó de contar para el saldo de la póliza.',
+      });
+      for (const clave of [
+        ['recibos'],
+        ['recibo'],
+        ['pagos'],
+        ['pago'],
+        ['polizas'],
+        ['poliza'],
+        ['mis-polizas'],
+        ['mis-pagos'],
+        ['mis-recibos'],
+        ['indicadores'],
+        ['mis-indicadores'],
+        ['portal'],
+      ]) {
+        void queryClient.invalidateQueries({ queryKey: clave });
+      }
+    },
+  });
+}
+
+export function useQuienAnulo(id: string, habilitado: boolean) {
+  return useQuery({
+    queryKey: ['recibo', id, 'anulacion'],
+    queryFn: () => recibosApi.quienAnulo(id),
+    enabled: habilitado,
   });
 }
 

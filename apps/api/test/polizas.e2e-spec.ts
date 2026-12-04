@@ -235,6 +235,9 @@ describe('Pólizas (e2e)', () => {
     const metodo = await prisma.metodoPago.findUniqueOrThrow({
       where: { codigo: 'TRANSFERENCIA' },
     });
+    const validador = await prisma.usuario.findUniqueOrThrow({
+      where: { email: 'admin@oasis.com' },
+    });
     await prisma.pago.create({
       data: {
         polizaId: id,
@@ -243,6 +246,8 @@ describe('Pólizas (e2e)', () => {
         metodoPagoId: metodo.id,
         referencia: `E2E-POL-${sufijo}`,
         estado: 'VALIDADO',
+        validadoPorId: validador.id,
+        validadoEn: new Date(),
       },
     });
 

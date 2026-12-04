@@ -1,6 +1,6 @@
 import type { Cuota, Pago, Poliza } from '@oasis/shared';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { cleanup, render, screen, within } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -10,7 +10,7 @@ import { polizasApi } from '../api';
 import { PolizaDetallePage } from './PolizaDetallePage';
 
 vi.mock('../api', () => ({ polizasApi: { obtener: vi.fn(), cuotas: vi.fn() } }));
-vi.mock('@/features/pagos/api', () => ({ pagosApi: { listar: vi.fn() } }));
+vi.mock('@/features/pagos/api', () => ({ pagosApi: { listar: vi.fn(), obtener: vi.fn() } }));
 
 const POLIZA_ID = '55555555-5555-4555-8555-555555555555';
 const PAGO_ID = '7c1e5a90-2b3d-4f6a-9e8c-1d2b3a4c5d6e';
@@ -24,6 +24,7 @@ const POLIZA: Poliza = {
   ramo: 'Vehículos',
   ramoCodigo: 'VEHICULOS',
   primaTotal: '240.00',
+  saldo: '80.00',
   cobertura: 'Daños propios\nRobo total',
   condiciones: 'Deducible del 10 %',
   fechaInicio: '2026-01-01',
@@ -107,7 +108,7 @@ describe('PolizaDetallePage (HU-51, HU-36)', () => {
     expect(cobertura).toHaveClass('whitespace-pre-line');
     expect(screen.getByTestId('condiciones')).toHaveTextContent('Deducible del 10 %');
     expect(screen.getByText('01/01/2026 – 31/12/2026')).toBeInTheDocument();
-    expect(screen.getByText('Vehículos')).toBeInTheDocument();
+    expect(screen.getByText(/Vehículos/)).toBeInTheDocument();
   });
 
   it('sin cobertura lo dice en lugar de dejar el bloque vacío', async () => {
@@ -131,9 +132,55 @@ describe('PolizaDetallePage (HU-51, HU-36)', () => {
     ).toHaveTextContent('$40,00');
   });
 
+  it('resume prima, pagado y saldo con su avance en la cabecera', async () => {
+    montar();
+    const resumen = await screen.findByTestId('resumen-poliza');
+
+    expect(within(resumen).getByText('$240,00')).toBeInTheDocument();
+    expect(await within(resumen).findByText('$160,00')).toBeInTheDocument();
+    expect(within(resumen).getByText('$80,00')).toBeInTheDocument();
+    expect(
+      within(resumen).getByRole('progressbar', { name: 'Pagado de la prima' }),
+    ).toHaveAttribute('aria-valuenow', '67');
+  });
+
+  it('«Registrar pago» abre el formulario de Pagos con la póliza', async () => {
+    montar();
+
+    expect(await screen.findByRole('link', { name: /Registrar pago/ })).toHaveAttribute(
+      'href',
+      `/pagos?nuevo=1&polizaId=${POLIZA_ID}`,
+    );
+  });
+
+  it('una póliza no vigente no ofrece registrar pago ni editar, y dice por qué', async () => {
+    vi.mocked(polizasApi.obtener).mockResolvedValue({ ...POLIZA, estado: 'CANCELADA' });
+    montar();
+
+    expect(await screen.findByText(/no está vigente/)).toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: /Registrar pago/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Editar' })).not.toBeInTheDocument();
+  });
+
   it('lista los pagos de la póliza', async () => {
     montar();
     expect(await screen.findByText('DB-0009')).toBeInTheDocument();
     expect(pagosApi.listar).toHaveBeenCalledWith(expect.objectContaining({ polizaId: POLIZA_ID }));
+  });
+
+  it('un pago de la lista abre su vista rápida con «Abrir pago» (ADR-034)', async () => {
+    vi.mocked(pagosApi.obtener).mockResolvedValue({ ...PAGO, aplicaciones: [], recibo: null });
+    montar();
+
+    fireEvent.click(
+      await screen.findByRole('button', { name: 'Ver el pago del 04/01/2026 por $160,00' }),
+    );
+    const dialogo = await screen.findByRole('dialog', { name: /Pago del 04\/01\/2026/ });
+
+    expect(within(dialogo).getByRole('link', { name: /Abrir pago/ })).toHaveAttribute(
+      'href',
+      `/pagos/${PAGO_ID}`,
+    );
+    expect(pagosApi.obtener).toHaveBeenCalledWith(PAGO_ID);
   });
 });

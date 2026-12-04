@@ -5,7 +5,15 @@ import type { UsuarioAutenticado } from '../auth/decorators';
 import { LimitePorUsuarioGuard } from './limite-por-usuario.guard';
 
 function usuario(id: string): UsuarioAutenticado {
-  return { id, email: `${id}@oasis.com`, rol: 'CLIENTE', clienteId: null, sid: 'sid' };
+  return {
+    id,
+    email: `${id}@oasis.com`,
+    rol: 'CLIENTE',
+    clienteId: null,
+    sid: 'sid',
+    debeCambiarContrasena: false,
+    politicaPendiente: false,
+  };
 }
 
 function contexto(user: UsuarioAutenticado) {

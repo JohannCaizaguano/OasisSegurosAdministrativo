@@ -138,3 +138,22 @@ describe('PlanCuotasDialog (HU-35)', () => {
     expect(screen.getByText(/ya tiene pagos validados/)).toBeInTheDocument();
   });
 });
+
+describe('PlanCuotasDialog — línea de tiempo', () => {
+  it('resume lo pagado del plan y propone las cuotas como pasos escalonados', async () => {
+    cuotas.mockResolvedValue([{ ...CUOTA_UNICA, valorPagado: '40.00', estado: 'PARCIAL' }]);
+    montar();
+
+    expect(await screen.findByText('Pagado $40,00 de $100,00')).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Cambiar plan' }));
+    fireEvent.change(screen.getByLabelText('Número de cuotas'), { target: { value: '3' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Proponer' }));
+
+    const lista = screen.getByRole('list', { name: 'Cuotas propuestas' });
+    const pasos = within(lista).getAllByRole('listitem');
+    expect(pasos).toHaveLength(3);
+    expect(pasos[2]).toHaveClass('escalonado');
+    expect(pasos[2].style.getPropertyValue('--i')).toBe('2');
+  });
+});

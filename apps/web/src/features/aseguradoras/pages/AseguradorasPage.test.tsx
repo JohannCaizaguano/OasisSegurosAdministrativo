@@ -1,13 +1,17 @@
 import type { Aseguradora, RespuestaPaginada } from '@oasis/shared';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { ApiError } from '@/lib/api-client';
 import { useAuthStore } from '@/lib/auth-store';
 
+import { dashboardApi } from '@/features/dashboard/api';
+
 import { AseguradorasPage } from './AseguradorasPage';
 import { aseguradorasApi } from '../api';
+
+vi.mock('@/features/dashboard/api', () => ({ dashboardApi: { indicadores: vi.fn() } }));
 
 vi.mock('../api', () => ({
   aseguradorasApi: {
@@ -61,6 +65,17 @@ function montar(rol: 'ADMIN' | 'OPERADOR') {
 beforeEach(() => {
   vi.clearAllMocks();
   listar.mockResolvedValue(respuesta([ASEGURADORA]));
+  vi.mocked(dashboardApi.indicadores).mockResolvedValue({
+    porAseguradora: [
+      {
+        id: ASEGURADORA_ID,
+        nombre: 'Aseguradora del Pacífico C.A.',
+        polizas: 4,
+        primaVigente: '1250.00',
+        pendiente: '300.00',
+      },
+    ],
+  } as unknown as Awaited<ReturnType<typeof dashboardApi.indicadores>>);
 });
 
 afterEach(() => {
@@ -69,6 +84,27 @@ afterEach(() => {
 });
 
 describe('AseguradorasPage', () => {
+  it('cada fila muestra el monograma, el RUC y sus pólizas vigentes con la prima', async () => {
+    montar('OPERADOR');
+
+    const fila = await screen.findByRole('row', { name: /Aseguradora del Pacífico C.A./ });
+    expect(fila).toHaveTextContent('AP');
+    expect(fila).toHaveTextContent('1790012345001');
+    await waitFor(() => expect(fila).toHaveTextContent('4 pólizas vigentes'));
+    expect(fila).toHaveTextContent('$1.250,00');
+  });
+
+  it('usa la lista compartida y oculta la cartera en el teléfono', async () => {
+    montar('ADMIN');
+    await screen.findByText('Aseguradora del Pacífico C.A.');
+
+    const tabla = screen.getByRole('table', { name: 'Aseguradoras' });
+    expect(within(tabla).getByRole('columnheader', { name: 'Cartera vigente' })).toHaveClass(
+      'hidden',
+    );
+    expect(within(tabla).getByRole('columnheader', { name: 'Desde' })).toHaveClass('hidden');
+  });
+
   it('el operador ve el listado sin el botón Nueva', async () => {
     montar('OPERADOR');
 
@@ -119,5 +155,24 @@ describe('AseguradorasPage', () => {
 
     expect(await screen.findByText('Ya existe una aseguradora con ese RUC')).toBeInTheDocument();
     expect(screen.getByLabelText('RUC')).toHaveAttribute('aria-invalid', 'true');
+  });
+});
+
+describe('AseguradorasPage · paginación', () => {
+  it('pide 8 filas y muestra el rango que se está viendo', async () => {
+    listar.mockResolvedValue({
+      data: [ASEGURADORA],
+      meta: { page: 1, pageSize: 8, total: 12, totalPages: 2 },
+    });
+    montar('ADMIN');
+
+    await screen.findByText('Aseguradora del Pacífico C.A.');
+    expect(listar).toHaveBeenCalledWith('', 1, 8);
+    expect(screen.getByText(/Mostrando/)).toHaveTextContent('Mostrando 1–8 de 12');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Página siguiente' }));
+
+    await waitFor(() => expect(listar).toHaveBeenCalledWith('', 2, 8));
+    expect(await screen.findByText(/Mostrando/)).toHaveTextContent('Mostrando 9–12 de 12');
   });
 });

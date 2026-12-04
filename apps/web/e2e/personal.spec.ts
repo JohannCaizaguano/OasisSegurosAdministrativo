@@ -20,7 +20,11 @@ test('el personal gestiona usuarios y clientes entre dos contextos', async ({ br
   await iniciarSesion(paginaAdmin, 'admin@oasis.com', 'Admin.Oasis1');
 
   // 1. El ADMIN crea un operador y copia la contraseña temporal del diálogo.
-  await paginaAdmin.getByRole('link', { name: 'Usuarios' }).click();
+  await paginaAdmin.getByRole('link', { name: 'Admin.', exact: true }).click();
+  await expect(paginaAdmin.getByRole('link', { name: /^Usuarios/ })).toHaveAttribute(
+    'aria-current',
+    'page',
+  );
   await paginaAdmin.getByTestId('boton-nuevo-usuario').click();
   await paginaAdmin.getByLabel('Nombre').fill(nombreOperador);
   await paginaAdmin.getByLabel('Correo electrónico').fill(emailOperador);
@@ -39,19 +43,37 @@ test('el personal gestiona usuarios y clientes entre dos contextos', async ({ br
   await paginaAdmin.getByRole('button', { name: 'Listo' }).click();
   await expect(paginaAdmin.getByTestId('contrasena-temporal')).toHaveCount(0);
 
-  // 2. El operador inicia sesión con esa contraseña y registra un cliente.
+  // 2. El operador inicia sesión con esa contraseña, la cambia (D2) y registra un cliente.
   const contextoOperador = await browser.newContext();
   const paginaOperador = await contextoOperador.newPage();
   await paginaOperador.setExtraHTTPHeaders({ 'X-Forwarded-For': '10.4.0.22' });
-  await iniciarSesion(paginaOperador, emailOperador, contrasenaTemporal);
+  await paginaOperador.goto('/login');
+  await paginaOperador.getByLabel('Correo electrónico').fill(emailOperador);
+  await paginaOperador.getByLabel('Contraseña').fill(contrasenaTemporal);
+  await paginaOperador.getByTestId('boton-login').click();
+
+  // La cuenta del personal nace con el cambio de contraseña obligatorio (D2).
+  await expect(paginaOperador).toHaveURL(/\/cambiar-contrasena$/);
+  const passwordOperador = 'Operador.Pw21';
+  await paginaOperador.getByLabel('Contraseña actual', { exact: true }).fill(contrasenaTemporal);
+  await paginaOperador.getByLabel('Nueva contraseña', { exact: true }).fill(passwordOperador);
+  await paginaOperador
+    .getByLabel('Confirmar nueva contraseña', { exact: true })
+    .fill(passwordOperador);
+  await paginaOperador.getByTestId('boton-cambiar-contrasena').click();
+  await expect(
+    paginaOperador.getByRole('heading', {
+      name: /^(Hola|Buenos días|Buenas tardes|Buenas noches),/,
+    }),
+  ).toBeVisible();
 
   // El menú del OPERADOR no ofrece Usuarios y /usuarios lo devuelve al inicio.
-  await expect(paginaOperador.getByRole('link', { name: 'Aseguradoras' })).toBeVisible();
-  await expect(paginaOperador.getByRole('link', { name: 'Usuarios' })).toHaveCount(0);
+  await expect(paginaOperador.getByRole('link', { name: /^Admin/ })).toHaveCount(0);
+  await expect(paginaOperador.getByRole('link', { name: /^Usuarios/ })).toHaveCount(0);
   await paginaOperador.goto('/usuarios');
   await expect(paginaOperador).toHaveURL(/\/$/);
 
-  await paginaOperador.getByRole('link', { name: 'Clientes' }).click();
+  await paginaOperador.getByRole('link', { name: 'Clientes', exact: true }).click();
   const cedula = cedulaValida(sufijo);
   await paginaOperador.getByTestId('boton-nuevo-cliente').click();
   await paginaOperador.getByLabel('Identificación', { exact: true }).fill(cedula);

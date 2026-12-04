@@ -164,6 +164,13 @@ jobs:
         options: >-
           --health-cmd "redis-cli ping" --health-interval 5s --health-timeout 5s
           --health-retries 10
+      # Las e2e de correo (HU-05, HU-39) leen los mensajes en la API de Mailpit.
+      mailpit:
+        image: axllent/mailpit:v1.34.1
+        ports: ['1025:1025', '8025:8025']
+        options: >-
+          --health-cmd "/mailpit readyz" --health-interval 5s --health-timeout 5s
+          --health-retries 10
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
         with:

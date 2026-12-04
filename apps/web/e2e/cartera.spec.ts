@@ -23,12 +23,12 @@ test('el operador filtra las cuotas vencidas y llega a la póliza con su cobertu
   });
 
   await iniciarSesion(page, OPERADOR.email, OPERADOR.password);
-  await page.getByRole('link', { name: 'Cartera' }).click();
+  await page.getByRole('link', { name: 'Cartera', exact: true }).click();
   await expect(page.getByRole('heading', { level: 1, name: 'Cartera' })).toBeVisible();
 
   // El filtro de cliente vive en la URL (D15, D16): se abre ya acotado al cliente de la prueba.
   await page.goto(`/cartera?clienteId=${poliza.clienteId}`);
-  const vistas = page.getByRole('group', { name: 'Vista de la cartera' });
+  const vistas = page.locator('main');
   await vistas.getByRole('button', { name: 'Vencidas' }).click();
   await expect(vistas.getByRole('button', { name: 'Vencidas' })).toHaveAttribute(
     'aria-pressed',
@@ -67,5 +67,5 @@ test('el CLIENTE no ve la cartera en su navegación (D16)', async ({ page }) => 
   await iniciarSesion(page, 'cliente@oasis.com', 'Cliente.Oasis1');
   await esperarCarga(page);
 
-  await expect(page.getByRole('link', { name: 'Cartera' })).toHaveCount(0);
+  await expect(page.getByRole('link', { name: 'Cartera', exact: true })).toHaveCount(0);
 });

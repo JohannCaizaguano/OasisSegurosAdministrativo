@@ -9,16 +9,18 @@ gana lo que hay aquí (y la contradicción se reporta):
 - `ARQUITECTURA.md` — documento de arquitectura (arc42 + C4): principios,
   restricciones, patrones, estructura del repositorio, CI/CD, modelo de datos,
   aspectos transversales y registro de decisiones (tabla §11).
+- `REGLAS_NEGOCIO.md` — reglas de negocio (RN-xx) vigentes y equivalencias de
+  los identificadores RF-xx y RNF-xx de la ERS, que se retiró el 24/11/2026: con
+  Scrum, el Product Backlog es el documento de requisitos.
 
-Estos dos documentos **no se editan** en este repositorio: se copian desde la
+Estos documentos **no se editan** en este repositorio: se copian desde la
 entrega del autor del proyecto y se tratan como entrada inmutable. Por eso están
 excluidos de Prettier (`.prettierignore`).
 
 ## Diagramas originales
 
-La carpeta `arquitectura_img/` debe contener los diagramas citados por
-`ARQUITECTURA.md`. **Aún no están versionados**; ver
-`arquitectura_img/README.md` para la lista de archivos esperados.
+La carpeta `arquitectura_img/` contiene los diagramas citados por
+`ARQUITECTURA.md`, extraídos del documento .docx (versión 1.9, 24/11/2026).
 
 ## Documentos complementarios
 

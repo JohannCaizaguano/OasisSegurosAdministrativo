@@ -4,6 +4,7 @@ import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { ApiError } from '@/lib/api-client';
 import { useAuthStore } from '@/lib/auth-store';
 
 import { recibosApi } from '../api';
@@ -60,6 +61,16 @@ describe('ReciboImprimiblePage (HU-25)', () => {
     expect(await screen.findByRole('heading', { name: 'Recibo de pago' })).toBeInTheDocument();
     expect(recibosApi.miImprimible).toHaveBeenCalledWith(RECIBO_ID);
     expect(recibosApi.imprimible).not.toHaveBeenCalled();
+  });
+
+  it('un 404 del recibo muestra «No encontrado» sin datos', async () => {
+    vi.mocked(recibosApi.miImprimible).mockRejectedValue(
+      new ApiError({ statusCode: 404, code: 'NO_ENCONTRADO', message: 'No encontrado' }, 404),
+    );
+    montar('CLIENTE', `/portal/recibos/${RECIBO_ID}`);
+
+    expect(await screen.findByText('No encontrado')).toBeInTheDocument();
+    expect(screen.queryByRole('heading', { name: 'Recibo de pago' })).not.toBeInTheDocument();
   });
 
   it('«Imprimir o guardar PDF» abre el diálogo de impresión del navegador', async () => {

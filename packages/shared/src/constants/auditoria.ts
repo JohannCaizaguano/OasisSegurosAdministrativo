@@ -12,6 +12,9 @@ export const ACCIONES_AUDITORIA = [
   'DESACTIVAR',
   'REACTIVAR',
   'RESTABLECER_CONTRASENA',
+  'ACEPTAR',
+  'RESOLVER',
+  'ANONIMIZAR',
 ] as const;
 export type AccionAuditoria = (typeof ACCIONES_AUDITORIA)[number];
 
@@ -24,5 +27,8 @@ export const ENTIDADES_AUDITADAS = [
   'Pago',
   'Recibo',
   'PlanCuotas',
+  'Politica',
+  'Importacion',
+  'SolicitudTitular',
 ] as const;
 export type EntidadAuditada = (typeof ENTIDADES_AUDITADAS)[number];

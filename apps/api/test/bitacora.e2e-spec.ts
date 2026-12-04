@@ -169,7 +169,8 @@ describe('Bitácora de auditoría (e2e)', () => {
     const cliente = await prisma.cliente.create({
       data: {
         tipoIdentificacion: 'PASAPORTE',
-        identificacion: `E2E-BIT-${sufijo}`,
+        identificacion: `E2EBIT${sufijo}`,
+        tipoPersona: 'NATURAL',
         nombres: 'Bitácora',
         apellidos: 'Estado',
         email: `bitacora.estado.${sufijo}@example.com`,
@@ -268,7 +269,7 @@ describe('Bitácora de auditoría (e2e)', () => {
       }),
     ).rejects.toThrow();
     await expect(prisma.bitacoraAuditoria.delete({ where: { id: fila.id } })).rejects.toThrow();
-    await expect(prisma.$executeRaw`TRUNCATE "BitacoraAuditoria"`).rejects.toThrow();
+    await expect(prisma.$executeRaw`TRUNCATE "bitacora_auditoria"`).rejects.toThrow();
 
     const despues = await prisma.bitacoraAuditoria.findUniqueOrThrow({ where: { id: fila.id } });
     expect(despues.accion).toBe(accionOriginal);

@@ -1,12 +1,17 @@
+import type { AlmacenSesionesPort } from '../../../auth/application/ports/almacen-sesiones.port';
+import type { UsuariosRepositoryPort } from '../../../usuarios/application/ports/usuarios.repository.port';
+import { Usuario } from '../../../usuarios/domain/usuario';
 import { Cliente } from '../../domain/cliente';
 import type { ClientesRepositoryPort } from '../ports/clientes.repository.port';
 import {
   ActualizarClienteUseCase,
   CrearClienteUseCase,
   CambiarActivoClienteUseCase,
+  ObtenerClienteUseCase,
 } from './clientes.use-cases';
 
 const CLIENTE_ID = '33333333-3333-3333-3333-333333333333';
+const USUARIO_ID = '44444444-4444-4444-4444-444444444444';
 
 function crearCliente(parcial: Partial<Parameters<typeof Cliente.reconstituir>[0]> = {}) {
   return Cliente.reconstituir({
@@ -26,7 +31,10 @@ function crearCliente(parcial: Partial<Parameters<typeof Cliente.reconstituir>[0
   });
 }
 
-function crearDobles(cliente: Cliente | null = crearCliente()) {
+function crearDobles(
+  cliente: Cliente | null = crearCliente(),
+  usuarioId: string | null = USUARIO_ID,
+) {
   const clientes: ClientesRepositoryPort = {
     crear: jest.fn().mockResolvedValue(cliente),
     listar: jest.fn(),
@@ -34,7 +42,35 @@ function crearDobles(cliente: Cliente | null = crearCliente()) {
     actualizar: jest.fn().mockResolvedValue(cliente),
     existeIdentificacion: jest.fn().mockResolvedValue(false),
   };
-  return { clientes };
+  const usuarios = {
+    cambiarActivoDeCliente: jest.fn().mockResolvedValue(usuarioId),
+    buscarPorClienteId: jest.fn().mockResolvedValue(null),
+  };
+  const sesiones = { cerrarTodas: jest.fn() };
+  return { clientes, usuarios, sesiones };
+}
+
+function usuarioDeCuenta(parcial: Partial<Parameters<typeof Usuario.reconstituir>[0]> = {}) {
+  return Usuario.reconstituir({
+    id: USUARIO_ID,
+    email: 'ana@example.com',
+    nombre: 'Ana Pérez',
+    rol: 'CLIENTE',
+    activo: true,
+    clienteId: CLIENTE_ID,
+    debeCambiarContrasena: false,
+    createdAt: '2026-10-01T12:00:00.000Z',
+    updatedAt: '2026-10-01T12:00:00.000Z',
+    ...parcial,
+  });
+}
+
+function cambiarActivo(deps: ReturnType<typeof crearDobles>) {
+  return new CambiarActivoClienteUseCase(
+    deps.clientes,
+    deps.usuarios as unknown as UsuariosRepositoryPort,
+    deps.sesiones as unknown as AlmacenSesionesPort,
+  );
 }
 
 describe('CrearClienteUseCase', () => {
@@ -147,12 +183,88 @@ describe('ActualizarClienteUseCase', () => {
   });
 });
 
-describe('CambiarActivoClienteUseCase', () => {
+describe('ObtenerClienteUseCase: ficha con su cuenta (D7)', () => {
+  it('suma la cuenta activa del cliente', async () => {
+    const deps = crearDobles();
+    jest
+      .mocked(deps.usuarios.buscarPorClienteId)
+      .mockResolvedValue(usuarioDeCuenta({ debeCambiarContrasena: false }));
+
+    const detalle = await new ObtenerClienteUseCase(
+      deps.clientes,
+      deps.usuarios as unknown as UsuariosRepositoryPort,
+    ).ejecutar(CLIENTE_ID);
+
+    expect(detalle.cliente.id).toBe(CLIENTE_ID);
+    expect(detalle.cuenta).toEqual({ estado: 'ACTIVA', email: 'ana@example.com' });
+  });
+
+  it('una cuenta con la contraseña temporal pendiente queda en PENDIENTE_PRIMER_INGRESO', async () => {
+    const deps = crearDobles();
+    jest
+      .mocked(deps.usuarios.buscarPorClienteId)
+      .mockResolvedValue(usuarioDeCuenta({ debeCambiarContrasena: true }));
+
+    const detalle = await new ObtenerClienteUseCase(
+      deps.clientes,
+      deps.usuarios as unknown as UsuariosRepositoryPort,
+    ).ejecutar(CLIENTE_ID);
+
+    expect(detalle.cuenta?.estado).toBe('PENDIENTE_PRIMER_INGRESO');
+  });
+
+  it('una cuenta desactivada queda en DESACTIVADA', async () => {
+    const deps = crearDobles();
+    jest
+      .mocked(deps.usuarios.buscarPorClienteId)
+      .mockResolvedValue(usuarioDeCuenta({ activo: false }));
+
+    const detalle = await new ObtenerClienteUseCase(
+      deps.clientes,
+      deps.usuarios as unknown as UsuariosRepositoryPort,
+    ).ejecutar(CLIENTE_ID);
+
+    expect(detalle.cuenta?.estado).toBe('DESACTIVADA');
+  });
+
+  it('un cliente sin cuenta devuelve cuenta null', async () => {
+    const deps = crearDobles();
+
+    const detalle = await new ObtenerClienteUseCase(
+      deps.clientes,
+      deps.usuarios as unknown as UsuariosRepositoryPort,
+    ).ejecutar(CLIENTE_ID);
+
+    expect(detalle.cuenta).toBeNull();
+  });
+
   it('404 si el cliente no existe', async () => {
     const deps = crearDobles(null);
-    const caso = new CambiarActivoClienteUseCase(deps.clientes);
 
-    await expect(caso.ejecutar(CLIENTE_ID, false)).rejects.toMatchObject({
+    await expect(
+      new ObtenerClienteUseCase(
+        deps.clientes,
+        deps.usuarios as unknown as UsuariosRepositoryPort,
+      ).ejecutar(CLIENTE_ID),
+    ).rejects.toMatchObject({ codigo: 'NO_ENCONTRADO' });
+  });
+});
+
+describe('CambiarActivoClienteUseCase', () => {
+  it('422 CLIENTE_ANONIMIZADO al reactivar un cliente anonimizado, sin tocar nada', async () => {
+    const deps = crearDobles(crearCliente({ identificacion: 'ANON-1a2b3c4d', activo: false }));
+
+    await expect(cambiarActivo(deps).ejecutar(CLIENTE_ID, true)).rejects.toMatchObject({
+      codigo: 'REGLA_NEGOCIO',
+      detalles: { campo: 'activo', motivo: 'CLIENTE_ANONIMIZADO' },
+    });
+    expect(deps.clientes.actualizar).not.toHaveBeenCalled();
+  });
+
+  it('404 si el cliente no existe', async () => {
+    const deps = crearDobles(null);
+
+    await expect(cambiarActivo(deps).ejecutar(CLIENTE_ID, false)).rejects.toMatchObject({
       codigo: 'NO_ENCONTRADO',
     });
     expect(deps.clientes.actualizar).not.toHaveBeenCalled();
@@ -161,9 +273,35 @@ describe('CambiarActivoClienteUseCase', () => {
   it.each([false, true])('es idempotente al dejar el cliente con activo=%s', async (activo) => {
     const cliente = crearCliente({ activo });
     const deps = crearDobles(cliente);
-    const caso = new CambiarActivoClienteUseCase(deps.clientes);
 
-    await expect(caso.ejecutar(CLIENTE_ID, activo)).resolves.toBe(cliente);
+    await expect(cambiarActivo(deps).ejecutar(CLIENTE_ID, activo)).resolves.toBe(cliente);
     expect(deps.clientes.actualizar).toHaveBeenCalledWith(CLIENTE_ID, { activo });
+    expect(deps.usuarios.cambiarActivoDeCliente).toHaveBeenCalledWith(CLIENTE_ID, activo);
+  });
+
+  it('desactivar el cliente desactiva su cuenta y cierra sus sesiones (D3)', async () => {
+    const deps = crearDobles(crearCliente({ activo: true }));
+
+    await cambiarActivo(deps).ejecutar(CLIENTE_ID, false);
+
+    expect(deps.usuarios.cambiarActivoDeCliente).toHaveBeenCalledWith(CLIENTE_ID, false);
+    expect(deps.sesiones.cerrarTodas).toHaveBeenCalledWith(USUARIO_ID);
+  });
+
+  it('reactivar el cliente reactiva la cuenta sin cerrar sesiones (D3)', async () => {
+    const deps = crearDobles(crearCliente({ activo: false }));
+
+    await cambiarActivo(deps).ejecutar(CLIENTE_ID, true);
+
+    expect(deps.usuarios.cambiarActivoDeCliente).toHaveBeenCalledWith(CLIENTE_ID, true);
+    expect(deps.sesiones.cerrarTodas).not.toHaveBeenCalled();
+  });
+
+  it('un cliente sin cuenta se desactiva sin tocar sesiones', async () => {
+    const deps = crearDobles(crearCliente({ activo: true }), null);
+
+    await cambiarActivo(deps).ejecutar(CLIENTE_ID, false);
+
+    expect(deps.sesiones.cerrarTodas).not.toHaveBeenCalled();
   });
 });

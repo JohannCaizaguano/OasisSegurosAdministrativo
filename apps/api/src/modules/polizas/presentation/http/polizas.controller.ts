@@ -1,5 +1,7 @@
 import type {
   CambiarEstadoPolizaInput,
+  MiPolizaDetalle,
+  MisPoliza,
   OrdenPoliza,
   Poliza as PolizaRespuesta,
 } from '@oasis/shared';
@@ -22,6 +24,7 @@ import {
   CrearPolizaUseCase,
   ListarPolizasDeClienteUseCase,
   ListarPolizasUseCase,
+  ObtenerPolizaDeClienteUseCase,
   ObtenerPolizaUseCase,
 } from '../../application/use-cases/polizas.use-cases';
 import type { Poliza } from '../../domain/poliza';
@@ -36,6 +39,7 @@ function aRespuesta(poliza: Poliza): PolizaRespuesta {
     ramo: poliza.ramo,
     ramoCodigo: poliza.ramoCodigo,
     primaTotal: poliza.primaTotal,
+    saldo: poliza.saldo,
     fechaInicio: poliza.fechaInicio,
     fechaFin: poliza.fechaFin,
     estado: poliza.estado,
@@ -131,11 +135,23 @@ export class PolizasController {
   }
 }
 
+/** D25: la póliza del portal suma su próxima cuota y la más antigua vencida. */
+function aMisPoliza(poliza: Poliza): MisPoliza {
+  return {
+    ...aRespuesta(poliza),
+    proximaCuota: poliza.proximaCuota,
+    cuotaVencida: poliza.cuotaVencida,
+  };
+}
+
 @ApiTags('polizas')
 @Controller('mis-polizas')
 @Roles('CLIENTE')
 export class MisPolizasController {
-  constructor(private readonly listarPolizasDeCliente: ListarPolizasDeClienteUseCase) {}
+  constructor(
+    private readonly listarPolizasDeCliente: ListarPolizasDeClienteUseCase,
+    private readonly obtenerPolizaDeCliente: ObtenerPolizaDeClienteUseCase,
+  ) {}
 
   @Get()
   @ApiOperation({ summary: 'Lista las pólizas del cliente autenticado' })
@@ -151,7 +167,7 @@ export class MisPolizasController {
       orden: query.orden,
     });
     return {
-      data: pagina.items.map((poliza) => aRespuesta(poliza)),
+      data: pagina.items.map((poliza) => aMisPoliza(poliza)),
       meta: {
         page: query.page,
         pageSize: query.pageSize,
@@ -159,5 +175,18 @@ export class MisPolizasController {
         totalPages: Math.ceil(pagina.total / query.pageSize),
       },
     };
+  }
+
+  @Get(':id')
+  @ApiOperation({ summary: 'Detalle de una póliza del cliente autenticado (ajena → 404)' })
+  async obtener(
+    @ZodParam(idUuidParamSchema) params: { id: string },
+    @UsuarioActual() usuario: UsuarioAutenticado,
+  ): Promise<MiPolizaDetalle> {
+    const { poliza, cuotas } = await this.obtenerPolizaDeCliente.ejecutar(
+      params.id,
+      usuario.clienteId,
+    );
+    return { ...aMisPoliza(poliza), cuotas };
   }
 }

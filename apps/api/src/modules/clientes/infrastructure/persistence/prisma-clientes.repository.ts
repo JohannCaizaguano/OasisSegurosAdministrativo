@@ -1,8 +1,10 @@
+import { normalizarBusqueda } from '@oasis/shared';
 import { Injectable } from '@nestjs/common';
 
 import { esConflictoUnico } from '../../../../infrastructure/prisma/errores-prisma';
 import { ConflictoError } from '../../../../shared-kernel/domain-error';
 import { PrismaService } from '../../../../infrastructure/prisma/prisma.service';
+import { textoDeBusqueda } from '../../domain/busqueda-cliente';
 import { Cliente } from '../../domain/cliente';
 import type {
   ClientesRepositoryPort,
@@ -38,6 +40,9 @@ export class PrismaClientesRepository implements ClientesRepositoryPort {
     try {
       const fila = await this.prisma.cliente.create({
         data: {
+          // Discriminante de la especialización (ADR-032): el formulario exige razón social a
+          // la persona jurídica y nombres y apellidos a la natural (@oasis/shared).
+          tipoPersona: datos.razonSocial ? 'JURIDICA' : 'NATURAL',
           tipoIdentificacion: datos.tipoIdentificacion,
           identificacion: datos.identificacion,
           nombres: datos.nombres,
@@ -45,6 +50,13 @@ export class PrismaClientesRepository implements ClientesRepositoryPort {
           razonSocial: datos.razonSocial,
           email: datos.email,
           telefono: datos.telefono,
+          busqueda: textoDeBusqueda({
+            nombres: datos.nombres ?? null,
+            apellidos: datos.apellidos ?? null,
+            razonSocial: datos.razonSocial ?? null,
+            identificacion: datos.identificacion,
+            email: datos.email,
+          }),
         },
       });
       return this.mapear(fila);
@@ -57,23 +69,13 @@ export class PrismaClientesRepository implements ClientesRepositoryPort {
   }
 
   async listar(filtros: FiltrosClientes): Promise<PaginaClientes> {
-    const palabras = filtros.q?.split(/\s+/).filter(Boolean) ?? [];
+    const palabras = normalizarBusqueda(filtros.q).split(' ').filter(Boolean);
     const where = {
       tipoIdentificacion: filtros.tipoIdentificacion,
       activo: filtros.activo,
-      // ponytail: ILIKE no ignora tildes (techo); salida: extensión `unaccent`.
+      // D8: `busqueda` ya está en minúsculas y sin diacríticos; cada palabra debe aparecer.
       ...(palabras.length > 0
-        ? {
-            AND: palabras.map((palabra) => ({
-              OR: [
-                { identificacion: { contains: palabra, mode: 'insensitive' as const } },
-                { nombres: { contains: palabra, mode: 'insensitive' as const } },
-                { apellidos: { contains: palabra, mode: 'insensitive' as const } },
-                { razonSocial: { contains: palabra, mode: 'insensitive' as const } },
-                { email: { contains: palabra, mode: 'insensitive' as const } },
-              ],
-            })),
-          }
+        ? { AND: palabras.map((palabra) => ({ busqueda: { contains: palabra } })) }
         : {}),
     };
 
@@ -98,9 +100,15 @@ export class PrismaClientesRepository implements ClientesRepositoryPort {
 
   async actualizar(id: string, datos: DatosActualizarCliente): Promise<Cliente> {
     try {
+      const busqueda = await this.busquedaActualizada(id, datos);
       const fila = await this.prisma.cliente.update({
         where: { id },
-        data: datos,
+        // Con razón social el cliente pasa a persona jurídica (ADR-032); sin ella se conserva
+        // el discriminante y ck_cliente_especializacion rechaza una combinación incoherente.
+        data: {
+          ...(datos.razonSocial ? { ...datos, tipoPersona: 'JURIDICA' } : datos),
+          ...(busqueda === undefined ? {} : { busqueda }),
+        },
         include: INCLUIR_POLIZAS,
       });
       return this.mapear(fila);
@@ -115,6 +123,31 @@ export class PrismaClientesRepository implements ClientesRepositoryPort {
   async existeIdentificacion(identificacion: string, exceptoId?: string): Promise<boolean> {
     const fila = await this.prisma.cliente.findUnique({ where: { identificacion } });
     return fila !== null && fila.id !== exceptoId;
+  }
+
+  /** D8: `undefined` si el cambio no toca ningún campo buscable (p. ej. solo `activo`). */
+  private async busquedaActualizada(
+    id: string,
+    datos: DatosActualizarCliente,
+  ): Promise<string | undefined> {
+    const campos: (keyof DatosActualizarCliente)[] = [
+      'nombres',
+      'apellidos',
+      'razonSocial',
+      'identificacion',
+      'email',
+    ];
+    if (!campos.some((campo) => datos[campo] !== undefined)) {
+      return undefined;
+    }
+    const actual = await this.prisma.cliente.findUniqueOrThrow({ where: { id } });
+    return textoDeBusqueda({
+      nombres: datos.nombres ?? actual.nombres,
+      apellidos: datos.apellidos ?? actual.apellidos,
+      razonSocial: datos.razonSocial ?? actual.razonSocial,
+      identificacion: datos.identificacion ?? actual.identificacion,
+      email: datos.email ?? actual.email,
+    });
   }
 
   private conflictoIdentificacion(): ConflictoError {

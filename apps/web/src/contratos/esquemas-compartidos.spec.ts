@@ -537,6 +537,7 @@ describe('polizaSchema de respuesta', () => {
     ramo: 'Vehículos',
     ramoCodigo: 'VEHICULOS',
     primaTotal: '480.50',
+    saldo: '398.40',
     fechaInicio: '2026-10-05',
     fechaFin: '2027-10-04',
     cobertura: null,

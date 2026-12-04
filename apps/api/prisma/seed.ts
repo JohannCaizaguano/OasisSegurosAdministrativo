@@ -5,13 +5,17 @@ import {
   aCentavos,
   aMonto,
   aplicarPagoACuotas,
+  validarCedula,
+  validarRuc,
   fechaEnGuayaquil,
+  POLITICA_DATOS_VERSION,
   proponerPlanCuotas,
   sumarMesesRecortando,
   type CuotaAplicable,
 } from '@oasis/shared';
 
 import { Prisma, PrismaClient } from '../src/generated/prisma/client';
+import { textoDeBusqueda } from '../src/modules/clientes/domain/busqueda-cliente';
 import {
   serializarCanonico,
   type PayloadRecibo,
@@ -90,13 +94,12 @@ const PRIMER_DIA_DEL_MES = `${HOY.slice(0, 7)}-01`;
 
 const aFecha = (iso: string) => new Date(`${iso}T00:00:00.000Z`);
 
+/** D4 de S6: las cuentas de cliente del seed nacen con la política v1.0 aceptada (no la piden). */
+const FECHA_POLITICA = aFecha('2026-11-02');
+
 /** Primer día del mes `mesesAtras` meses atrás, con el día indicado. */
 function mesAtras(mesesAtras: number, dia = 1): string {
   return `${sumarMesesRecortando(PRIMER_DIA_DEL_MES, -mesesAtras).slice(0, 8)}${String(dia).padStart(2, '0')}`;
-}
-
-function haceDias(dias: number): string {
-  return fechaEnGuayaquil(new Date(Date.now() - dias * 86_400_000));
 }
 
 /** Un año de vigencia menos un día, como lo calcula el alta de pólizas. */
@@ -116,44 +119,110 @@ interface ClienteSemilla {
   telefono?: string;
 }
 
-const CLIENTES: ClienteSemilla[] = [
-  {
-    tipoIdentificacion: 'CEDULA',
-    identificacion: '1710034065',
-    nombres: 'María Fernanda',
-    apellidos: 'Cabrera Rosero',
-    email: 'maria.cabrera@correo.ec',
-    telefono: '+593998124410',
-  },
-  {
-    tipoIdentificacion: 'CEDULA',
-    identificacion: '1708456783',
-    nombres: 'Carlos Andrés',
-    apellidos: 'Villacís Mora',
-    email: 'carlos.villacis@correo.ec',
-    telefono: '+593987654321',
-  },
-  {
-    tipoIdentificacion: 'RUC',
-    identificacion: '1792345678001',
-    razonSocial: 'Inversiones Andinas S.A.',
-    email: 'compras@inversionesandinas.com.ec',
-    telefono: '+593225551234',
-  },
-  {
-    tipoIdentificacion: 'CEDULA',
-    identificacion: '1712345675',
-    nombres: 'Lucía Belén',
-    apellidos: 'Paredes Chávez',
-    email: 'lucia.paredes@correo.ec',
-    telefono: '+593984455667',
-  },
-];
+/** PRNG determinista: los datos parecen aleatorios pero el seed es idempotente. */
+function aleatorio(semilla: number): () => number {
+  let estado = semilla >>> 0;
+  return () => {
+    estado = (estado + 0x6d2b79f5) >>> 0;
+    let t = estado;
+    t = Math.imul(t ^ (t >>> 15), t | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4_294_967_296;
+  };
+}
 
+const PROVINCIAS = ['17', '17', '17', '01', '09', '18', '06', '10', '11', '23', '07', '02'];
+
+/** Completa el dígito verificador probando 0-9 con el validador compartido (RN-11). */
+function conVerificador(base: string, sufijo: string, esValido: (valor: string) => boolean) {
+  for (let digito = 0; digito < 10; digito++) {
+    const candidato = `${base}${digito}${sufijo}`;
+    if (esValido(candidato)) return candidato;
+  }
+  throw new Error(`No hay dígito verificador válido para ${base}`);
+}
+
+function digitos(siguiente: () => number, cantidad: number): string {
+  return Array.from({ length: cantidad }, () => Math.floor(siguiente() * 10)).join('');
+}
+
+function cedulaAleatoria(semilla: number): string {
+  const siguiente = aleatorio(semilla);
+  const provincia = PROVINCIAS[Math.floor(siguiente() * PROVINCIAS.length)] ?? '17';
+  const tercero = Math.floor(siguiente() * 6);
+  return conVerificador(`${provincia}${tercero}${digitos(siguiente, 6)}`, '', validarCedula);
+}
+
+/** RUC de sociedad privada (tercer dígito 9) terminado en 001. */
+function rucAleatorio(semilla: number): string {
+  const siguiente = aleatorio(semilla);
+  const provincia = PROVINCIAS[Math.floor(siguiente() * PROVINCIAS.length)] ?? '17';
+  return conVerificador(`${provincia}9${digitos(siguiente, 6)}`, '001', validarRuc);
+}
+
+// Las aseguradoras con las que trabaja Oasis (PRODUCT_BACKLOG §1.2). Sus RUC son generados con
+// verificador válido; la demostración no los usa fuera del sistema.
+// ponytail: sustituir por los RUC reales al cargar los datos de la empresa.
 const ASEGURADORAS = [
-  { ruc: '1790012345001', nombre: 'Aseguradora del Pacífico C.A.' },
-  { ruc: '1790085783001', nombre: 'Seguros Equinoccial C.A.' },
-  { ruc: '1791251237001', nombre: 'MAPFRE Atlas C.A.' },
+  'Aseguradora del Sur',
+  'Seguros Unidos',
+  'Sweaden Seguros',
+  'Interoceánica',
+  'Prestasalud',
+  'Ecuasanitas',
+].map((nombre, indice) => ({ nombre, ruc: rucAleatorio(9001 + indice) }));
+
+const NOMBRES = [
+  ['María Fernanda', 'Cabrera Rosero'],
+  ['Andrea Paola', 'Mejía Tapia'],
+  ['Jorge Luis', 'Narváez Guevara'],
+  ['Gabriela Estefanía', 'Calderón Ruiz'],
+  ['Santiago Javier', 'Ortiz Benítez'],
+  ['Daniela Alejandra', 'Pozo Cevallos'],
+  ['Luis Fernando', 'Almeida Játiva'],
+  ['Karla Michelle', 'Zambrano Loor'],
+  ['Pablo Esteban', 'Troya Andrade'],
+  ['Verónica Isabel', 'Guerrón Salas'],
+  ['Marco Antonio', 'Yánez Pinto'],
+  ['Cristina Elizabeth', 'Bravo Terán'],
+  ['Henry Patricio', 'Chiriboga Ayala'],
+  ['Sofía Valentina', 'Jaramillo Cueva'],
+  ['Édison Raúl', 'Quishpe Toapanta'],
+  ['Mónica Alexandra', 'Salazar Egas'],
+] as const;
+
+const EMPRESAS = [
+  ['Distribuidora Andina de Alimentos S.A.', 'ventas@distandina.com.ec'],
+  ['Constructora Quitumbe Cía. Ltda.', 'gerencia@quitumbe.com.ec'],
+  ['Transportes Pichincha S.A.', 'flota@transpichincha.com.ec'],
+  ['Servicios Tecnológicos Cotopaxi S.A.', 'admin@sertec-cotopaxi.com.ec'],
+] as const;
+
+function sinAcentos(texto: string): string {
+  return texto.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
+}
+
+// 16 personas y 4 empresas; la primera es la cuenta de demostración `cliente@oasis.com`.
+const CLIENTES: ClienteSemilla[] = [
+  ...NOMBRES.map(([nombres, apellidos], i): ClienteSemilla => {
+    const [primero = ''] = nombres.split(' ');
+    const [apellido = ''] = apellidos.split(' ');
+    return {
+      tipoIdentificacion: 'CEDULA',
+      identificacion: i === 0 ? '1710034065' : cedulaAleatoria(1000 + i),
+      nombres,
+      apellidos,
+      email: `${sinAcentos(primero)}.${sinAcentos(apellido)}@correo.ec`,
+      telefono: `+59398${digitos(aleatorio(2000 + i), 7)}`,
+    };
+  }),
+  ...EMPRESAS.map(([razonSocial, email], i): ClienteSemilla => ({
+    tipoIdentificacion: 'RUC',
+    identificacion: rucAleatorio(3000 + i),
+    razonSocial,
+    email,
+    telefono: `+5932${digitos(aleatorio(4000 + i), 7)}`,
+  })),
 ];
 
 type EstadoPagoSemilla = 'REGISTRADO' | 'VALIDADO' | 'RECHAZADO';
@@ -185,185 +254,375 @@ interface PolizaSemilla {
   pagos: PagoSemilla[];
 }
 
+type Ramo = (typeof RAMOS)[number]['codigo'];
+
+interface Plantilla {
+  /** Índice en CLIENTES y en ASEGURADORAS. */
+  cliente: number;
+  aseguradora: number;
+  ramo: Ramo;
+  prefijo: string;
+  prima: string;
+  cuotas: number;
+  mesesAtras: number;
+  estado?: PolizaSemilla['estado'];
+  /** Cuotas ya vencidas que se dejan sin pagar (mora). */
+  mora?: number;
+  /** Pago reportado por el cliente y aún por validar. */
+  porValidar?: boolean;
+  rechazado?: boolean;
+  metodo?: PagoSemilla['metodo'];
+}
+
+const COBERTURAS: Record<Ramo, [string, string]> = {
+  VIDA: [
+    'Muerte por cualquier causa e invalidez total permanente',
+    'Carencia de 90 días para enfermedad grave.',
+  ],
+  ASISTENCIA_MEDICA: [
+    'Consulta, emergencias, hospitalización y medicinas',
+    'Red de clínicas en convenio; copago del 20 %.',
+  ],
+  VEHICULOS: [
+    'Daños materiales, responsabilidad civil y robo total',
+    'Deducible del 10 % en daños.',
+  ],
+  EQUIPOS_ELECTRONICOS: [
+    'Rotura accidental y hurto de equipos electrónicos',
+    'Cobertura en las oficinas declaradas; deducible del 5 %.',
+  ],
+  AEREO_DRONES: [
+    'Responsabilidad civil y daños al dron',
+    'Operación dentro de las zonas autorizadas por la DGAC.',
+  ],
+  EQUIPOS_MAQUINARIA: [
+    'Daños por accidente a maquinaria pesada',
+    'Deducible del 8 %; mantenimiento al día.',
+  ],
+};
+
 /**
- * Cartera de demostración: cada póliza cuenta una situación distinta (al día, con cuotas
- * vencidas, con un pago reportado por validar, con un rechazo, vencida y cancelada) para que
- * cartera, pagos y recibos tengan algo real que mostrar.
+ * Cartera de demostración: cada póliza cuenta una situación distinta (al día, con mora, con un
+ * pago por validar, con un rechazo, vencida y cancelada). Aseguradoras: 0 Sur, 1 Unidos,
+ * 2 Sweaden, 3 Interoceánica, 4 Prestasalud, 5 Ecuasanitas (las dos últimas, solo asistencia médica).
  */
-const POLIZAS: PolizaSemilla[] = [
+const PLANTILLAS: Plantilla[] = [
   {
-    numero: 'VEH-2026-01127',
-    cliente: '1710034065',
-    aseguradora: '1790012345001',
+    cliente: 0,
+    aseguradora: 0,
     ramo: 'VEHICULOS',
+    prefijo: 'VEH',
     prima: '1036.80',
     cuotas: 12,
-    inicio: mesAtras(2),
-    fin: finDeAnio(mesAtras(2)),
-    estado: 'VIGENTE',
-    cobertura: 'Daños materiales, responsabilidad civil y robo total\nAsistencia vial 24/7',
-    condiciones: 'Deducible del 10 % en daños; franquicia de USD 200 en robo.',
-    pagos: [
-      {
-        referencia: 'TRF-004390551',
-        monto: '86.40',
-        fechaPago: mesAtras(2, 3),
-        metodo: 'TRANSFERENCIA',
-        estado: 'VALIDADO',
-        nota: 'Transferencia verificada en el estado de cuenta.',
-      },
-      {
-        referencia: 'TRF-004447210',
-        monto: '86.40',
-        fechaPago: mesAtras(1, 2),
-        metodo: 'TRANSFERENCIA',
-        estado: 'VALIDADO',
-      },
-      {
-        referencia: 'TRF-004518772',
-        monto: '86.40',
-        fechaPago: haceDias(1),
-        metodo: 'TRANSFERENCIA',
-        estado: 'REGISTRADO',
-        reportadoPorCliente: true,
-      },
-    ],
+    mesesAtras: 2,
+    mora: 1,
+    porValidar: true,
+    metodo: 'TRANSFERENCIA',
   },
   {
-    numero: 'VID-2026-00052',
-    cliente: '1710034065',
-    aseguradora: '1790085783001',
+    cliente: 0,
+    aseguradora: 2,
     ramo: 'VIDA',
+    prefijo: 'VID',
     prima: '510.00',
     cuotas: 12,
-    inicio: mesAtras(5),
-    fin: finDeAnio(mesAtras(5)),
-    estado: 'VIGENTE',
-    cobertura: 'Muerte por cualquier causa y anticipo por enfermedad grave',
-    condiciones: 'Carencia de 90 días para enfermedad grave.',
-    pagos: [
-      {
-        referencia: 'SU-260614-0388',
-        monto: '42.50',
-        fechaPago: mesAtras(5, 3),
-        metodo: 'DEBITO_BANCARIO',
-        estado: 'VALIDADO',
-        nota: 'Débito bancario del archivo mensual de la aseguradora.',
-      },
-      {
-        referencia: 'SU-260714-0421',
-        monto: '42.50',
-        fechaPago: mesAtras(4, 3),
-        metodo: 'DEBITO_BANCARIO',
-        estado: 'VALIDADO',
-      },
-    ],
+    mesesAtras: 5,
   },
   {
-    numero: 'EQP-2026-00318',
-    cliente: '1792345678001',
-    aseguradora: '1790085783001',
-    ramo: 'EQUIPOS_ELECTRONICOS',
-    prima: '2450.00',
-    cuotas: 4,
-    inicio: mesAtras(1),
-    fin: finDeAnio(mesAtras(1)),
-    estado: 'VIGENTE',
-    cobertura: 'Rotura accidental y hurto de equipos electrónicos',
-    condiciones: 'Cobertura en las oficinas declaradas; deducible del 5 %.',
-    pagos: [
-      {
-        referencia: 'DEP-882314',
-        monto: '612.50',
-        fechaPago: haceDias(6),
-        metodo: 'DEPOSITO',
-        estado: 'RECHAZADO',
-        motivoRechazo: 'El comprobante no coincide con el monto depositado.',
-      },
-      {
-        referencia: 'TRF-AND-1187',
-        monto: '612.50',
-        fechaPago: haceDias(1),
-        metodo: 'TRANSFERENCIA',
-        estado: 'REGISTRADO',
-      },
-    ],
-  },
-  {
-    numero: 'VEH-2025-00744',
-    cliente: '1708456783',
-    aseguradora: '1791251237001',
-    ramo: 'VEHICULOS',
-    prima: '780.00',
-    cuotas: 4,
-    inicio: mesAtras(14),
-    fin: finDeAnio(mesAtras(14)),
-    estado: 'VENCIDA',
-    cobertura: 'Daños materiales y responsabilidad civil',
-    condiciones: 'Deducible del 10 %; póliza no renovada.',
-    pagos: [
-      {
-        referencia: 'TRF-778120',
-        monto: '195.00',
-        fechaPago: mesAtras(14, 2),
-        metodo: 'TRANSFERENCIA',
-        estado: 'VALIDADO',
-      },
-      {
-        referencia: 'TRF-781455',
-        monto: '195.00',
-        fechaPago: mesAtras(13, 5),
-        metodo: 'TRANSFERENCIA',
-        estado: 'VALIDADO',
-      },
-    ],
-  },
-  {
-    numero: 'ASM-2026-00045',
-    cliente: '1712345675',
-    aseguradora: '1790012345001',
+    cliente: 1,
+    aseguradora: 4,
     ramo: 'ASISTENCIA_MEDICA',
-    prima: '245.00',
-    cuotas: 1,
-    inicio: PRIMER_DIA_DEL_MES,
-    fin: finDeAnio(PRIMER_DIA_DEL_MES),
-    estado: 'VIGENTE',
-    cobertura: 'Consulta médica, emergencias y hospitalización',
-    condiciones: 'Red de clínicas en Quito y Guayaquil; copago del 20 %.',
-    pagos: [
-      {
-        referencia: 'TAR-5541-0092',
-        monto: '245.00',
-        fechaPago: haceDias(3),
-        metodo: 'TARJETA',
-        estado: 'VALIDADO',
-      },
-    ],
+    prefijo: 'ASM',
+    prima: '960.00',
+    cuotas: 12,
+    mesesAtras: 3,
   },
   {
-    numero: 'VEH-2025-00421',
-    cliente: '1708456783',
-    aseguradora: '1791251237001',
+    cliente: 1,
+    aseguradora: 0,
     ramo: 'VEHICULOS',
+    prefijo: 'VEH',
+    prima: '1188.00',
+    cuotas: 12,
+    mesesAtras: 4,
+  },
+  {
+    cliente: 2,
+    aseguradora: 1,
+    ramo: 'VEHICULOS',
+    prefijo: 'VEH',
+    prima: '864.00',
+    cuotas: 12,
+    mesesAtras: 5,
+    mora: 2,
+  },
+  {
+    cliente: 3,
+    aseguradora: 2,
+    ramo: 'VIDA',
+    prefijo: 'VID',
+    prima: '420.00',
+    cuotas: 12,
+    mesesAtras: 6,
+  },
+  {
+    cliente: 4,
+    aseguradora: 5,
+    ramo: 'ASISTENCIA_MEDICA',
+    prefijo: 'ASM',
+    prima: '1320.00',
+    cuotas: 12,
+    mesesAtras: 2,
+    porValidar: true,
+  },
+  {
+    cliente: 4,
+    aseguradora: 3,
+    ramo: 'VEHICULOS',
+    prefijo: 'VEH',
+    prima: '720.00',
+    cuotas: 4,
+    mesesAtras: 7,
+    metodo: 'TRANSFERENCIA',
+  },
+  {
+    cliente: 5,
+    aseguradora: 0,
+    ramo: 'VIDA',
+    prefijo: 'VID',
+    prima: '540.00',
+    cuotas: 12,
+    mesesAtras: 8,
+  },
+  {
+    cliente: 6,
+    aseguradora: 2,
+    ramo: 'VEHICULOS',
+    prefijo: 'VEH',
+    prima: '1050.00',
+    cuotas: 6,
+    mesesAtras: 3,
+    rechazado: true,
+  },
+  {
+    cliente: 7,
+    aseguradora: 4,
+    ramo: 'ASISTENCIA_MEDICA',
+    prefijo: 'ASM',
+    prima: '780.00',
+    cuotas: 12,
+    mesesAtras: 4,
+  },
+  {
+    cliente: 8,
+    aseguradora: 1,
+    ramo: 'AEREO_DRONES',
+    prefijo: 'DRN',
     prima: '640.00',
+    cuotas: 2,
+    mesesAtras: 1,
+    metodo: 'TARJETA',
+  },
+  {
+    cliente: 9,
+    aseguradora: 3,
+    ramo: 'VEHICULOS',
+    prefijo: 'VEH',
+    prima: '930.00',
+    cuotas: 6,
+    mesesAtras: 5,
+    mora: 1,
+  },
+  {
+    cliente: 10,
+    aseguradora: 0,
+    ramo: 'VIDA',
+    prefijo: 'VID',
+    prima: '360.00',
+    cuotas: 12,
+    mesesAtras: 9,
+  },
+  {
+    cliente: 11,
+    aseguradora: 5,
+    ramo: 'ASISTENCIA_MEDICA',
+    prefijo: 'ASM',
+    prima: '1140.00',
+    cuotas: 12,
+    mesesAtras: 2,
+  },
+  {
+    cliente: 12,
+    aseguradora: 2,
+    ramo: 'VEHICULOS',
+    prefijo: 'VEH',
+    prima: '804.00',
+    cuotas: 12,
+    mesesAtras: 6,
+    porValidar: true,
+  },
+  {
+    cliente: 13,
+    aseguradora: 1,
+    ramo: 'VIDA',
+    prefijo: 'VID',
+    prima: '480.00',
+    cuotas: 12,
+    mesesAtras: 3,
+  },
+  {
+    cliente: 14,
+    aseguradora: 3,
+    ramo: 'VEHICULOS',
+    prefijo: 'VEH',
+    prima: '690.00',
     cuotas: 1,
-    inicio: mesAtras(18),
-    fin: finDeAnio(mesAtras(18)),
+    mesesAtras: 14,
+    estado: 'VENCIDA',
+    metodo: 'TRANSFERENCIA',
+  },
+  {
+    cliente: 15,
+    aseguradora: 4,
+    ramo: 'ASISTENCIA_MEDICA',
+    prefijo: 'ASM',
+    prima: '900.00',
+    cuotas: 12,
+    mesesAtras: 7,
+    mora: 3,
+  },
+  {
+    cliente: 16,
+    aseguradora: 0,
+    ramo: 'EQUIPOS_MAQUINARIA',
+    prefijo: 'MAQ',
+    prima: '4800.00',
+    cuotas: 6,
+    mesesAtras: 4,
+    metodo: 'TRANSFERENCIA',
+  },
+  {
+    cliente: 16,
+    aseguradora: 2,
+    ramo: 'VEHICULOS',
+    prefijo: 'VEH',
+    prima: '2640.00',
+    cuotas: 12,
+    mesesAtras: 5,
+    metodo: 'TRANSFERENCIA',
+  },
+  {
+    cliente: 17,
+    aseguradora: 1,
+    ramo: 'EQUIPOS_MAQUINARIA',
+    prefijo: 'MAQ',
+    prima: '7200.00',
+    cuotas: 6,
+    mesesAtras: 3,
+    mora: 1,
+    metodo: 'TRANSFERENCIA',
+  },
+  {
+    cliente: 18,
+    aseguradora: 3,
+    ramo: 'VEHICULOS',
+    prefijo: 'VEH',
+    prima: '5400.00',
+    cuotas: 12,
+    mesesAtras: 6,
+    metodo: 'TRANSFERENCIA',
+  },
+  {
+    cliente: 18,
+    aseguradora: 4,
+    ramo: 'ASISTENCIA_MEDICA',
+    prefijo: 'ASM',
+    prima: '6120.00',
+    cuotas: 12,
+    mesesAtras: 2,
+    metodo: 'TRANSFERENCIA',
+  },
+  {
+    cliente: 19,
+    aseguradora: 2,
+    ramo: 'EQUIPOS_ELECTRONICOS',
+    prefijo: 'EQP',
+    prima: '1860.00',
+    cuotas: 4,
+    mesesAtras: 2,
+    porValidar: true,
+    metodo: 'TRANSFERENCIA',
+  },
+  {
+    cliente: 19,
+    aseguradora: 0,
+    ramo: 'VIDA',
+    prefijo: 'VID',
+    prima: '1500.00',
+    cuotas: 12,
+    mesesAtras: 19,
     estado: 'CANCELADA',
-    cobertura: 'Daños materiales y robo',
-    condiciones: 'Cancelada por cambio de vehículo; sin devolución de prima.',
-    pagos: [
-      {
-        referencia: 'DEP-771903',
-        monto: '640.00',
-        fechaPago: mesAtras(17, 8),
-        metodo: 'DEPOSITO',
-        estado: 'RECHAZADO',
-        motivoRechazo: 'Depósito no identificado en el estado de cuenta de la aseguradora.',
-      },
-    ],
   },
 ];
+
+function polizaDesde(plantilla: Plantilla, indice: number): PolizaSemilla {
+  const inicio = mesAtras(plantilla.mesesAtras);
+  const plan = proponerPlanCuotas(plantilla.prima, plantilla.cuotas, inicio);
+  const numero = `${plantilla.prefijo}-${inicio.slice(0, 4)}-${String(2001 + indice).padStart(5, '0')}`;
+  const metodo = plantilla.metodo ?? 'DEBITO_BANCARIO';
+
+  // Se pagan las cuotas ya vencidas menos la mora; una póliza cancelada no recibe pagos.
+  const vencidas = plan.filter((cuota) => cuota.fechaVencimiento <= HOY).length;
+  const pagadas =
+    plantilla.estado === 'CANCELADA' ? 0 : Math.max(vencidas - (plantilla.mora ?? 0), 0);
+  const pagos: PagoSemilla[] = plan.slice(0, pagadas).map((cuota) => ({
+    referencia: `${metodo.slice(0, 3)}-${numero}-${cuota.numero}`,
+    monto: cuota.valor,
+    fechaPago: cuota.fechaVencimiento,
+    metodo,
+    estado: 'VALIDADO',
+  }));
+
+  const siguiente = plan[pagadas];
+  if (siguiente && plantilla.porValidar) {
+    pagos.push({
+      referencia: `TRF-${numero}-${siguiente.numero}`,
+      monto: siguiente.valor,
+      fechaPago: HOY,
+      metodo: 'TRANSFERENCIA',
+      estado: 'REGISTRADO',
+      reportadoPorCliente: true,
+    });
+  }
+  if (plantilla.rechazado) {
+    pagos.push({
+      referencia: `DEP-${numero}-R`,
+      monto: plan[0]?.valor ?? plantilla.prima,
+      fechaPago: plan[0]?.fechaVencimiento ?? inicio,
+      metodo: 'DEPOSITO',
+      estado: 'RECHAZADO',
+      motivoRechazo: 'El comprobante no coincide con el monto depositado.',
+    });
+  }
+
+  const [cobertura, condiciones] = COBERTURAS[plantilla.ramo];
+  return {
+    numero,
+    cliente: CLIENTES[plantilla.cliente]?.identificacion ?? '',
+    aseguradora: ASEGURADORAS[plantilla.aseguradora]?.ruc ?? '',
+    ramo: plantilla.ramo,
+    prima: plantilla.prima,
+    cuotas: plantilla.cuotas,
+    inicio,
+    fin: finDeAnio(inicio),
+    estado: plantilla.estado ?? 'VIGENTE',
+    cobertura,
+    condiciones,
+    pagos,
+  };
+}
+
+const POLIZAS: PolizaSemilla[] = PLANTILLAS.map(polizaDesde);
 
 async function sembrarCatalogo(): Promise<void> {
   // Catálogos: `upsert` por código para que el seed sea idempotente.
@@ -398,13 +657,17 @@ async function sembrarCliente(datos: ClienteSemilla) {
     email: datos.email,
     telefono: datos.telefono ?? null,
   };
+  // D8: la búsqueda compara cada palabra contra esta copia normalizada.
+  const busqueda = textoDeBusqueda({ ...campos, identificacion: datos.identificacion });
   return prisma.cliente.upsert({
     where: { identificacion: datos.identificacion },
-    update: campos,
+    update: { ...campos, busqueda },
     create: {
+      tipoPersona: datos.razonSocial ? 'JURIDICA' : 'NATURAL',
       tipoIdentificacion: datos.tipoIdentificacion,
       identificacion: datos.identificacion,
       ...campos,
+      busqueda,
     },
   });
 }
@@ -463,7 +726,7 @@ async function aplicarPago(
 
   const resultado = aplicarPagoACuotas(aplicables, monto, HOY);
   await tx.aplicacionPago.createMany({
-    data: resultado.aplicaciones.map((aplicacion) => ({ pagoId, ...aplicacion })),
+    data: resultado.aplicaciones.map((aplicacion) => ({ pagoId, polizaId, ...aplicacion })),
   });
   for (const cuota of resultado.cuotas) {
     await tx.cuota.update({
@@ -657,23 +920,29 @@ async function main() {
 
   await sembrarCatalogo();
 
-  const clientes = new Map<string, { id: string }>();
-  for (const datos of CLIENTES) {
+  // Todas las cuentas de cliente comparten la clave de seed; la primera es `cliente@oasis.com`.
+  const claveCliente = await hash(claveDeSeed('SEED_CLIENTE_PASSWORD'));
+  const clientes = new Map<string, { id: string; usuarioId: string }>();
+  for (const [indice, datos] of CLIENTES.entries()) {
     const cliente = await sembrarCliente(datos);
-    clientes.set(datos.identificacion, cliente);
+    const email = indice === 0 ? 'cliente@oasis.com' : datos.email;
+    const usuario = await prisma.usuario.upsert({
+      where: { email },
+      // Sin política aceptada, el guard de D4 mandaría a las e2e de sprints anteriores a aceptarla.
+      update: { politicaVersion: POLITICA_DATOS_VERSION, politicaAceptadaEn: FECHA_POLITICA },
+      create: {
+        email,
+        passwordHash: claveCliente,
+        nombre: datos.razonSocial ?? `${datos.nombres} ${datos.apellidos}`,
+        rol: 'CLIENTE',
+        clienteId: cliente.id,
+        debeCambiarContrasena: false,
+        politicaVersion: POLITICA_DATOS_VERSION,
+        politicaAceptadaEn: FECHA_POLITICA,
+      },
+    });
+    clientes.set(datos.identificacion, { id: cliente.id, usuarioId: usuario.id });
   }
-
-  const clienteUsuario = await prisma.usuario.upsert({
-    where: { email: 'cliente@oasis.com' },
-    update: {},
-    create: {
-      email: 'cliente@oasis.com',
-      passwordHash: await hash(claveDeSeed('SEED_CLIENTE_PASSWORD')),
-      nombre: 'María Fernanda Cabrera Rosero',
-      rol: 'CLIENTE',
-      clienteId: clientes.get('1710034065')?.id,
-    },
-  });
 
   const aseguradoras = new Map<string, { id: string }>();
   for (const aseguradora of await prisma.aseguradora.findMany()) {
@@ -698,7 +967,7 @@ async function main() {
     }
 
     const poliza = await sembrarPoliza(datos, cliente.id, aseguradora.id, ramo.id);
-    await sembrarPagos(poliza, datos.pagos, operador.id, clienteUsuario.id);
+    await sembrarPagos(poliza, datos.pagos, operador.id, cliente.usuarioId);
 
     const validados = await prisma.pago.findMany({
       where: { polizaId: poliza.id, estado: 'VALIDADO' },

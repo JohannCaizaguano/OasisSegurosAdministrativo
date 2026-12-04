@@ -1,4 +1,7 @@
 import type {
+  EstadoPago,
+  IndicadoresCliente,
+  IndicadoresPersonal,
   Pago,
   PagoCliente,
   Poliza,
@@ -14,9 +17,16 @@ export const dashboardApi = {
   resumenPagos: () => api.get<RespuestaPaginada<Pago>>('/pagos?page=1&pageSize=5'),
   /** Solo interesa `meta.total`: la cifra «Por validar» del inicio (The Task First Rule). */
   porValidar: () => api.get<RespuestaPaginada<Pago>>('/pagos?estado=REGISTRADO&page=1&pageSize=1'),
+  /** Últimos pagos de un estado: alimentan la actividad reciente del inicio. */
+  pagosRecientes: (estado: EstadoPago) =>
+    api.get<RespuestaPaginada<Pago>>(`/pagos?estado=${estado}&page=1&pageSize=6`),
   resumenRecibos: () => api.get<RespuestaPaginada<ReciboResumen>>('/recibos?page=1&pageSize=5'),
   /** HU-42: lo publica el worker en Redis; solo ADMIN. */
   saldoOperadora: () => api.get<SaldoOperadora>('/operadora/saldo'),
+  /** HU-30: el panel del personal en una sola consulta (ADMIN y OPERADOR). */
+  indicadores: () => api.get<IndicadoresPersonal>('/indicadores'),
+  /** Avance de las pólizas propias y pagos por mes (rol CLIENTE). */
+  misIndicadores: () => api.get<IndicadoresCliente>('/mis-indicadores'),
   /** Datos propios del asegurado (rol CLIENTE). */
   misPolizas: () => api.get<RespuestaPaginada<Poliza>>('/mis-polizas?page=1&pageSize=20'),
   misPagos: () => api.get<RespuestaPaginada<PagoCliente>>('/mis-pagos?page=1&pageSize=20'),

@@ -59,10 +59,13 @@ function pasosDe(recibo: ReciboDetalle): PasoLineaTiempo[] {
 export function LineaTiempoAnclaje({ recibo }: { recibo: ReciboDetalle }) {
   return (
     <div className="grid gap-3">
-      <LineaTiempo etiqueta="Línea de tiempo del anclaje" pasos={pasosDe(recibo)} />
+      {/* Los pasos entran en secuencia, del creado al final, para leerse como un recorrido. */}
+      <div className="[&_li]:animate-fila [&_li:nth-child(2)]:[animation-delay:140ms] [&_li:nth-child(3)]:[animation-delay:280ms] [&_li>span:first-child]:animate-dialogo [&_li:nth-child(2)>span:first-child]:[animation-delay:200ms] [&_li:nth-child(3)>span:first-child]:[animation-delay:340ms]">
+        <LineaTiempo etiqueta="Línea de tiempo del anclaje" pasos={pasosDe(recibo)} />
+      </div>
       {recibo.explorerUrl ? (
         <a
-          className="inline-flex min-h-control items-center gap-1.5 self-start font-semibold text-link underline underline-offset-3"
+          className="inline-flex min-h-control items-center gap-1.5 self-start font-semibold text-link underline underline-offset-3 hover:decoration-2"
           href={recibo.explorerUrl}
           target="_blank"
           rel="noopener noreferrer"

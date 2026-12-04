@@ -4,6 +4,7 @@ import type { AlmacenSesionesPort } from '../ports/almacen-sesiones.port';
 import type { EmisorTokensPort, TokensEmitidos } from '../ports/emisor-tokens.port';
 import type { HasherPort } from '../ports/hasher.port';
 import type { UsuarioAuthRepositoryPort } from '../ports/usuario-auth.repository.port';
+import { payloadAcceso } from './payload-sesion';
 
 export interface ResultadoLogin {
   usuario: UsuarioCredenciales;
@@ -32,12 +33,7 @@ export class LoginUseCase {
       throw new NoAutorizadoError('Credenciales inválidas');
     }
 
-    const tokens = await this.emisor.emitir({
-      sub: usuario.id,
-      email: usuario.email,
-      rol: usuario.rol,
-      clienteId: usuario.clienteId,
-    });
+    const tokens = await this.emisor.emitir(payloadAcceso(usuario));
 
     await this.sesiones.abrir(usuario.id, tokens.familia.sid, tokens.refreshJti);
 

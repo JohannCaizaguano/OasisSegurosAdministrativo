@@ -1,6 +1,6 @@
 import type { RespuestaPaginada, Usuario } from '@oasis/shared';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { ApiError } from '@/lib/api-client';
@@ -54,7 +54,7 @@ function respuesta(items: Usuario[]): RespuestaPaginada<Usuario> {
   };
 }
 
-function montar() {
+function montar(incrustada = false) {
   useAuthStore.setState({
     accessToken: 'token',
     autenticado: true,
@@ -69,7 +69,7 @@ function montar() {
   const cliente = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   return render(
     <QueryClientProvider client={cliente}>
-      <UsuariosPage />
+      <UsuariosPage incrustada={incrustada} />
     </QueryClientProvider>,
   );
 }
@@ -166,5 +166,81 @@ describe('UsuariosPage', () => {
 
     expect(screen.queryByText('Desactivar')).not.toBeInTheDocument();
     expect(screen.queryByText('Restablecer contraseña')).not.toBeInTheDocument();
+  });
+});
+
+describe('UsuariosPage · filas y diálogos', () => {
+  it('cada fila dice el rol en palabras y desde cuándo existe la cuenta', async () => {
+    montar();
+
+    await screen.findByText('Operador Oasis');
+    expect(screen.getByText('Administrador')).toBeInTheDocument();
+    expect(screen.getByText('Operador')).toBeInTheDocument();
+    expect(screen.getByText(/Alta 02\/10\/2026/)).toBeInTheDocument();
+  });
+
+  it('dentro del hub no repite el título y deja la acción en la tarjeta', async () => {
+    montar(true);
+
+    await screen.findByText('Operador Oasis');
+    expect(screen.queryByRole('heading', { level: 1 })).not.toBeInTheDocument();
+    expect(
+      screen.getByRole('heading', { level: 2, name: '2 cuentas del personal' }),
+    ).toBeInTheDocument();
+    expect(screen.getByTestId('boton-nuevo-usuario')).toBeInTheDocument();
+  });
+
+  it('usa la lista compartida y oculta el rol en el teléfono', async () => {
+    montar();
+    await screen.findByText('Operador Oasis');
+
+    const tabla = screen.getByRole('table', { name: 'Usuarios del personal' });
+    expect(within(tabla).getByRole('columnheader', { name: 'Rol' })).toHaveClass('hidden');
+    expect(within(tabla).getByRole('columnheader', { name: 'Estado' })).not.toHaveClass('hidden');
+  });
+
+  it('el lápiz de la fila abre la edición con sus datos', async () => {
+    montar();
+    await screen.findByText('Operador Oasis');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Editar a Operador Oasis' }));
+
+    expect(await screen.findByRole('heading', { name: 'Editar usuario' })).toBeInTheDocument();
+    expect(screen.getByLabelText('Nombre')).toHaveValue('Operador Oasis');
+  });
+
+  it('al copiar la contraseña temporal el botón confirma «Copiada»', async () => {
+    const writeText = vi.fn().mockResolvedValue(undefined);
+    Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true });
+    listar.mockResolvedValue(respuesta([]));
+    crear.mockResolvedValue({ usuario: OPERADOR, contrasenaTemporal: 'Temporal.123' });
+    montar();
+
+    fireEvent.click(screen.getByTestId('boton-nuevo-usuario'));
+    llenarNuevoUsuario('nuevo@oasis.com');
+    fireEvent.click(screen.getByTestId('boton-guardar-usuario'));
+    fireEvent.click(await screen.findByTestId('boton-copiar-contrasena'));
+
+    await waitFor(() => expect(writeText).toHaveBeenCalledWith('Temporal.123'));
+    expect(await screen.findByTestId('boton-copiar-contrasena')).toHaveTextContent('Copiada');
+  });
+});
+
+describe('UsuariosPage · paginación', () => {
+  it('pide 8 filas y muestra el rango que se está viendo', async () => {
+    listar.mockResolvedValue({
+      data: [ADMIN, OPERADOR],
+      meta: { page: 1, pageSize: 8, total: 12, totalPages: 2 },
+    });
+    montar();
+
+    await screen.findByText('Operador Oasis');
+    expect(listar).toHaveBeenCalledWith(1, 8);
+    expect(screen.getByText(/Mostrando/)).toHaveTextContent('Mostrando 1–8 de 12');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Página siguiente' }));
+
+    await waitFor(() => expect(listar).toHaveBeenCalledWith(2, 8));
+    expect(await screen.findByText(/Mostrando/)).toHaveTextContent('Mostrando 9–12 de 12');
   });
 });

@@ -294,23 +294,33 @@ describe('Autenticación (e2e)', () => {
       .expect(400);
   });
 
-  it('cambia la contraseña, mantiene la sesión actual y cierra las demás al instante', async () => {
+  it('cambia la contraseña, entrega tokens nuevos y cierra las sesiones anteriores al instante', async () => {
     const usuario = await crearUsuario('OPERADOR');
     const sesionA = await iniciarSesion(usuario.email);
     const sesionB = await iniciarSesion(usuario.email);
     const NUEVA = 'Nueva.Clave1';
 
-    await request(app.getHttpServer())
+    const cambio = await request(app.getHttpServer())
       .post('/api/v1/auth/cambiar-contrasena')
       .set('X-Forwarded-For', ip())
       .set('Authorization', `Bearer ${sesionA.accessToken}`)
       .send({ actual: PASSWORD, nueva: NUEVA })
-      .expect(204);
+      .expect(200);
 
+    // D2: la respuesta trae tokens nuevos para la sesión actual y revoca las demás.
+    expect(cambio.body).toMatchObject({
+      accessToken: expect.any(String),
+      usuario: expect.objectContaining({ id: usuario.id, rol: 'OPERADOR' }),
+    });
+    await request(app.getHttpServer())
+      .get('/api/v1/auth/me')
+      .set('Authorization', `Bearer ${cambio.body.accessToken as string}`)
+      .expect(200);
+    // D2: el access token anterior también deja de valer (la familia se reemplaza).
     await request(app.getHttpServer())
       .get('/api/v1/auth/me')
       .set('Authorization', `Bearer ${sesionA.accessToken}`)
-      .expect(200);
+      .expect(401);
     await request(app.getHttpServer())
       .get('/api/v1/auth/me')
       .set('Authorization', `Bearer ${sesionB.accessToken}`)

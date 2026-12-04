@@ -80,6 +80,8 @@ export function refrescarToken(): Promise<string | null> {
     )
       .then(async (respuesta) => {
         if (!respuesta.ok) {
+          // Sin leer el cuerpo, el navegador deja la respuesta abierta.
+          await respuesta.body?.cancel();
           return null;
         }
         const datos = (await respuesta.json()) as LoginResponse;
@@ -116,7 +118,9 @@ export async function apiFetch<T>(ruta: string, opciones: OpcionesPeticion = {})
     ...resto,
     credentials: 'include',
     headers: {
-      ...(resto.body ? { 'Content-Type': 'application/json' } : {}),
+      ...(resto.body && !(resto.body instanceof FormData)
+        ? { 'Content-Type': 'application/json' }
+        : {}),
       ...(store?.accessToken ? { Authorization: `Bearer ${store.accessToken}` } : {}),
       ...headers,
     },
@@ -149,6 +153,40 @@ export async function apiFetch<T>(ruta: string, opciones: OpcionesPeticion = {})
   }
 
   return cuerpo as T;
+}
+
+/** Descarga binaria (plantillas y exportaciones): el cuerpo no es JSON. */
+export async function apiBlob(ruta: string): Promise<{ contenido: Blob; nombre: string | null }> {
+  ultimaPeticion = Date.now();
+  const pedir = () => {
+    const token = obtenerStore?.().accessToken ?? null;
+    return fetch(`${BASE}${ruta}`, {
+      credentials: 'include',
+      headers: token ? { Authorization: `Bearer ${token}` } : {},
+    });
+  };
+
+  let respuesta = await pedir();
+  if (respuesta.status === 401) {
+    if (await refrescarToken()) {
+      respuesta = await pedir();
+    } else {
+      obtenerStore?.().cerrarSesionLocal('expirada');
+      limpiarCache?.();
+    }
+  }
+
+  if (!respuesta.ok) {
+    const cuerpo = (await respuesta.json().catch(() => null)) as CuerpoApiError | null;
+    const validado = apiErrorSchema.safeParse(cuerpo);
+    throw new ApiError(validado.success ? validado.data : (cuerpo ?? {}), respuesta.status);
+  }
+
+  const disposicion = respuesta.headers.get('Content-Disposition') ?? '';
+  return {
+    contenido: await respuesta.blob(),
+    nombre: /filename="?([^";]+)"?/i.exec(disposicion)?.[1] ?? null,
+  };
 }
 
 export const api = {

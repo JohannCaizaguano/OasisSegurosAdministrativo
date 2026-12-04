@@ -1,6 +1,13 @@
-import type { ActualizarClienteInput, CrearClienteInput } from '@oasis/shared';
+import type {
+  ActualizarClienteInput,
+  Cliente,
+  CrearClienteInput,
+  CrearCuentaClienteInput,
+} from '@oasis/shared';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
+
+import { usePolizas } from '@/features/polizas/hooks';
 
 import { clientesApi, type FiltrosClientes } from './api';
 
@@ -13,7 +20,13 @@ export function useClientes(filtros: FiltrosClientes = {}, habilitado = true) {
   });
 }
 
-/** Etiqueta de un cliente ya elegido fuera del combobox (p. ej. un filtro de la URL). */
+/**
+"
+        " * El cliente con su cuenta (D7): la ficha, y la etiqueta de un cliente ya elegido fuera del
+"
+        " * combobox (p. ej. un filtro de la URL).
+"
+        " */
 export function useCliente(id: string | undefined) {
   return useQuery({
     queryKey: ['clientes', 'detalle', id],
@@ -56,6 +69,18 @@ export function useDesactivarCliente() {
   });
 }
 
+/** HU-05 (D1): crea la cuenta del cliente y devuelve la contraseña temporal una sola vez. */
+export function useCrearCuentaCliente() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, datos }: { id: string; datos: CrearCuentaClienteInput }) =>
+      clientesApi.crearCuenta(id, datos),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: ['clientes'] });
+    },
+  });
+}
+
 export function useReactivarCliente() {
   const queryClient = useQueryClient();
   return useMutation({
@@ -65,4 +90,14 @@ export function useReactivarCliente() {
       void queryClient.invalidateQueries({ queryKey: ['clientes'] });
     },
   });
+}
+
+/**
+ * Pólizas del cliente para su fila (ramos apilados) y su detalle: la misma clave de consulta, así
+ * que desplegar no vuelve a la red. Un cliente sin pólizas no consulta.
+ * ponytail: una consulta por fila visible (8 por página); si la cartera crece, `GET /clientes`
+ * debería traer los ramos y el conteo de pólizas de cada cliente.
+ */
+export function usePolizasDelCliente(cliente: Cliente) {
+  return usePolizas({ clienteId: cliente.id, pageSize: 20 }, cliente.tienePolizas);
 }

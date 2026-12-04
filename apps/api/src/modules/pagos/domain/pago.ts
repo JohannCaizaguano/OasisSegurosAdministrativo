@@ -26,6 +26,9 @@ export interface PropsPago {
   updatedAt: string;
   /** Recibo emitido al validar; ausente si la consulta no lo leyó. */
   recibo?: ReciboDelPago | null;
+  /** Datos del dueño de la póliza, para los correos de HU-39 (D16). */
+  clienteEmail?: string | null;
+  clienteNombre?: string | null;
 }
 
 export interface ReciboDelPago {
@@ -113,6 +116,14 @@ export class Pago extends Entity<PropsPago> {
 
   get recibo(): ReciboDelPago | null {
     return this.props.recibo ?? null;
+  }
+
+  get clienteEmail(): string | null {
+    return this.props.clienteEmail ?? null;
+  }
+
+  get clienteNombre(): string | null {
+    return this.props.clienteNombre ?? null;
   }
 
   puedeValidarse(): boolean {

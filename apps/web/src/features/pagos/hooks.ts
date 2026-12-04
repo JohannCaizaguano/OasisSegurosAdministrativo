@@ -36,13 +36,16 @@ export function usePagosPorValidar(habilitada: boolean) {
   });
 }
 
-export function useCrearPago() {
+export function useCrearPago({ silencioso = false }: { silencioso?: boolean } = {}) {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: (datos: CrearPagoInput) => pagosApi.crear(datos),
     onSuccess: (pago) => {
-      toast.success(pago.referencia ? `Pago ${pago.referencia} registrado` : 'Pago registrado');
+      if (!silencioso) {
+        toast.success(pago.referencia ? `Pago ${pago.referencia} registrado` : 'Pago registrado');
+      }
       void queryClient.invalidateQueries({ queryKey: ['pagos'] });
+      void queryClient.invalidateQueries({ queryKey: ['indicadores'] });
     },
   });
 }
@@ -59,6 +62,7 @@ export function useValidarPago() {
         action: { label: 'Ver recibo', onClick: () => navegar(`/recibos/${respuesta.recibo.id}`) },
       });
       void queryClient.invalidateQueries({ queryKey: ['pagos'] });
+      void queryClient.invalidateQueries({ queryKey: ['indicadores'] });
       void queryClient.invalidateQueries({ queryKey: ['recibos'] });
       // HU-36: validar aplica el pago a las cuotas de la póliza y cambia la cartera.
       void queryClient.invalidateQueries({ queryKey: ['polizas'] });
@@ -78,6 +82,7 @@ export function useRechazarPago() {
     onSuccess: (pago) => {
       toast.success(`Pago ${pago.referencia ?? pago.id.slice(0, 8)} rechazado`);
       void queryClient.invalidateQueries({ queryKey: ['pagos'] });
+      void queryClient.invalidateQueries({ queryKey: ['indicadores'] });
     },
     onError: (error) => {
       toast.error(error instanceof ApiError ? error.message : 'No fue posible rechazar el pago');

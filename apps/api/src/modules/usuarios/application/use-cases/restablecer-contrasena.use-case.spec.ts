@@ -32,6 +32,9 @@ function crearDobles(usuario: Usuario | null = crearUsuario()) {
     cambiarActivo: jest.fn(),
     cambiarHash: jest.fn().mockResolvedValue(usuario),
     actualizarSiNoEsUltimoAdmin: jest.fn(),
+    crearCuentaCliente: jest.fn(),
+    buscarPorClienteId: jest.fn(),
+    cambiarActivoDeCliente: jest.fn(),
   };
   const generador: GeneradorContrasenaPort = { generar: jest.fn().mockReturnValue('Temporal.456') };
   const hasher: HasherPort = {
@@ -63,7 +66,7 @@ describe('RestablecerContrasenaUseCase', () => {
 
     expect(resultado).toEqual({ contrasenaTemporal: 'Temporal.456' });
     expect(deps.hasher.hashear).toHaveBeenCalledWith('Temporal.456');
-    expect(deps.usuarios.cambiarHash).toHaveBeenCalledWith(USUARIO_ID, 'hash-temporal');
+    expect(deps.usuarios.cambiarHash).toHaveBeenCalledWith(USUARIO_ID, 'hash-temporal', true);
     expect(deps.sesiones.cerrarTodas).toHaveBeenCalledWith(USUARIO_ID);
   });
 

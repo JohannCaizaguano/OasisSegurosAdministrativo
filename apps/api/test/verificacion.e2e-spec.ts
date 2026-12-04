@@ -14,8 +14,11 @@ import {
   REGISTRO_RECIBOS,
   type RegistroRecibosPort,
 } from '../src/modules/recibos/application/ports/registro-recibos.port';
+import {
+  COLA_ANCLAJE,
+  type ColaAnclajePort,
+} from '../src/modules/recibos/application/ports/cola-anclaje.port';
 import { WorkerModule } from '../src/worker.module';
-import { cedulaValida } from './identificaciones';
 import { crearPolizaDePrueba } from './polizas-de-prueba';
 
 /**
@@ -32,9 +35,9 @@ describe('Verificación de recibos (e2e)', () => {
   let tokenCliente: string;
   let tokenOtroCliente: string;
   let contadorIp = 0;
-  const sufijo = Date.now();
   const PASSWORD = 'Prueba.Oasis1';
   const INEXISTENTE = 'RC-FFFFFFFFFFFF';
+  const MOTIVO = 'Anulación de la prueba de verificación';
 
   function ip(): string {
     contadorIp += 1;
@@ -71,6 +74,12 @@ describe('Verificación de recibos (e2e)', () => {
       },
     });
     return login(usuario.email, PASSWORD);
+  }
+
+  /** Deja un recibo propio en ANCLADO para la anulación sin esperar a la cadena. */
+  async function forzarAnclado(reciboId: string): Promise<void> {
+    await app.get<ColaAnclajePort>(COLA_ANCLAJE, { strict: false }).desencolarAnclaje(reciboId);
+    await prisma.recibo.update({ where: { id: reciboId }, data: { estado: 'ANCLADO' } });
   }
 
   /** Recibo PENDIENTE_ANCLAJE de una póliza propia del cliente del seed. */
@@ -127,16 +136,17 @@ describe('Verificación de recibos (e2e)', () => {
     tokenOperador = await login('operador@oasis.com', 'Operador.Oasis1');
     tokenAdmin = await login('admin@oasis.com', 'Admin.Oasis1');
     tokenCliente = await login('cliente@oasis.com', 'Cliente.Oasis1');
-    const otroCliente = await como(tokenOperador, 'post', '/api/v1/clientes')
-      .send({
-        tipoIdentificacion: 'CEDULA',
-        identificacion: cedulaValida(sufijo + 2828),
-        nombres: 'Otro',
-        apellidos: 'Verificador',
-        email: `otro.verificador.${sufijo}@example.com`,
-      })
-      .expect(201);
-    tokenOtroCliente = await usuarioNuevo('CLIENTE', otroCliente.body.id as string);
+    // D4: un CLIENTE del seed ya tiene la política aceptada; no hace falta crear una cuenta.
+    const otro = await prisma.usuario.findFirstOrThrow({
+      // Todos los clientes del seed comparten la clave y usan el dominio @correo.ec; las
+      // cuentas que crean otras suites usan @example.com o @invalid.local.
+      where: {
+        rol: 'CLIENTE',
+        email: { endsWith: '@correo.ec', not: 'cliente@oasis.com' },
+      },
+      orderBy: { email: 'asc' },
+    });
+    tokenOtroCliente = await login(otro.email, 'Cliente.Oasis1');
   });
 
   afterAll(async () => {
@@ -168,7 +178,10 @@ describe('Verificación de recibos (e2e)', () => {
 
   it('un recibo ANULADO en la base responde ANULADO aunque el RPC esté caído (Q17)', async () => {
     const recibo = await emitirRecibo();
-    await como(tokenAdmin, 'post', `/api/v1/recibos/${recibo.id}/anular`).expect(200);
+    await forzarAnclado(recibo.id);
+    await como(tokenAdmin, 'post', `/api/v1/recibos/${recibo.id}/anular`)
+      .send({ confirmado: true, motivo: MOTIVO })
+      .expect(200);
     const registro = app.get<RegistroRecibosPort>(REGISTRO_RECIBOS, { strict: false });
     const consulta = jest
       .spyOn(registro, 'obtenerEnCadena')
@@ -237,7 +250,9 @@ describe('Verificación de recibos (e2e)', () => {
 
   it('un recibo anclado y luego anulado → ANULADO (HU-28.3)', async () => {
     const recibo = await emitirAnclado();
-    await como(tokenAdmin, 'post', `/api/v1/recibos/${recibo.id}/anular`).expect(200);
+    await como(tokenAdmin, 'post', `/api/v1/recibos/${recibo.id}/anular`)
+      .send({ confirmado: true, motivo: MOTIVO })
+      .expect(200);
 
     const respuesta = await verificar(tokenOperador, recibo.codigo).expect(200);
 

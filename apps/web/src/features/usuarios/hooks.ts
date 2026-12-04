@@ -7,7 +7,7 @@ import { usuariosApi } from './api';
 export function useUsuarios(pagina: number) {
   return useQuery({
     queryKey: ['usuarios', pagina],
-    queryFn: () => usuariosApi.listar(pagina),
+    queryFn: () => usuariosApi.listar(pagina, 8),
   });
 }
 

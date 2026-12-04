@@ -33,6 +33,8 @@ export class CrearUsuarioUseCase {
       nombre: datos.nombre,
       rol: datos.rol,
       passwordHash,
+      // D2: la contraseña es temporal, así que el primer ingreso obliga a cambiarla.
+      debeCambiarContrasena: true,
     });
     return { usuario, contrasenaTemporal };
   }

@@ -4,7 +4,12 @@ import { AUDITAR_KEY } from '../../../../common/auditoria/auditar.decorator';
 import { rutasDeclaradas } from '../../../../../test/rutas-declaradas';
 
 /** Mutaciones que no cambian datos de negocio ni son acciones del catálogo. */
-const EXENTOS = new Set(['AuthController.refrescarSesion', 'AuthController.cerrarSesion']);
+const EXENTOS = new Set([
+  'AuthController.refrescarSesion',
+  'AuthController.cerrarSesion',
+  // D9 de S6: la vista previa solo valida el archivo y lo guarda en Redis; no toca la base.
+  'ImportacionesController.previsualizar',
+]);
 
 const METODOS_MUTACION = [
   RequestMethod.POST,
@@ -22,6 +27,7 @@ const ESPERADAS: Record<string, { accion: string; entidad: string }> = {
   'UsuariosController.reactivar': { accion: 'REACTIVAR', entidad: 'Usuario' },
   'UsuariosController.restablecer': { accion: 'RESTABLECER_CONTRASENA', entidad: 'Usuario' },
   'ClientesController.crear': { accion: 'CREAR', entidad: 'Cliente' },
+  'ClientesController.crearCuenta': { accion: 'CREAR', entidad: 'Usuario' },
   'ClientesController.actualizar': { accion: 'MODIFICAR', entidad: 'Cliente' },
   'ClientesController.desactivar': { accion: 'DESACTIVAR', entidad: 'Cliente' },
   'ClientesController.reactivar': { accion: 'REACTIVAR', entidad: 'Cliente' },
@@ -34,8 +40,12 @@ const ESPERADAS: Record<string, { accion: string; entidad: string }> = {
   'PagosController.crear': { accion: 'CREAR', entidad: 'Pago' },
   'PagosController.validar': { accion: 'VALIDAR', entidad: 'Pago' },
   'PagosController.rechazar': { accion: 'RECHAZAR', entidad: 'Pago' },
+  'PoliticaController.aceptar': { accion: 'ACEPTAR', entidad: 'Politica' },
   'RecibosController.reintentar': { accion: 'REINTENTAR', entidad: 'Recibo' },
   'RecibosController.anular': { accion: 'ANULAR', entidad: 'Recibo' },
+  'ImportacionesController.confirmarImportacion': { accion: 'IMPORTAR', entidad: 'Importacion' },
+  'SolicitudesTitularController.crear': { accion: 'CREAR', entidad: 'SolicitudTitular' },
+  'SolicitudesTitularController.resolver': { accion: 'RESOLVER', entidad: 'SolicitudTitular' },
 };
 
 function mutacionesInstrumentadas(): Record<string, unknown> {
@@ -56,6 +66,24 @@ describe('cobertura de @Auditar', () => {
     expect(mutacionesInstrumentadas()).toEqual(ESPERADAS);
   });
 
+  it('las lecturas del portal de S6 existen y no se auditan', () => {
+    const lecturas = [
+      'SolicitudesTitularController.listar',
+      'SolicitudesTitularController.exportacion',
+      'MisPolizasController.obtener',
+      'MisPagosController.obtener',
+      'MisRecibosController.listar',
+      'MisRecibosController.obtener',
+    ];
+    const rutas = rutasDeclaradas().filter((ruta) => lecturas.includes(ruta.clave));
+
+    expect(rutas.map((ruta) => ruta.clave).sort()).toEqual([...lecturas].sort());
+    for (const ruta of rutas) {
+      expect(ruta.metodo).toBe(RequestMethod.GET);
+      expect(Reflect.getMetadata(AUDITAR_KEY, ruta.handler)).toBeUndefined();
+    }
+  });
+
   it('las lecturas de S5 existen y no se auditan', () => {
     const lecturas = [
       'VerificacionController.verificar',
@@ -63,6 +91,8 @@ describe('cobertura de @Auditar', () => {
       'MisRecibosController.imprimible',
       'PagosController.obtener',
       'CarteraController.listar',
+      'IndicadoresController.obtener',
+      'MisIndicadoresController.obtener',
     ];
     const rutas = rutasDeclaradas().filter((ruta) => lecturas.includes(ruta.clave));
 

@@ -1,56 +1,75 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import type { ReciboResumen } from '@oasis/shared';
-import { act, cleanup, render, screen } from '@testing-library/react';
-import { MemoryRouter } from 'react-router-dom';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import type { EstadoRecibo, ReciboResumen } from '@oasis/shared';
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { MemoryRouter, useLocation } from 'react-router-dom';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { recibosApi } from '../api';
 import { RecibosPage } from './RecibosPage';
 
 vi.mock('../api', () => ({ recibosApi: { listar: vi.fn() } }));
 
+const listar = vi.mocked(recibosApi.listar);
+
 afterEach(() => {
   cleanup();
   vi.useRealTimers();
 });
 
+beforeEach(() => {
+  vi.clearAllMocks();
+});
+
+function Ubicacion() {
+  const { pathname } = useLocation();
+  return <output data-testid="ubicacion">{pathname}</output>;
+}
+
 function montar() {
   render(
-    <QueryClientProvider client={new QueryClient()}>
+    <QueryClientProvider
+      client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}
+    >
       <MemoryRouter>
         <RecibosPage />
+        <Ubicacion />
       </MemoryRouter>
     </QueryClientProvider>,
   );
 }
 
-function conRecibos(...estados: ReciboResumen['estado'][]) {
-  vi.mocked(recibosApi.listar).mockResolvedValue({
-    data: estados.map((estado, i) => ({
-      id: `9b1c2d3e-4f5a-4b6c-8d7e-9f0a1b2c3d4${i}`,
-      codigo: `RC-0123456789A${i}`,
-      estado,
-      idOnchain: `0x${'1'.repeat(64)}`,
-      hashRecibo: `0x${'a'.repeat(64)}`,
-      creadoEn: '2026-10-20T15:00:00.000Z',
-    })),
-    meta: { page: 1, pageSize: 50, total: estados.length, totalPages: 1 },
+function recibo(estado: EstadoRecibo, indice = 0): ReciboResumen {
+  return {
+    id: `9b1c2d3e-4f5a-4b6c-8d7e-9f0a1b2c3d4${indice}`,
+    codigo: `RC-0123456789A${indice}`,
+    estado,
+    idOnchain: `0x${'1'.repeat(64)}`,
+    hashRecibo: `0x${'a'.repeat(64)}`,
+    creadoEn: '2026-10-20T15:00:00.000Z',
+  };
+}
+
+function conRecibos(...estados: EstadoRecibo[]) {
+  listar.mockResolvedValue({
+    data: estados.map((estado, i) => recibo(estado, i)),
+    meta: { page: 1, pageSize: 8, total: estados.length, totalPages: 1 },
   });
+}
+
+/** Solo las consultas de la lista (8 por página, sin estado); las cifras piden 1. */
+function llamadasDeLista() {
+  return listar.mock.calls
+    .map(([filtros]) => filtros)
+    .filter((filtros) => filtros.pageSize === 8 && filtros.estado === undefined);
 }
 
 describe('RecibosPage', () => {
   it('sin recibos explica y propone ir a Pagos', async () => {
-    vi.mocked(recibosApi.listar).mockResolvedValue({
+    listar.mockResolvedValue({
       data: [],
-      meta: { page: 1, pageSize: 50, total: 0, totalPages: 0 },
+      meta: { page: 1, pageSize: 8, total: 0, totalPages: 0 },
     });
-    render(
-      <QueryClientProvider client={new QueryClient()}>
-        <MemoryRouter>
-          <RecibosPage />
-        </MemoryRouter>
-      </QueryClientProvider>,
-    );
+    montar();
 
     expect(await screen.findByText('Sin recibos todavía')).toBeInTheDocument();
     expect(screen.getByText('Cada pago validado emite un recibo.')).toBeInTheDocument();
@@ -59,23 +78,108 @@ describe('RecibosPage', () => {
     expect(screen.getByTestId('leyenda-estados')).toBeInTheDocument();
   });
 
+  it('ofrece el acceso al verificador arriba de la lista (D2)', async () => {
+    conRecibos('ANCLADO');
+    montar();
+
+    const verificador = await screen.findByRole('search', { name: 'Verificar un recibo' });
+    fireEvent.change(within(verificador).getByLabelText('Código del recibo'), {
+      target: { value: ' rc-0123456789a0 ' },
+    });
+    fireEvent.click(within(verificador).getByRole('button', { name: 'Verificar' }));
+
+    expect(screen.getByTestId('ubicacion')).toHaveTextContent('/recibos/verificar/RC-0123456789A0');
+  });
+
+  it('la franja cuenta por estado, «Fallidos» es la cifra que pide atención y filtra la lista', async () => {
+    const totales: Record<string, number> = {
+      ANCLADO: 5,
+      PENDIENTE_ANCLAJE: 2,
+      FALLIDO: 1,
+      ANULADO: 0,
+    };
+    listar.mockImplementation(async (filtros) => {
+      if (filtros.pageSize === 1) {
+        return {
+          data: [],
+          meta: { page: 1, pageSize: 1, total: totales[filtros.estado ?? ''] ?? 0, totalPages: 0 },
+        };
+      }
+      return {
+        data: [recibo('ANCLADO')],
+        meta: { page: filtros.page, pageSize: 8, total: 9, totalPages: 2 },
+      };
+    });
+    montar();
+
+    const fallidos = await screen.findByRole('button', { name: /Fallidos/ });
+    expect(fallidos).toHaveAttribute('data-atencion', 'true');
+    await waitFor(() => expect(fallidos).toHaveTextContent('1'));
+    await waitFor(() =>
+      expect(screen.getByRole('button', { name: /Anclados/ })).toHaveTextContent('5'),
+    );
+    await waitFor(() =>
+      expect(screen.getByRole('button', { name: /En proceso/ })).toHaveTextContent('2'),
+    );
+    expect(screen.getByRole('button', { name: /Anulados/ })).toHaveTextContent('0');
+    expect(screen.getByText(/Mostrando/)).toHaveTextContent('Mostrando 1–8 de 9');
+
+    fireEvent.click(fallidos);
+
+    await waitFor(() =>
+      expect(listar).toHaveBeenCalledWith(
+        expect.objectContaining({ estado: 'FALLIDO', page: 1, pageSize: 8 }),
+      ),
+    );
+  });
+
+  it('lista el recibo con su código enlazado al detalle y de 8 en 8', async () => {
+    conRecibos('ANCLADO');
+    montar();
+
+    const codigo = await screen.findByRole('link', { name: 'RC-0123456789A0' });
+    expect(codigo).toHaveAttribute('href', '/recibos/9b1c2d3e-4f5a-4b6c-8d7e-9f0a1b2c3d40');
+    expect(screen.getByText(/Emitido el/)).toBeInTheDocument();
+    expect(llamadasDeLista()).toHaveLength(1);
+    expect(llamadasDeLista()[0]).toMatchObject({ page: 1, pageSize: 8 });
+  });
+
   it('con un recibo en curso vuelve a pedir la lista a los 10 s (HU-24)', async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true });
-    vi.mocked(recibosApi.listar).mockClear();
+    listar.mockClear();
     conRecibos('ANCLADO', 'ENVIADO');
     montar();
     await screen.findByText('2 recibos');
     await act(() => vi.advanceTimersByTimeAsync(10_500));
-    expect(recibosApi.listar).toHaveBeenCalledTimes(2);
+    expect(llamadasDeLista()).toHaveLength(2);
   });
 
   it('con todos los recibos resueltos no vuelve a pedir la lista', async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true });
-    vi.mocked(recibosApi.listar).mockClear();
+    listar.mockClear();
     conRecibos('ANCLADO', 'FALLIDO', 'ANULADO');
     montar();
     await screen.findByText('3 recibos');
     await act(() => vi.advanceTimersByTimeAsync(30_000));
-    expect(recibosApi.listar).toHaveBeenCalledTimes(1);
+    expect(llamadasDeLista()).toHaveLength(1);
+  });
+});
+
+describe('RecibosPage — fila en el teléfono (D2)', () => {
+  it('conserva la identidad con el código y deja tres celdas', async () => {
+    conRecibos('ANCLADO');
+    montar();
+
+    const enlace = await screen.findByTestId('enlace-recibo-RC-0123456789A0');
+    const fila = enlace.closest('tr') as HTMLElement;
+    const celdas = [...fila.children] as HTMLElement[];
+    const visibles = celdas.filter((celda) => !celda.className.includes('hidden'));
+
+    expect(visibles).toHaveLength(3);
+    expect(visibles[0]).toHaveClass('w-full');
+    expect(visibles[0]).toHaveTextContent('RC-0123456789A0');
+    expect(enlace.closest('[title]')).toHaveAttribute('title', 'RC-0123456789A0');
+    expect(visibles[1]).toHaveTextContent('Verificable');
+    expect(visibles[2]).toHaveTextContent('Ver detalle');
   });
 });

@@ -1,11 +1,4 @@
-import type {
-  Cliente,
-  Pago,
-  PagoDetalle,
-  Poliza,
-  RespuestaPaginada,
-  ValidarPagoResponse,
-} from '@oasis/shared';
+import type { Cliente, Pago, Poliza, RespuestaPaginada, ValidarPagoResponse } from '@oasis/shared';
 import { MOTIVOS_RECHAZO_FRECUENTES } from '@oasis/shared';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
@@ -14,9 +7,10 @@ import { toast } from 'sonner';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { clientesApi } from '@/features/clientes/api';
+import { dashboardApi } from '@/features/dashboard/api';
 import { polizasApi } from '@/features/polizas/api';
 
-import { pagosApi } from '../api';
+import { pagosApi, type FiltrosPagos } from '../api';
 import { PagosPage } from './PagosPage';
 
 vi.mock('../api', () => ({
@@ -32,6 +26,7 @@ vi.mock('@/features/polizas/api', () => ({
   polizasApi: { listar: vi.fn(), cuotas: vi.fn(), obtener: vi.fn() },
 }));
 vi.mock('@/features/clientes/api', () => ({ clientesApi: { listar: vi.fn(), obtener: vi.fn() } }));
+vi.mock('@/features/dashboard/api', () => ({ dashboardApi: { indicadores: vi.fn() } }));
 vi.mock('sonner', () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
 
 const listar = vi.mocked(pagosApi.listar);
@@ -53,8 +48,24 @@ const PAGO: Pago = {
 
 const RECIBO_ID = '9b2f6c1d-3e4a-4b5c-8d6e-7f8091a2b3c4';
 
-function paginada<T>(items: T[]): RespuestaPaginada<T> {
-  return { data: items, meta: { page: 1, pageSize: 20, total: items.length, totalPages: 1 } };
+function paginada<T>(
+  items: T[],
+  meta: Partial<RespuestaPaginada<T>['meta']> = {},
+): RespuestaPaginada<T> {
+  return {
+    data: items,
+    meta: { page: 1, pageSize: 8, total: items.length, totalPages: 1, ...meta },
+  };
+}
+
+/** Las cifras cuentan con `pageSize: 1`; la lista visible siempre pide 8. */
+function conteo(total: number): RespuestaPaginada<Pago> {
+  return paginada([], { pageSize: 1, total, totalPages: 0 });
+}
+
+/** Solo las consultas de la lista (`pageSize: 8`), sin las tres cifras de la franja. */
+function llamadasDeLista(): FiltrosPagos[] {
+  return listar.mock.calls.map(([filtros]) => filtros).filter((filtros) => filtros.pageSize === 8);
 }
 
 function Ubicacion() {
@@ -105,6 +116,22 @@ beforeEach(() => {
     },
   ]);
   vi.mocked(clientesApi.listar).mockResolvedValue(paginada([CLIENTE]));
+  vi.mocked(dashboardApi.indicadores).mockResolvedValue({
+    porValidar: {
+      total: 2,
+      monto: '240.50',
+      antiguos: [
+        {
+          id: PAGO.id,
+          numeroPoliza: 'POL-0001',
+          cliente: 'Ana Pérez',
+          monto: '120.50',
+          fechaPago: '2026-10-20',
+          diasEspera: 5,
+        },
+      ],
+    },
+  } as unknown as Awaited<ReturnType<typeof dashboardApi.indicadores>>);
 });
 
 afterEach(cleanup);
@@ -170,8 +197,7 @@ describe('PagosPage (HU-16, HU-18, HU-19)', () => {
     );
     montar();
 
-    const fila = await screen.findByTestId(`fila-pago-${PAGO.id}`);
-    expect(within(fila).getByText('21/10/2026, 10:30')).toBeInTheDocument();
+    expect(await screen.findByText('el 21/10/2026')).toBeInTheDocument();
   });
 
   it('muestra el método con su etiqueta y abre el formulario con «Registrar pago»', async () => {
@@ -187,7 +213,9 @@ describe('PagosPage (HU-16, HU-18, HU-19)', () => {
 
     expect(await screen.findByTestId('filtro-estado-pagos')).toHaveTextContent('Registrados');
     await waitFor(() =>
-      expect(listar).toHaveBeenCalledWith(expect.objectContaining({ estado: 'REGISTRADO' })),
+      expect(listar).toHaveBeenCalledWith(
+        expect.objectContaining({ estado: 'REGISTRADO', pageSize: 8 }),
+      ),
     );
   });
 
@@ -195,8 +223,8 @@ describe('PagosPage (HU-16, HU-18, HU-19)', () => {
     montar('/pagos?estado=OTRO');
 
     expect(await screen.findByTestId('filtro-estado-pagos')).toHaveTextContent('Todos los estados');
-    await waitFor(() => expect(listar).toHaveBeenCalled());
-    expect(listar).not.toHaveBeenCalledWith(expect.objectContaining({ estado: expect.anything() }));
+    await waitFor(() => expect(llamadasDeLista().length).toBeGreaterThan(0));
+    expect(llamadasDeLista().every((filtros) => filtros.estado === undefined)).toBe(true);
   });
 
   it('cambiar el filtro actualiza la URL sin agregar entradas al historial', async () => {
@@ -222,10 +250,99 @@ describe('PagosPage (HU-16, HU-18, HU-19)', () => {
   });
 });
 
+describe('PagosPage — franja de cifras y paginación (D2)', () => {
+  it('la franja muestra los conteos reales y «Por validar» es la cifra que pide atención', async () => {
+    listar.mockImplementation(async (filtros) => {
+      if (filtros.pageSize === 1) {
+        const totales: Record<string, number> = { REGISTRADO: 4, VALIDADO: 9, RECHAZADO: 2 };
+        return conteo(totales[filtros.estado ?? ''] ?? 0);
+      }
+      return paginada([PAGO], { total: 15, totalPages: 2 });
+    });
+    montar();
+
+    const porValidar = await screen.findByRole('button', { name: /Por validar/ });
+    expect(porValidar).toHaveAttribute('data-atencion', 'true');
+    await waitFor(() => expect(porValidar).toHaveTextContent('4'));
+    await waitFor(() =>
+      expect(screen.getByRole('button', { name: /Validados/ })).toHaveTextContent('9'),
+    );
+    await waitFor(() =>
+      expect(screen.getByRole('button', { name: /Rechazados/ })).toHaveTextContent('2'),
+    );
+    await waitFor(() =>
+      expect(listar).toHaveBeenCalledWith(
+        expect.objectContaining({ pageSize: 1, estado: 'REGISTRADO' }),
+      ),
+    );
+    expect(llamadasDeLista().every((filtros) => filtros.pageSize === 8)).toBe(true);
+  });
+
+  it('pulsar una cifra escribe ?estado= con replace y vuelve a la página 1', async () => {
+    listar.mockImplementation(async (filtros) => {
+      if (filtros.pageSize === 1) {
+        return conteo(0);
+      }
+      return {
+        data: [PAGO],
+        meta: {
+          page: filtros.page,
+          pageSize: filtros.pageSize,
+          total: 20,
+          totalPages: 3,
+        },
+      };
+    });
+    montar();
+    await screen.findByText('POL-0001');
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Página 2' }));
+    await waitFor(() =>
+      expect(listar).toHaveBeenCalledWith(expect.objectContaining({ page: 2, pageSize: 8 })),
+    );
+
+    fireEvent.click(screen.getByRole('button', { name: /Validados/ }));
+
+    await waitFor(() =>
+      expect(screen.getByTestId('ubicacion')).toHaveTextContent('/pagos?estado=VALIDADO'),
+    );
+    expect(screen.getByTestId('tipo-navegacion')).toHaveTextContent('REPLACE');
+    await waitFor(() =>
+      expect(listar).toHaveBeenCalledWith(
+        expect.objectContaining({ page: 1, pageSize: 8, estado: 'VALIDADO' }),
+      ),
+    );
+  });
+
+  it('volver a pulsar la cifra activa quita el filtro', async () => {
+    montar('/pagos?estado=REGISTRADO');
+
+    const porValidar = await screen.findByRole('button', { name: /Por validar/ });
+    await waitFor(() => expect(porValidar).toHaveAttribute('aria-pressed', 'true'));
+
+    fireEvent.click(porValidar);
+
+    await waitFor(() => expect(screen.getByTestId('ubicacion')).toHaveTextContent(/^\/pagos$/));
+    expect(screen.getByTestId('filtro-estado-pagos')).toHaveTextContent('Todos los estados');
+  });
+
+  it('la lista pagina de 8 en 8 con «Mostrando a–b de n» y con «Página n de N» solo en el teléfono', async () => {
+    listar.mockResolvedValue(
+      paginada([PAGO], { page: 1, pageSize: 8, total: 128, totalPages: 16 }),
+    );
+    montar();
+
+    expect(await screen.findByText('128 pagos')).toBeInTheDocument();
+    expect(screen.getByText(/Mostrando/)).toHaveTextContent('Mostrando 1–8 de 128');
+    expect(screen.getByText('Página 1 de 16')).toHaveClass('riel:hidden');
+    expect(llamadasDeLista()[0]).toMatchObject({ page: 1, pageSize: 8 });
+  });
+});
+
 describe('PagosPage — filtros y detalle (HU-20, HU-36)', () => {
   it('cambiar la fecha «Desde» actualiza la URL y la consulta', async () => {
     montar();
-    await screen.findByTestId(`fila-pago-${PAGO.id}`);
+    await screen.findByText('POL-0001');
 
     fireEvent.change(screen.getByLabelText('Desde'), { target: { value: '2026-10-01' } });
 
@@ -234,7 +351,9 @@ describe('PagosPage — filtros y detalle (HU-20, HU-36)', () => {
     );
     expect(screen.getByTestId('tipo-navegacion')).toHaveTextContent('REPLACE');
     await waitFor(() =>
-      expect(listar).toHaveBeenLastCalledWith(expect.objectContaining({ desde: '2026-10-01' })),
+      expect(listar).toHaveBeenCalledWith(
+        expect.objectContaining({ page: 1, pageSize: 8, desde: '2026-10-01' }),
+      ),
     );
   });
 
@@ -251,6 +370,7 @@ describe('PagosPage — filtros y detalle (HU-20, HU-36)', () => {
           hasta: '2026-10-31',
           clienteId: CLIENTE_ID,
           polizaId: PAGO.polizaId,
+          pageSize: 8,
         }),
       ),
     );
@@ -276,47 +396,54 @@ describe('PagosPage — filtros y detalle (HU-20, HU-36)', () => {
     fireEvent.click(await screen.findByRole('option', { name: /Ana Pérez/ }));
 
     await waitFor(() =>
-      expect(listar).toHaveBeenLastCalledWith(expect.objectContaining({ clienteId: CLIENTE_ID })),
+      expect(listar).toHaveBeenCalledWith(
+        expect.objectContaining({ clienteId: CLIENTE_ID, pageSize: 8 }),
+      ),
     );
     expect(screen.getByTestId('ubicacion')).toHaveTextContent(`clienteId=${CLIENTE_ID}`);
   });
 
-  it('muestra el total del filtro sobre la tabla', async () => {
-    listar.mockResolvedValue({
-      data: [PAGO],
-      meta: { page: 1, pageSize: 20, total: 128, totalPages: 7 },
-    });
+  it('la fila del pago navega a su página, sin abrir una hoja lateral', async () => {
     montar();
-    expect(await screen.findByText('128 pagos')).toBeInTheDocument();
+
+    fireEvent.click(await screen.findByRole('link', { name: 'Ver detalle del pago DB-0009' }));
+
+    await waitFor(() =>
+      expect(screen.getByTestId('ubicacion')).toHaveTextContent(`/pagos/${PAGO.id}`),
+    );
+    expect(screen.queryByRole('dialog', { name: 'Detalle del pago' })).not.toBeInTheDocument();
+  });
+});
+
+describe('PagosPage — contexto para decidir', () => {
+  afterEach(() => vi.useRealTimers());
+
+  it('el encabezado dice cuánto dinero espera validación y cuánto lleva el más antiguo', async () => {
+    montar();
+    expect(await screen.findByTestId('resumen-por-validar')).toHaveTextContent(
+      '$240,50 por validar en 2 pagos · el más antiguo espera 5 días',
+    );
   });
 
-  it('el detalle muestra las aplicaciones por cuota y enlaza el recibo', async () => {
-    const detalle: PagoDetalle = {
-      ...PAGO,
-      monto: '160.00',
-      estado: 'VALIDADO',
-      validadoEn: '2026-10-21T15:00:00.000Z',
-      aplicaciones: [
-        { cuotaNumero: 1, monto: '120.00' },
-        { cuotaNumero: 2, monto: '40.00' },
-      ],
-      recibo: { id: RECIBO_ID, codigo: 'RC-0A1B2C3D4E5F', estado: 'ANCLADO' },
-    };
-    vi.mocked(pagosApi.obtener).mockResolvedValue(detalle);
+  it('un pago por validar dice hace cuánto se registró y avisa desde el cuarto día', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date('2026-10-25T15:00:00.000Z'));
     montar();
+    const espera = await screen.findByTestId('espera-pago');
+    expect(espera).toHaveTextContent('Registrado hace 5 días');
+    expect(espera).toHaveAttribute('data-demorado', 'true');
+  });
 
-    fireEvent.click(await screen.findByRole('button', { name: 'Ver detalle del pago DB-0009' }));
-    const hoja = await screen.findByRole('dialog', { name: 'Detalle del pago' });
+  it('la acción «Ver» del menú del teléfono navega a la página del pago', async () => {
+    montar();
+    const disparador = await screen.findByTestId(`menu-acciones-pago-${PAGO.id}`);
+    fireEvent.pointerDown(disparador, { button: 0 });
+    fireEvent.click(disparador);
+    fireEvent.click(await screen.findByRole('menuitem', { name: 'Ver' }));
 
-    const aplicaciones = await within(hoja).findByRole('list', { name: 'Aplicación a cuotas' });
-    const items = within(aplicaciones).getAllByRole('listitem');
-    expect(items[0]).toHaveTextContent(/Cuota 1.*\$120,00/);
-    expect(items[1]).toHaveTextContent(/Cuota 2.*\$40,00/);
-    expect(within(hoja).getByRole('link', { name: /RC-0A1B2C3D4E5F/ })).toHaveAttribute(
-      'href',
-      `/recibos/${RECIBO_ID}`,
+    await waitFor(() =>
+      expect(screen.getByTestId('ubicacion')).toHaveTextContent(`/pagos/${PAGO.id}`),
     );
-    expect(pagosApi.obtener).toHaveBeenCalledWith(PAGO.id);
   });
 });
 
@@ -334,7 +461,7 @@ describe('PagosPage — filtros de póliza y cliente visibles (T20)', () => {
   });
 
   it('al recargar con ?clienteId= el combobox muestra el nombre del cliente', async () => {
-    vi.mocked(clientesApi.obtener).mockResolvedValue(CLIENTE);
+    vi.mocked(clientesApi.obtener).mockResolvedValue({ ...CLIENTE, cuenta: null });
     montar(`/pagos?clienteId=${CLIENTE_ID}`);
 
     const combobox = await screen.findByRole('combobox', { name: 'Cliente' });
@@ -371,7 +498,7 @@ describe('PagosPage — filtros de póliza y cliente visibles (T20)', () => {
   });
 
   it('«Limpiar filtros» vacía la etiqueta inicial y la URL', async () => {
-    vi.mocked(clientesApi.obtener).mockResolvedValue(CLIENTE);
+    vi.mocked(clientesApi.obtener).mockResolvedValue({ ...CLIENTE, cuenta: null });
     montar(`/pagos?clienteId=${CLIENTE_ID}`);
     const combobox = await screen.findByRole('combobox', { name: 'Cliente' });
     await waitFor(() => expect(combobox).toHaveValue('Ana Pérez'));
@@ -383,7 +510,7 @@ describe('PagosPage — filtros de póliza y cliente visibles (T20)', () => {
   });
 
   it('escribir sobre la etiqueta inicial quita el filtro sin dejar el nombre viejo', async () => {
-    vi.mocked(clientesApi.obtener).mockResolvedValue(CLIENTE);
+    vi.mocked(clientesApi.obtener).mockResolvedValue({ ...CLIENTE, cuenta: null });
     montar(`/pagos?clienteId=${CLIENTE_ID}`);
     const combobox = await screen.findByRole('combobox', { name: 'Cliente' });
     await waitFor(() => expect(combobox).toHaveValue('Ana Pérez'));
@@ -392,5 +519,46 @@ describe('PagosPage — filtros de póliza y cliente visibles (T20)', () => {
 
     await waitFor(() => expect(screen.getByTestId('ubicacion')).toHaveTextContent(/^\/pagos$/));
     expect(combobox).toHaveValue('Bea');
+  });
+});
+
+describe('PagosPage — acciones y monto en el teléfono (D2)', () => {
+  it('agrupa las tres acciones en un menú bajo 760 px y conserva los botones en escritorio', async () => {
+    montar();
+    const disparador = await screen.findByTestId(`menu-acciones-pago-${PAGO.id}`);
+
+    expect(disparador).toHaveClass('riel:hidden');
+    expect(disparador).toHaveClass('size-control');
+    expect(disparador).toHaveAttribute('aria-label', 'Acciones del pago DB-0009');
+
+    const grupoEscritorio = screen.getByTestId(`boton-validar-${PAGO.id}`)
+      .parentElement as HTMLElement;
+    expect(grupoEscritorio).toHaveClass('hidden');
+    expect(grupoEscritorio).toHaveClass('riel:flex');
+
+    fireEvent.pointerDown(disparador, { button: 0 });
+    fireEvent.click(disparador);
+
+    const items = await screen.findAllByRole('menuitem');
+    expect(items.map((item) => item.textContent)).toEqual(['Ver', 'Validar', 'Rechazar']);
+
+    fireEvent.click(screen.getByTestId(`menu-validar-${PAGO.id}`));
+
+    expect(await screen.findByRole('dialog', { name: 'Validar pago' })).toBeInTheDocument();
+  });
+
+  it('deja el monto en la identidad cuando su columna se oculta', async () => {
+    montar();
+    const disparador = await screen.findByTestId(`menu-acciones-pago-${PAGO.id}`);
+    const fila = disparador.closest('tr') as HTMLElement;
+    const resumen = fila.children[1] as HTMLElement;
+
+    const encabezadoMonto = screen.getByRole('columnheader', { name: 'Monto' });
+    expect(encabezadoMonto).toHaveClass('hidden');
+    expect(encabezadoMonto).toHaveClass('riel:table-cell');
+
+    // El monto sigue visible en el teléfono, en el resumen de la tarjeta.
+    expect(within(resumen).getByText('$120,50')).toBeInTheDocument();
+    expect(resumen).toHaveClass('riel:hidden');
   });
 });

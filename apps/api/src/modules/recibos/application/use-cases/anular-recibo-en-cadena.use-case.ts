@@ -1,6 +1,6 @@
 import { NoEncontradoError } from '../../../../shared-kernel/domain-error';
+import { motivoHashAusente } from '../../domain/errores';
 import type { ConfiguracionCadenaPort } from '../ports/configuracion-cadena.port';
-import type { HasherRecibosPort } from '../ports/hasher-recibos.port';
 import type { RecibosRepositoryPort } from '../ports/recibos.repository.port';
 import type { RegistroRecibosPort } from '../ports/registro-recibos.port';
 
@@ -14,7 +14,6 @@ export class AnularReciboEnCadenaUseCase {
   constructor(
     private readonly recibos: RecibosRepositoryPort,
     private readonly registro: RegistroRecibosPort,
-    private readonly hasher: HasherRecibosPort,
     private readonly cadena: ConfiguracionCadenaPort,
   ) {}
 
@@ -29,7 +28,11 @@ export class AnularReciboEnCadenaUseCase {
       return 'SIN_CAMBIOS';
     }
 
-    const motivoHash = this.hasher.hashTexto(`anulacion:${recibo.id}`);
+    // D18: el contrato recibe el keccak256 del motivo que la anulación guardó en la base.
+    const motivoHash = recibo.motivoHash;
+    if (!motivoHash) {
+      throw motivoHashAusente();
+    }
     await this.registro.anular(recibo.idOnchain, motivoHash, {
       maxFeePerGasGwei: this.cadena.maxFeePerGasGwei,
     });

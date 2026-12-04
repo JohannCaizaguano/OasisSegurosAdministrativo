@@ -1,4 +1,5 @@
-import { useEffect, useRef } from 'react';
+import { Check, Copy, KeyRound } from 'lucide-react';
+import { useEffect, useRef, useState } from 'react';
 import { toast } from 'sonner';
 
 import { Button } from '@/components/ui/button';
@@ -20,6 +21,7 @@ export function DialogoContrasenaTemporal({
   alCerrar: () => void;
 }) {
   const botonCopiar = useRef<HTMLButtonElement>(null);
+  const [copiada, setCopiada] = useState(false);
 
   useEffect(() => {
     if (contrasena) {
@@ -27,9 +29,18 @@ export function DialogoContrasenaTemporal({
     }
   }, [contrasena]);
 
+  useEffect(() => {
+    if (!copiada) {
+      return;
+    }
+    const reloj = window.setTimeout(() => setCopiada(false), 2400);
+    return () => window.clearTimeout(reloj);
+  }, [copiada]);
+
   async function copiar() {
     try {
       await navigator.clipboard.writeText(contrasena ?? '');
+      setCopiada(true);
       toast.success('Contraseña copiada');
     } catch {
       toast.error('No se pudo copiar; selecciónela manualmente');
@@ -41,31 +52,54 @@ export function DialogoContrasenaTemporal({
       open={contrasena !== null}
       onOpenChange={(abierto) => {
         if (!abierto) {
+          setCopiada(false);
           alCerrar();
         }
       }}
     >
       <DialogContent>
         <DialogHeader>
+          <span
+            aria-hidden="true"
+            className="mb-1 grid size-12 place-items-center rounded-full bg-sidebar text-sidebar-primary"
+          >
+            <KeyRound className="size-6" />
+          </span>
           <DialogTitle>Contraseña temporal</DialogTitle>
           <DialogDescription>Esta contraseña no se volverá a mostrar.</DialogDescription>
         </DialogHeader>
-        <p
-          className="rounded-md bg-secondary p-3.5 font-mono text-base break-all select-all"
-          data-testid="contrasena-temporal"
-        >
-          {contrasena}
-        </p>
-        <DialogFooter>
+        <div className="grid gap-2 rounded-lg bg-secondary p-1.5 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-center">
+          <p
+            className="px-3 py-2.5 font-mono text-[18px] tracking-[0.06em] break-all select-all"
+            data-testid="contrasena-temporal"
+          >
+            {contrasena}
+          </p>
           <Button
             ref={botonCopiar}
             type="button"
             variant="secondary"
             onClick={() => void copiar()}
             data-testid="boton-copiar-contrasena"
+            className="min-w-[124px]"
           >
-            Copiar
+            {copiada ? (
+              <>
+                <Check aria-hidden="true" className="animate-menu text-estado-exito" />
+                Copiada
+              </>
+            ) : (
+              <>
+                <Copy aria-hidden="true" />
+                Copiar
+              </>
+            )}
           </Button>
+        </div>
+        <p className="text-caption text-muted-foreground">
+          Entréguela a la persona por un canal seguro: con ella iniciará sesión.
+        </p>
+        <DialogFooter>
           <Button type="button" onClick={alCerrar}>
             Listo
           </Button>

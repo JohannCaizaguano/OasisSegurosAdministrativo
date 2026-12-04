@@ -9,6 +9,8 @@ export interface PropsUsuario {
   rol: Rol;
   activo: boolean;
   clienteId: string | null;
+  /** D2 de S6: la cuenta nace con una contraseña temporal por cambiar. */
+  debeCambiarContrasena?: boolean;
   createdAt: string;
   updatedAt: string;
 }
@@ -40,6 +42,10 @@ export class Usuario extends Entity<PropsUsuario> {
 
   get clienteId(): string | null {
     return this.props.clienteId;
+  }
+
+  get debeCambiarContrasena(): boolean {
+    return this.props.debeCambiarContrasena ?? false;
   }
 
   get createdAt(): string {

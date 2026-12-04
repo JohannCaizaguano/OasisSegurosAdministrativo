@@ -20,6 +20,11 @@ export interface FilaRecibo {
   creadoEn: Date;
   enviadoEn: Date | null;
   ancladoEn: Date | null;
+  motivoAnulacion?: string | null;
+  motivoHash?: string | null;
+  anuladoPorId?: string | null;
+  anuladoEn?: Date | null;
+  anonimizadoEn?: Date | null;
   pago?: { poliza?: { numero: string; clienteId: string } };
 }
 
@@ -46,5 +51,10 @@ export function mapearRecibo(fila: FilaRecibo): Recibo {
     ancladoEn: fila.ancladoEn === null ? null : fila.ancladoEn.toISOString(),
     numeroPoliza: fila.pago?.poliza?.numero,
     clienteId: fila.pago?.poliza?.clienteId,
+    motivoAnulacion: fila.motivoAnulacion ?? null,
+    motivoHash: fila.motivoHash ?? null,
+    anuladoPorId: fila.anuladoPorId ?? null,
+    anuladoEn: fila.anuladoEn ? fila.anuladoEn.toISOString() : null,
+    anonimizadoEn: fila.anonimizadoEn ? fila.anonimizadoEn.toISOString() : null,
   });
 }

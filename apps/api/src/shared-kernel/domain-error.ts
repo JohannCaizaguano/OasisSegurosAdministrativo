@@ -6,7 +6,8 @@ export type CodigoErrorDominio =
   | 'PROHIBIDO'
   | 'REGLA_NEGOCIO'
   | 'DEPENDENCIA_EXTERNA'
-  | 'DEMASIADAS_CONSULTAS';
+  | 'DEMASIADAS_CONSULTAS'
+  | 'ARCHIVO_DEMASIADO_GRANDE';
 
 export abstract class DomainError extends Error {
   abstract readonly codigo: CodigoErrorDominio;
@@ -50,6 +51,15 @@ export class ReglaNegocioError extends DomainError {
 
 export class ErrorDependenciaExterna extends DomainError {
   readonly codigo = 'DEPENDENCIA_EXTERNA' as const;
+}
+
+/** HU-34 (D9): el archivo de importación supera los 5 MB y se responde 413. */
+export class ArchivoDemasiadoGrandeError extends DomainError {
+  readonly codigo = 'ARCHIVO_DEMASIADO_GRANDE' as const;
+
+  constructor() {
+    super('El archivo supera el límite de 5 MB');
+  }
 }
 
 /** Límite de consultas por usuario superado (D4); `reintentarEnSegundos` va en `Retry-After`. */

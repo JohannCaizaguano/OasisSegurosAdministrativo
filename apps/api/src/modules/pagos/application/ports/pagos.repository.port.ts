@@ -14,6 +14,8 @@ export interface FiltrosPagos {
   q?: string;
   /** D15, solo para el personal: REGISTRADO primero. Sin ella, lo más reciente primero. */
   porValidarPrimero?: boolean;
+  /** Portal (HU-29): el listado del cliente muestra su recibo; el del personal no lo usa. */
+  conRecibo?: boolean;
   pagina: number;
   porPagina: number;
 }
@@ -67,7 +69,8 @@ export interface PagosRepositoryPort {
   crear(datos: DatosCrearPago): Promise<Pago>;
   listar(filtros: FiltrosPagos): Promise<PaginaPagos>;
   buscarPorId(id: string): Promise<Pago | null>;
-  buscarDetalle(id: string): Promise<DetallePago | null>;
+  /** D19: con `clienteId`, el pago de otro cliente entra en el `where` y no se encuentra. */
+  buscarDetalle(id: string, clienteId?: string): Promise<DetallePago | null>;
   /**
    * En UNA transacción: bloquea las cuotas de la póliza, exige RN-02 con ellas, aplica el pago
    * (HU-36), marca el pago VALIDADO y crea el Recibo PENDIENTE_ANCLAJE.

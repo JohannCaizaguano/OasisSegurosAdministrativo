@@ -5,17 +5,18 @@ import type { ComponentProps } from 'react';
 import { cn } from '@/lib/utils';
 
 /**
- * Botones Claroscuro (DESIGN.md §Buttons): una sola acción `primary` (oro) por vista; el resto,
- * papel (`secondary`), arena (`quiet`) o contorno rojo (`danger-outline`). `danger` solo confirma
- * lo que no se deshace. Todas las alturas cumplen el objetivo táctil de 44 px.
+ * Botones Claroscuro v2 (DESIGN.md §Buttons): el oro solo sobre la noche; en fondo claro manda la
+ * tinta. `primary` es la acción de toda superficie clara y `dorado` se reserva a los paneles de
+ * noche. `danger` solo confirma lo que no se deshace. Todas las alturas cumplen 44 px.
  */
 const variantes = cva(
   'inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-md text-label font-semibold transition-transform active:scale-[.97] motion-reduce:active:scale-100 disabled:cursor-not-allowed disabled:opacity-45 disabled:active:scale-100 [&_svg]:pointer-events-none [&_svg]:size-[18px] [&_svg]:shrink-0',
   {
     variants: {
       variant: {
-        primary:
-          'bg-primary bg-[image:var(--gold-gradient)] text-primary-foreground shadow-oro hover:brightness-106',
+        primary: 'bg-primary text-primary-foreground hover:bg-primary-hover',
+        dorado:
+          'bg-[image:var(--gold-gradient)] text-sidebar-primary-foreground shadow-oro hover:brightness-106',
         secondary: 'bg-card text-foreground shadow-sm hover:bg-secondary',
         quiet: 'bg-secondary text-secondary-foreground hover:brightness-97',
         'danger-outline':
@@ -31,7 +32,6 @@ const variantes = cva(
         icon: 'size-control',
       },
     },
-    compoundVariants: [{ variant: 'primary', size: 'login', className: 'shadow-oro-login' }],
     defaultVariants: { variant: 'primary', size: 'default' },
   },
 );

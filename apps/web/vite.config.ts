@@ -33,5 +33,7 @@ export default defineConfig({
     include: ['src/**/*.{test,spec}.{ts,tsx}'],
     exclude: ['e2e/**', 'node_modules/**'],
     css: false,
+    // Con la suite completa en paralelo, los formularios con combobox (300 ms de retardo) pasan de 5 s.
+    testTimeout: 15_000,
   },
 });

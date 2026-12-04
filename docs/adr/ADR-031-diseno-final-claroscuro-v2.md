@@ -1,6 +1,6 @@
 # ADR-031 · Diseño final: Claroscuro v2
 
-- **Estado**: aceptado (implementación pendiente: fase de diseño del S5)
+- **Estado**: implementado (S6, 27/11/2026)
 - **Fecha**: 2026-11
 - **Sprint**: S5
 
@@ -52,8 +52,7 @@ El ADR-019 sigue vigente en lo que no contradice a este: la estructura, los esta
 
 - Positivas: una sola lista y una sola ventana para todos los datos; el personal busca, filtra y
   consulta sin cambiar de página; el sistema se siente la misma marca que la landing.
-- Negativas: el código sigue en el diseño anterior hasta la fase de diseño del S5. Varias piezas del
-  prototipo no tienen respaldo en el API o en el backlog (búsqueda global, avisos, sesiones
-  abiertas, tareas con «Ejecutar ahora», recordatorios, actividad del cliente, dirección del
-  cliente, cargo del usuario); el inventario está en `docs/diseno/README.md` y cada una se confirma
-  contra `PRODUCT_BACKLOG.md` antes de construirse.
+- Negativas: varias piezas del prototipo no tienen respaldo en el API o en el backlog (búsqueda
+  global, avisos, sesiones abiertas, tareas con «Ejecutar ahora», recordatorios, actividad del
+  cliente, dirección del cliente, cargo del usuario); cada una se confirma contra
+  `PRODUCT_BACKLOG.md` antes de construirse y las que quedan son deuda del S6.

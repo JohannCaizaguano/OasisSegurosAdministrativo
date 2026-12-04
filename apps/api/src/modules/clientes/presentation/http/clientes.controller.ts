@@ -1,7 +1,14 @@
-import type { Cliente as ClienteRespuesta, FiltroEstadoCliente } from '@oasis/shared';
+import type {
+  Cliente as ClienteRespuesta,
+  ClienteDetalle,
+  CuentaDeCliente,
+  FiltroEstadoCliente,
+  Usuario as UsuarioRespuesta,
+} from '@oasis/shared';
 import {
   actualizarClienteSchema,
   crearClienteSchema,
+  crearCuentaClienteSchema,
   idUuidParamSchema,
   listarClientesQuerySchema,
 } from '@oasis/shared';
@@ -11,6 +18,7 @@ import { ApiOperation, ApiTags } from '@nestjs/swagger';
 import { Auditar } from '../../../../common/auditoria/auditar.decorator';
 import { Roles } from '../../../../common/auth/decorators';
 import { ZodBody, ZodParam, ZodQuery } from '../../../../common/pipes/zod-validation.pipe';
+import type { Usuario } from '../../../usuarios/domain/usuario';
 import {
   ActualizarClienteUseCase,
   CambiarActivoClienteUseCase,
@@ -18,6 +26,7 @@ import {
   ListarClientesUseCase,
   ObtenerClienteUseCase,
 } from '../../application/use-cases/clientes.use-cases';
+import { CrearCuentaClienteUseCase } from '../../application/use-cases/crear-cuenta-cliente.use-case';
 import type { Cliente } from '../../domain/cliente';
 
 type ParamsId = { id: string };
@@ -32,6 +41,7 @@ export class ClientesController {
     private readonly obtenerCliente: ObtenerClienteUseCase,
     private readonly actualizarCliente: ActualizarClienteUseCase,
     private readonly cambiarActivoCliente: CambiarActivoClienteUseCase,
+    private readonly crearCuentaCliente: CrearCuentaClienteUseCase,
   ) {}
 
   @Post()
@@ -73,9 +83,10 @@ export class ClientesController {
   }
 
   @Get(':id')
-  @ApiOperation({ summary: 'Obtiene un cliente por id' })
-  async obtener(@ZodParam(idUuidParamSchema) params: ParamsId) {
-    return this.aRespuesta(await this.obtenerCliente.ejecutar(params.id));
+  @ApiOperation({ summary: 'Obtiene la ficha de un cliente con su cuenta (D7)' })
+  async obtener(@ZodParam(idUuidParamSchema) params: ParamsId): Promise<ClienteDetalle> {
+    const { cliente, cuenta } = await this.obtenerCliente.ejecutar(params.id);
+    return this.aDetalle(cliente, cuenta);
   }
 
   @Patch(':id')
@@ -89,10 +100,30 @@ export class ClientesController {
     return this.aRespuesta(await this.actualizarCliente.ejecutar(params.id, datos));
   }
 
+  @Post(':id/cuenta')
+  @Roles('ADMIN')
+  @Auditar('CREAR', 'Usuario')
+  @HttpCode(201)
+  @ApiOperation({
+    summary: 'Crea la cuenta del cliente con una contraseña temporal (ADMIN)',
+    description:
+      'La contraseña temporal se devuelve una sola vez y se envía al cliente por correo si es posible.',
+  })
+  async crearCuenta(
+    @ZodParam(idUuidParamSchema) params: ParamsId,
+    @ZodBody(crearCuentaClienteSchema) datos: Parameters<CrearCuentaClienteUseCase['ejecutar']>[1],
+  ) {
+    const { usuario, contrasenaTemporal, correoEnviado } = await this.crearCuentaCliente.ejecutar(
+      params.id,
+      datos,
+    );
+    return { usuario: this.aUsuario(usuario), contrasenaTemporal, correoEnviado };
+  }
+
   @Post(':id/desactivar')
   @Auditar('DESACTIVAR', 'Cliente')
   @HttpCode(200)
-  @ApiOperation({ summary: 'Desactiva un cliente sin borrar su historial (D6)' })
+  @ApiOperation({ summary: 'Desactiva un cliente y su cuenta (D6 y D3)' })
   async desactivar(@ZodParam(idUuidParamSchema) params: ParamsId) {
     return this.aRespuesta(await this.cambiarActivoCliente.ejecutar(params.id, false));
   }
@@ -100,7 +131,7 @@ export class ClientesController {
   @Post(':id/reactivar')
   @Auditar('REACTIVAR', 'Cliente')
   @HttpCode(200)
-  @ApiOperation({ summary: 'Reactiva un cliente desactivado (D6)' })
+  @ApiOperation({ summary: 'Reactiva un cliente y su cuenta (D6 y D3)' })
   async reactivar(@ZodParam(idUuidParamSchema) params: ParamsId) {
     return this.aRespuesta(await this.cambiarActivoCliente.ejecutar(params.id, true));
   }
@@ -119,6 +150,22 @@ export class ClientesController {
       tienePolizas: cliente.tienePolizas,
       createdAt: cliente.createdAt,
       updatedAt: cliente.updatedAt,
+    };
+  }
+
+  private aDetalle(cliente: Cliente, cuenta: CuentaDeCliente | null): ClienteDetalle {
+    return { ...this.aRespuesta(cliente), cuenta };
+  }
+
+  private aUsuario(usuario: Usuario): UsuarioRespuesta {
+    return {
+      id: usuario.id,
+      email: usuario.email,
+      nombre: usuario.nombre,
+      rol: usuario.rol,
+      activo: usuario.activo,
+      createdAt: usuario.createdAt,
+      updatedAt: usuario.updatedAt,
     };
   }
 }

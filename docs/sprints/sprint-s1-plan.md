@@ -265,7 +265,7 @@ pnpm -r lint && pnpm format:check && pnpm -r typecheck && pnpm deps:check && pnp
    - `test_Unpause_Revert_SinAdmin`: el admin pausa y el registrador llama a `unpause()`. Debe
      revertir con `AccessControlUnauthorizedAccount(registrador, DEFAULT_ADMIN_ROLE)`.
    - `test_Anular_PermitidoMientrasPausado`: se registra un recibo, el admin pausa y el registrador
-     lo anula con éxito; `verificar()` devuelve `anulado = true`. Documenta la arquitectura §5.4:
+     lo anula con éxito; `verificar()` devuelve `anulado = true`. Documenta la arquitectura §5.5:
      la pausa solo detiene registros nuevos.
 
 `packages/contracts/test/RegistroRecibos.test.ts`: importa `getAddress` de `viem` y reemplaza cada

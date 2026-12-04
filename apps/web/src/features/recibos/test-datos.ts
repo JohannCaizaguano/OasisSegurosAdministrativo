@@ -21,6 +21,8 @@ export function reciboDetalle(cambios: Partial<ReciboDetalle> = {}): ReciboDetal
     chainId: 80002,
     contractAddress: `0x${'c'.repeat(40)}`,
     intentos: 1,
+    motivoAnulacion: null,
+    anuladoEn: null,
     ultimoError: null,
     explorerUrl: `https://amoy.polygonscan.com/tx/0x${'b'.repeat(64)}`,
     ...cambios,

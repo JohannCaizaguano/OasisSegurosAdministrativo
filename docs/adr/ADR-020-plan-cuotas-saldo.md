@@ -35,7 +35,8 @@ que operar.
   pagada con vencimiento anterior a hoy (RN-14); una póliza con alguna cuota VENCIDA está en mora
   (RN-16).
 - **Anulación (S6).** Anular un recibo anula su pago y revierte sus aplicaciones (`revertidaEn`), así
-  que el saldo y las cuotas recuperan el valor sin borrar evidencia.
+  que el saldo y las cuotas recuperan el valor sin borrar evidencia; el estado de cada cuota se
+  recalcula con lo que le queda pagado y el invariante cuenta solo las aplicaciones no revertidas.
 
 ## Alternativas descartadas
 

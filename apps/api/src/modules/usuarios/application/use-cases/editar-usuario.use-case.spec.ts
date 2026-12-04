@@ -30,6 +30,9 @@ function crearDobles(usuario: Usuario | null = crearUsuario()) {
     cambiarActivo: jest.fn(),
     cambiarHash: jest.fn(),
     actualizarSiNoEsUltimoAdmin: jest.fn().mockResolvedValue('ok'),
+    crearCuentaCliente: jest.fn(),
+    buscarPorClienteId: jest.fn(),
+    cambiarActivoDeCliente: jest.fn(),
   };
   const sesiones: AlmacenSesionesPort = {
     abrir: jest.fn(),

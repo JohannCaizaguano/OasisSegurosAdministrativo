@@ -1,5 +1,6 @@
 import { Module, type Provider } from '@nestjs/common';
 import { BullModule } from '@nestjs/bullmq';
+import { PinoLogger } from 'nestjs-pino';
 
 import { COLA_ANCLAJE_RECIBOS } from '../../infrastructure/queue/queue.constants';
 import { TOKENS_TRANSVERSALES } from '../../shared-kernel/tokens';
@@ -25,6 +26,10 @@ import { AnularReciboEnCadenaUseCase } from './application/use-cases/anular-reci
 import { AnularReciboUseCase } from './application/use-cases/anular-recibo.use-case';
 import { EmitirReciboUseCase } from './application/use-cases/emitir-recibo.use-case';
 import { ObtenerReciboUseCase } from './application/use-cases/obtener-recibo.use-case';
+import {
+  ListarRecibosDeClienteUseCase,
+  ObtenerReciboDeClienteUseCase,
+} from './application/use-cases/recibos-del-cliente.use-cases';
 import { ReencolarPendientesUseCase } from './application/use-cases/reencolar-pendientes.use-case';
 import { ReintentarReciboUseCase } from './application/use-cases/reintentar-recibo.use-case';
 import { VerificarReciboUseCase } from './application/use-cases/verificar-recibo.use-case';
@@ -48,6 +53,16 @@ const casosDeUso: Provider[] = [
     provide: ObtenerReciboUseCase,
     inject: [RECIBOS_REPOSITORY],
     useFactory: (repo: PrismaRecibosRepository) => new ObtenerReciboUseCase(repo),
+  },
+  {
+    provide: ListarRecibosDeClienteUseCase,
+    inject: [RECIBOS_REPOSITORY],
+    useFactory: (repo: PrismaRecibosRepository) => new ListarRecibosDeClienteUseCase(repo),
+  },
+  {
+    provide: ObtenerReciboDeClienteUseCase,
+    inject: [RECIBOS_REPOSITORY],
+    useFactory: (repo: PrismaRecibosRepository) => new ObtenerReciboDeClienteUseCase(repo),
   },
   {
     provide: ObtenerReciboImprimibleUseCase,
@@ -74,9 +89,20 @@ const casosDeUso: Provider[] = [
   },
   {
     provide: AnularReciboUseCase,
-    inject: [RECIBOS_REPOSITORY, COLA_ANCLAJE],
-    useFactory: (repo: PrismaRecibosRepository, cola: BullMqColaAnclajeAdapter) =>
-      new AnularReciboUseCase(repo, cola),
+    inject: [
+      RECIBOS_REPOSITORY,
+      COLA_ANCLAJE,
+      HASHER_RECIBOS,
+      TOKENS_TRANSVERSALES.CLOCK,
+      PinoLogger,
+    ],
+    useFactory: (
+      repo: PrismaRecibosRepository,
+      cola: BullMqColaAnclajeAdapter,
+      hasher: ViemHasherRecibosAdapter,
+      clock: ClockPort,
+      logger: PinoLogger,
+    ) => new AnularReciboUseCase(repo, cola, hasher, clock, logger),
   },
   {
     provide: ReintentarReciboUseCase,
@@ -102,13 +128,12 @@ const casosDeUso: Provider[] = [
   },
   {
     provide: AnularReciboEnCadenaUseCase,
-    inject: [RECIBOS_REPOSITORY, REGISTRO_RECIBOS, HASHER_RECIBOS, CONFIG_CADENA],
+    inject: [RECIBOS_REPOSITORY, REGISTRO_RECIBOS, CONFIG_CADENA],
     useFactory: (
       repo: PrismaRecibosRepository,
       registro: ViemRegistroRecibosAdapter,
-      hasher: ViemHasherRecibosAdapter,
       cadena: ConfiguracionCadenaAdapter,
-    ) => new AnularReciboEnCadenaUseCase(repo, registro, hasher, cadena),
+    ) => new AnularReciboEnCadenaUseCase(repo, registro, cadena),
   },
   {
     provide: ObtenerSaldoOperadoraUseCase,

@@ -15,6 +15,6 @@ export class ListarPagosDeClienteUseCase {
     if (!clienteId) {
       throw new ProhibidoError('El usuario no está asociado a un cliente');
     }
-    return this.pagos.listar({ ...filtros, clienteId });
+    return this.pagos.listar({ ...filtros, clienteId, conRecibo: true });
   }
 }

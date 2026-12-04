@@ -47,9 +47,12 @@ export class VerificarReciboUseCase {
   async ejecutar(codigo: string, cliente?: SolicitanteCliente): Promise<ResultadoVerificacion> {
     const verificadoEn = this.clock.ahora().toISOString();
     const encontrado = await this.recibos.buscarPorCodigo(codigo);
-    // D3: un recibo ajeno se responde como inexistente y sin consultar la cadena.
+    // D3: un recibo ajeno se responde como inexistente y sin consultar la cadena. D13: el recibo
+    // anonimizado perdió su sal, así que ya no se puede vincular con el titular.
     const recibo =
-      encontrado && (!cliente || (cliente.clienteId && encontrado.clienteId === cliente.clienteId))
+      encontrado &&
+      !encontrado.estaAnonimizado() &&
+      (!cliente || (cliente.clienteId && encontrado.clienteId === cliente.clienteId))
         ? encontrado
         : null;
 

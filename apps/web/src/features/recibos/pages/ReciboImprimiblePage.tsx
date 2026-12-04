@@ -1,9 +1,10 @@
-import { ArrowLeft, Printer } from 'lucide-react';
+import { ArrowLeft, Printer, SearchX } from 'lucide-react';
 import { Link, useParams } from 'react-router-dom';
 
-import { AvisoError } from '@/components/DataState';
+import { AvisoError, AvisoVacio } from '@/components/DataState';
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
+import { ApiError } from '@/lib/api-client';
 import { useAuthStore } from '@/lib/auth-store';
 
 import { ReciboImprimible } from '../components/ReciboImprimible';
@@ -15,13 +16,15 @@ export function ReciboImprimiblePage() {
   const esCliente = useAuthStore((estado) => estado.usuario?.rol === 'CLIENTE');
   const consulta = useReciboImprimible(id, esCliente);
   const volver = esCliente
-    ? { a: '/', texto: 'Volver al inicio' }
+    ? { a: '/portal', texto: 'Volver al inicio' }
     : { a: `/recibos/${id}`, texto: 'Volver al recibo' };
+  const noEncontrado = consulta.error instanceof ApiError && consulta.error.statusCode === 404;
 
   return (
     <div className="grid gap-4">
       <div data-no-imprimir className="flex flex-wrap items-center justify-between gap-3">
         <Link
+          viewTransition
           to={volver.a}
           className="inline-flex min-h-control items-center gap-1.5 font-semibold text-link underline underline-offset-3"
         >
@@ -39,6 +42,13 @@ export function ReciboImprimiblePage() {
         <Skeleton className="mx-auto h-[600px] w-full max-w-[720px]" />
       ) : consulta.data ? (
         <ReciboImprimible recibo={consulta.data} />
+      ) : noEncontrado ? (
+        <AvisoVacio
+          icono={SearchX}
+          descripcion="El recibo no existe o no pertenece a su cuenta. Revise el enlace."
+        >
+          No encontrado
+        </AvisoVacio>
       ) : (
         <AvisoError error={consulta.error} alReintentar={() => void consulta.refetch()} />
       )}

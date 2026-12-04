@@ -19,6 +19,16 @@ export interface DatosCrearUsuario {
   nombre: string;
   rol: RolPersonal;
   passwordHash: string;
+  /** D2: la cuenta nace con una contraseña temporal pendiente de cambio. */
+  debeCambiarContrasena?: boolean;
+}
+
+/** HU-05 (D1): la cuenta de un cliente es siempre CLIENTE y va vinculada a su ficha. */
+export interface DatosCuentaCliente {
+  email: string;
+  nombre: string;
+  clienteId: string;
+  passwordHash: string;
 }
 
 export interface DatosActualizarUsuario {
@@ -29,12 +39,21 @@ export interface DatosActualizarUsuario {
 export interface UsuariosRepositoryPort {
   listar(filtros: FiltrosUsuarios): Promise<PaginaUsuarios>;
   crear(datos: DatosCrearUsuario): Promise<Usuario>;
+  /** Crea la cuenta CLIENTE de un cliente; el correo y el vínculo ya son únicos en la base. */
+  crearCuentaCliente(datos: DatosCuentaCliente): Promise<Usuario>;
   /** Solo cuentas del personal: una CLIENTE devuelve null (D7). */
   buscarPorId(id: string): Promise<Usuario | null>;
+  /** Cuenta del cliente de esa ficha (HU-05), sea cual sea su estado. */
+  buscarPorClienteId(clienteId: string): Promise<Usuario | null>;
   existeCorreo(email: string): Promise<boolean>;
   actualizar(id: string, datos: DatosActualizarUsuario): Promise<Usuario>;
   cambiarActivo(id: string, activo: boolean): Promise<Usuario>;
-  cambiarHash(id: string, passwordHash: string): Promise<Usuario>;
+  cambiarHash(id: string, passwordHash: string, debeCambiarContrasena?: boolean): Promise<Usuario>;
+  /**
+   * D3 de S6: activa o desactiva la cuenta del cliente en la misma operación que su ficha.
+   * Devuelve el `usuarioId` afectado, o `null` si el cliente no tiene cuenta.
+   */
+  cambiarActivoDeCliente(clienteId: string, activo: boolean): Promise<string | null>;
   /**
    * Cambia el rol y/o el estado en una transacción que impide dejar el sistema sin ADMIN activo
    * (D9); devuelve `ultimo-admin` sin escribir cuando la operación lo dejaría sin administrador.

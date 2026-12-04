@@ -1,26 +1,17 @@
-import type { SaldoOperadora, UsuarioSesion } from '@oasis/shared';
+import type { SaldoOperadora } from '@oasis/shared';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { cleanup, render, screen } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { useAuthStore } from '@/lib/auth-store';
-
 import { dashboardApi } from '../api';
-import { PanelPersonal } from './PanelPersonal';
 import { SaludAnclaje } from './SaludAnclaje';
 
 vi.mock('../api', () => ({
-  dashboardApi: {
-    saldoOperadora: vi.fn(),
-    porValidar: vi.fn(),
-    resumenPagos: vi.fn(),
-    resumenRecibos: vi.fn(),
-  },
+  dashboardApi: { saldoOperadora: vi.fn() },
 }));
 
 const saldo = vi.mocked(dashboardApi.saldoOperadora);
-const vacio = { data: [], meta: { page: 1, pageSize: 5, total: 0, totalPages: 0 } };
 
 function conProveedores(nodo: React.ReactNode) {
   return (
@@ -39,15 +30,9 @@ function conSaldo(respuesta: SaldoOperadora) {
 
 beforeEach(() => {
   vi.clearAllMocks();
-  vi.mocked(dashboardApi.porValidar).mockResolvedValue(vacio);
-  vi.mocked(dashboardApi.resumenPagos).mockResolvedValue(vacio);
-  vi.mocked(dashboardApi.resumenRecibos).mockResolvedValue(vacio);
 });
 
-afterEach(() => {
-  cleanup();
-  useAuthStore.setState({ accessToken: null, usuario: null, autenticado: false });
-});
+afterEach(cleanup);
 
 describe('SaludAnclaje (HU-42)', () => {
   it('muestra el saldo en POL y el umbral', async () => {
@@ -82,27 +67,5 @@ describe('SaludAnclaje (HU-42)', () => {
     conSaldo({ disponible: false });
 
     expect(await screen.findByText('Sin datos del saldo')).toBeInTheDocument();
-  });
-});
-
-describe('PanelPersonal y la salud del anclaje', () => {
-  const usuario = (rol: UsuarioSesion['rol']) =>
-    ({ id: 'u1', email: 'x@oasis.com', nombre: 'X', rol }) as UsuarioSesion;
-
-  it('el ADMIN ve el panel de saldo', async () => {
-    useAuthStore.setState({ accessToken: 't', usuario: usuario('ADMIN'), autenticado: true });
-    saldo.mockResolvedValue({ disponible: false });
-    render(conProveedores(<PanelPersonal />));
-
-    expect(await screen.findByRole('heading', { name: 'Salud del anclaje' })).toBeInTheDocument();
-  });
-
-  it('el OPERADOR no ve el panel ni consulta el saldo', async () => {
-    useAuthStore.setState({ accessToken: 't', usuario: usuario('OPERADOR'), autenticado: true });
-    render(conProveedores(<PanelPersonal />));
-
-    await screen.findByText('Por validar');
-    expect(screen.queryByRole('heading', { name: 'Salud del anclaje' })).not.toBeInTheDocument();
-    expect(saldo).not.toHaveBeenCalled();
   });
 });

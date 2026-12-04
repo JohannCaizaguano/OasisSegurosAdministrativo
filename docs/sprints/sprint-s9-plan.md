@@ -124,13 +124,16 @@ plegables de la cartera vencida y la sección de contacto del portal.
 
 ## 1. Alcance
 
-### HT-10 — Evaluación de la eficiencia de desempeño (RNF-01 a RNF-08)
+### HT-10 — Evaluación de la eficiencia de desempeño (EC-01, EC-02, EC-03 y EC-09)
 
-- Escenarios k6 de inicio de sesión, listado de pagos, validación de pago y verificación de recibos
-  con 20 y 50 usuarios virtuales.
-- Se obtienen PTb-1-G, PTb-3-G, PTb-5-G, PRu-1-G, PRu-2-G y PCa-2-G.
-- La latencia de anclaje y el gas medio se calculan a partir de los recibos.
-- Los resultados se exportan y se contrastan con los umbrales definidos.
+- Escenarios E1 (5 usuarios virtuales) y E2 (20) de k6 con tasa de llegada constante sobre listar
+  pólizas (OP1), registrar póliza (OP2), registrar pago (OP3), validar pago (OP4) y verificar recibo
+  (OP6); cinco repeticiones por escenario en orden sorteado, cada una con 1 min de calentamiento y
+  5 min de medición.
+- Se obtienen PTb-1-G a PTb-5-G y PRu-1-G a PRu-3-G según las fichas de medida.
+- El tiempo de anclaje (OP5) y el gas medio se calculan a partir de la tabla Recibo.
+- Se calculan el puntaje ponderado y el nivel de aceptación, cada medida se compara con su umbral y
+  se contrasta la hipótesis en E2.
 
 ### HU-47 — Actualizar datos de contacto (RF-52)
 
@@ -176,9 +179,9 @@ plegables de la cartera vencida y la sección de contacto del portal.
 | --- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------- |
 | D1  | **Incidencias de S8 primero**: T0 lee `docs/evaluacion/incidencias-aceptacion.md` y ejecuta las de destino S9 antes de la Fase 1, cada una con su prueba y su agente. Si son más que correcciones puntuales (por ejemplo, una historia rehecha), freno con `grilling` y propuesta de recorte: ceden primero HU-40 y HU-46 (prioridad BAJA), nunca HT-10 ni HT-11.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        | Backlog §6: las correcciones de la aceptación se absorben en S9.                                                       |
 | D2  | **Entorno de pruebas y medición (tabla 8-1 de la arquitectura)**: el único VPS-1 hace de entorno **«Pruebas»** desde S7 hasta la entrega (aceptación de S8 y rendimiento de S9, con `compose.monitoring`) y pasa a **«Producción»** en `v1.0.0` (T25). La medición no toca los datos reales: en la ventana del 05/01, fuera de horario y con aviso a Oasis, se **detiene** el stack real (`docker compose -p oasis stop`) y se levanta un **stack de evaluación** aparte (`-p oasis-eval`, volúmenes propios, mismas imágenes `v1.0.0-rc.1`, `.env.eval` con secretos propios y una **cuenta operadora de evaluación** en Amoy con `REGISTRADOR_ROLE` otorgado y luego revocado por la billetera fría). La base de evaluación se llena con `infra/k6/sembrar-evaluacion.ts` (5 000 clientes, 8 000 pólizas, 40 000 pagos y sus recibos, sintéticos y válidos por RN-11). Al terminar: `down -v` del stack de evaluación, revocación del rol y arranque del stack real con su prueba de humo. k6 corre desde **otra máquina** (no el VPS) con `grafana/k6` en contenedor. | Respeta la tabla 8-1 sin duplicar el servidor; los datos reales nunca se mezclan ni se restauran (grilling del 24/10). |
-| D3  | **Escenarios**: inicio de sesión, listado de pagos, validación de pago y verificación de recibos; cada uno con 1 min de calentamiento, 5 min estables a 20 VUs y 5 min a 50 VUs, tres repeticiones; se informa la mediana de las repeticiones. El escenario de validación crea sus pagos por la API en `setup()` y ancla en Amoy con la cuenta de evaluación; la verificación usa códigos reales de la base sembrada.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    | Criterio literal y medición reproducible.                                                                              |
-| D4  | **Métricas ISO/IEC 25023 y umbrales** (tabla 12-1 de la arquitectura): PTb-1-G tiempo medio de respuesta (media y p95 de `http_req_duration` por escenario; umbral **p95 ≤ 1 s**, EC-01 y EC-02); PTb-3-G tiempo medio de retorno (de la validación a ANCLADO, `ancladoEn − creadoEn`; umbral **media ≤ 30 s y p95 ≤ 60 s**, EC-03); PTb-5-G rendimiento medio (peticiones por segundo completadas sin error; **informativa**, sin umbral documentado); PRu-1-G uso medio de CPU (cAdvisor y node-exporter; umbral **≤ 70 %**, EC-09); PRu-2-G uso medio de memoria de API + worker (umbral **≤ 1 GB**, EC-09); PCa-2-G capacidad de acceso (máximo de VUs con error < 1 % y p95 ≤ 1 s; umbral **sostener 50 VUs**, criterio de HT-10). Además, latencia de anclaje (mediana, p95 y máximo) y gas medio (media de `gasUsed` y de `gasUsed × effectiveGasPrice` en POL).                                                                                                                                                                                                  | Fórmulas y umbrales trazables para el Capítulo IV (confirmados el 24/10).                                              |
-| D5  | **Extracción**: k6 exporta `--summary-export` JSON y CSV por escenario; `infra/scripts/metricas-iso.mjs` consulta la API HTTP de Prometheus por rango (CPU `rate(container_cpu_usage_seconds_total[1m])`, memoria `container_memory_working_set_bytes`, por contenedor) y la base de evaluación (latencia y gas) y escribe `docs/evaluacion/desempeno/resultados-<fecha>.json` y una tabla Markdown. Las gráficas del informe salen de ese JSON (`dataviz`).                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             | Datos exportados y contrastables.                                                                                      |
+| D3  | **Escenarios (capítulo III, tablas 3-5 y 3-6)**: E1, 5 solicitudes/s repartidas entre OP1, OP2, OP3 y OP6 y una validación (OP4) cada 10 s; E2, 20 solicitudes/s y una validación cada 5 s. Tasa de llegada constante sin rampa; cada repetición con 1 min de calentamiento (no se analiza) y 5 min de medición; cinco repeticiones por escenario en orden sorteado (`sortear_orden.py`). Los pagos que valida OP4 se crean en `setup()`; la verificación usa códigos de la base sembrada.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               | Mismas condiciones que la operacionalización del trabajo de titulación.                                                |
+| D4  | **Medidas ISO/IEC 25023:2016 y umbrales** (fichas del Anexo B del trabajo de titulación): PTb-1-G descriptiva; PTb-2-G = p95 de `http_req_waiting` / 1 s ≤ 1 en cada operación síncrona (EC-01 y EC-02); PTb-4-G = media del anclaje / 30 s ≤ 1 y p95 ≤ 60 s (EC-03), a partir de PTb-3-G (`ancladoEn − creadoEn`); PTb-5-G ≥ 0,95 λ (4,85 y 19,19 solicitudes/s); PRu-1-G, PRu-2-G y PRu-3-G ≤ 0,70, y API + worker ≤ 1 GB (EC-09). Muestras aleatorias de 385 con semilla fija; puntaje P con los pesos del AHP (20, 10, 40, 5, 10 y 15 %) y nivel satisfactorio con P ≥ 60 y todas las medidas en su umbral. La capacidad (PCa-2-G) no forma parte de la evaluación. Además, gas medio por registro.                                                                                                                                                                                                                                                                                                                                                                  | Fórmulas y umbrales trazables para el Capítulo IV (capítulo III, 23/11).                                               |
+| D5  | **Extracción y análisis**: k6 exporta `--out json` por repetición e `inicio.txt`; `infra/evaluacion/exportar_prometheus.py` lee de Prometheus (recolección cada 1 s) CPU y memoria de los cinco contenedores, memoria de API + worker y ocupación del disco; `recibos.sql` exporta los recibos; `infra/evaluacion/analisis_eficiencia.py` (Python 3.12, pandas 3.0.3 y SciPy 1.16.1) calcula medidas, intervalos de confianza del 95 %, puntaje, nivel e hipótesis y escribe los CSV en `docs/evaluacion/desempeno/`.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    | Datos exportados y contrastables; mismo script que el Anexo B.                                                         |
 | D6  | **Datos de contacto (HU-47)**: `PATCH /mi-cuenta/contacto` (CLIENTE, `@Auditar('MODIFICAR', 'Cliente')`, con los **nombres** de los campos cambiados en el detalle, no sus valores) con `{ email?, telefono? }` validados con los esquemas de cliente. Cambiar el correo actualiza `Cliente.email`, `Cliente.busqueda` y `Usuario.email` en una transacción (409 si otro usuario ya lo usa) y envía el aviso `contacto-cambiado` al correo **anterior**. Sección «Datos de contacto» en `/portal/cuenta`.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                | Criterio literal; el aviso al correo anterior protege contra un robo de cuenta.                                        |
 | D7  | **PDF del recibo (HU-41)**: `GET /recibos/:id/pdf` (ADMIN, OPERADOR) y `GET /mis-recibos/:id/pdf` (CLIENTE dueño; ajeno → 404) con el `GeneradorPdfPort` de S8 (ADR-028): los datos de `reciboImprimibleSchema` (S5 D7), el código, el QR (`qrcode`, mismo enlace que el imprimible) y la identidad de Oasis; `Content-Disposition: attachment; filename="recibo-<codigo>.pdf"` y `Cache-Control: no-store`. Botón «Descargar PDF» junto a «Imprimir».                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   | Criterio literal; un solo generador de PDF.                                                                            |
 | D8  | **Catálogos (HU-46)**: `POST/PATCH /ramos` y `POST/PATCH /metodos-pago` (ADMIN, auditados `CREAR`/`MODIFICAR`), y `POST /ramos/:id/desactivar`\|`/reactivar` y lo mismo para métodos (auditados `DESACTIVAR`/`REACTIVAR`); sin `DELETE` (RN-09). `codigo` en mayúsculas sin espacios, inmutable tras crearse (lo usan las importaciones y el seed); `nombre` único. Lo desactivado deja de ofrecerse en formularios e importaciones y lo existente lo conserva. `DEBITO_BANCARIO` no se puede desactivar (lo exige HU-50) → 422 `METODO_REQUERIDO`. `MetodoPago` ya es una tabla: lo que cambia es que `METODOS_PAGO` de `@oasis/shared` deja de validar la entrada como lista cerrada; los esquemas aceptan el código como texto y el API comprueba que exista y esté activo. Pestaña «Aseguradoras y catálogos» del hub de administración con interruptores (`role="switch"`).                                                                                                                                                                                         | Criterio literal; un método nuevo no exige desplegar código.                                                           |
@@ -296,24 +299,22 @@ RETURNING c.id, c.numero, c.valor, c."valorPagado", c."fechaVencimiento", p.nume
   403; CSV y PDF con los mismos totales que el JSON; sin N+1 (una consulta por formato).
 - **Cierre:** `lint`, `typecheck`, `test`, `deps:check`; coberturas de `@Roles` y `@Auditar`.
 
-### T9. Escenarios de carga y stack de evaluación (`infra`, HT-10)
+### T9. Escenarios de carga y datos de la evaluación (`infra`, HT-10)
 
-- **Archivos:** `infra/k6/` (cuatro escenarios con `scenarios` de k6, `ramping-vus` a 20 y 50,
-  `thresholds` con los umbrales de D4, etiquetas por escenario; `lib.js` con un login por VU salvo en
-  el escenario de login), `infra/k6/sembrar-evaluacion.ts` (D2), `compose.eval.yaml` (override del
-  stack de evaluación con su nombre de proyecto y volúmenes propios), `infra/scripts/medir.sh`.
-- **`medir.sh`** (se ejecuta en la máquina externa; los pasos en el VPS los ejecuta el desarrollador
-  por SSH, D2): comprobaciones previas, escenarios con sus repeticiones, exportación de resultados y
-  ninguna acción destructiva sobre el stack real.
-- **Prueba local:** los escenarios contra `prod-local` con 2 VUs; la siembra en la base de
-  `prod-local` termina en menos de 10 min y es determinista (semilla fija).
+- **Ya en el repositorio (24/11):** `infra/k6/evaluacion.js` (E1 y E2, D3) y
+  `infra/evaluacion/compose.evaluacion.yaml` (Prometheus cada 1 s y límite global de 1 800
+  solicitudes por minuto).
+- **Falta:** `infra/k6/sembrar-evaluacion.ts` (D2), que carga los mismos datos sintéticos antes de
+  cada repetición, y la comprobación de que la cola de anclaje está vacía antes de medir.
+- **Prueba local:** `evaluacion.js` contra `prod-local` con `ESCENARIO=E1`; la siembra termina en
+  menos de 10 min y es determinista (semilla fija).
 
-### T10. Extracción de métricas (`infra`, HT-10)
+### T10. Extracción y análisis (`infra`, HT-10)
 
-- `infra/scripts/metricas-iso.mjs` (D5) con las consultas PromQL documentadas en el propio script y
-  por contenedor (`api`, `worker`, `postgres`, `redis`, `web`).
-- **Verificación:** contra la corrida de humo, el JSON tiene todas las métricas de D4 sin valores
-  nulos y la tabla Markdown marca «cumple» o «no cumple» por umbral.
+- **Ya en el repositorio (24/11):** `exportar_prometheus.py`, `recibos.sql`, `sortear_orden.py` y
+  `analisis_eficiencia.py` en `infra/evaluacion/` (D5).
+- **Verificación:** contra la corrida de humo, los CSV tienen las ocho medidas sin valores nulos y
+  `hipotesis.csv` marca «cumple» o «no cumple» por condición.
 
 **Cierre de la Fase 2 (sesión principal):** `pnpm -r build`, `lint`, `format:check`, `typecheck`,
 `deps:check`, `deps:check:negativo`, `pnpm test`; corrida de humo de k6; resumen de la API para
@@ -355,7 +356,7 @@ Una línea de trabajo, en orden: T11 → T12.
 
 - Atención: sin `DELETE` de catálogos, idempotencia del recordatorio, transacción del cambio de
   correo, autorización de los PDF, consultas del reporte sin N+1, escenarios k6 y siembra que nunca
-  apuntan al stack real, `medir.sh` sin acciones destructivas.
+  apuntan al stack real, los scripts de `infra/evaluacion/` sin acciones destructivas.
 - Una ronda de confirmación como máximo; después se repiten los cierres de las Fases 2, 3 y 4.
 
 ### T15. Definición de Terminado (sesión principal)
@@ -401,7 +402,7 @@ git add -A
 git commit -F - <<'EOF'
 feat(repo): completar el sprint S9 con catálogos, recibo en PDF, cartera vencida y evaluación
 
-- HT-10: escenarios k6 a 20 y 50 usuarios, stack de evaluación y extracción de métricas ISO/IEC 25023.
+- HT-10: datos de la evaluación, mediciones de E1 y E2 y resultados de las medidas ISO/IEC 25023.
 - HU-41, HU-44: recibo en PDF y reporte de cartera vencida en CSV y PDF.
 - HU-46, HU-47, HU-40: catálogos editables, datos de contacto del cliente y recordatorio de cuotas.
 - Correcciones de la aceptación de S8.
@@ -427,9 +428,9 @@ Sigue D2 paso a paso; cada comando lo propone la sesión principal y lo ejecuta 
 2. La billetera fría otorga `REGISTRADOR_ROLE` a la cuenta de evaluación (fondeada con POL de Amoy).
 3. `docker compose -p oasis stop` (stack real) y arranque del stack de evaluación con `compose.eval.yaml`.
 4. Siembra (`sembrar-evaluacion.ts`) y conteos.
-5. `medir.sh` desde la máquina externa: tres repeticiones de cada escenario a 20 y 50 VUs.
-6. `metricas-iso.mjs` contra Prometheus y la base de evaluación; resultados en
-   `docs/evaluacion/desempeno/`.
+5. Desde la máquina externa, `evaluacion.js` en el orden de `sortear_orden.py`: cinco repeticiones de E1 y cinco de E2.
+6. `exportar_prometheus.py` y `recibos.sql` tras cada repetición; al final, `analisis_eficiencia.py`
+   con resultados en `docs/evaluacion/desempeno/`.
 7. **Capturas para los manuales** sobre el stack de evaluación (datos sintéticos, D11).
 8. `down -v` del stack de evaluación; la billetera fría revoca el rol de la cuenta de evaluación.
 9. Arranque del stack real y prueba de humo; conteos de la base real iguales a los de antes.
@@ -485,31 +486,31 @@ Sin push. Mensaje final: resumen de la verificación, acciones del autor, títul
 
 ## 11. Riesgos
 
-| #   | Riesgo                                    | Respuesta                                                                                                                              |
-| --- | ----------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------- |
-| R1  | Muchas incidencias de S8                  | D1: freno con `grilling`; ceden HU-40 y HU-46 (BAJA) antes que HT-10 o HT-11.                                                          |
-| R2  | El VPS no soporta 50 VUs                  | Es un resultado válido: PCa-2-G informa el máximo alcanzado y el informe lo discute; no se cambia el hardware a mitad de la medición.  |
-| R3  | Oasis no puede el 06/01 o el 07/01        | Capacitación y entrega el 07/01 y 08/01; si se pasa del 08/01, el acta se firma después y el informe lo declara.                       |
-| R4  | La medición se alarga fuera de la ventana | El stack real se arranca a la hora acordada aunque falten repeticiones; las que falten se repiten otra noche y el informe lo declara.  |
-| R5  | El stack de evaluación toca datos reales  | Proyecto, volúmenes y `.env` propios; `medir.sh` comprueba el nombre del proyecto antes de cada paso; conteos antes y después (T20.9). |
+| #   | Riesgo                                    | Respuesta                                                                                                                                                |
+| --- | ----------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| R1  | Muchas incidencias de S8                  | D1: freno con `grilling`; ceden HU-40 y HU-46 (BAJA) antes que HT-10 o HT-11.                                                                            |
+| R2  | Una medida no alcanza su umbral en E2     | Es un resultado válido: el nivel de aceptación (marginal o insatisfactorio) y la hipótesis lo reflejan; no se cambia el hardware a mitad de la medición. |
+| R3  | Oasis no puede el 06/01 o el 07/01        | Capacitación y entrega el 07/01 y 08/01; si se pasa del 08/01, el acta se firma después y el informe lo declara.                                         |
+| R4  | La medición se alarga fuera de la ventana | El stack real se arranca a la hora acordada aunque falten repeticiones; las que falten se repiten otra noche y el informe lo declara.                    |
+| R5  | El stack de evaluación toca datos reales  | Proyecto, volúmenes y `.env` propios; el procedimiento comprueba el nombre del proyecto antes de cada paso; conteos antes y después (T20.9).             |
 
 ## 12. Trazabilidad criterio → evidencia
 
-| Criterio                           | Evidencia esperada                                                          |
-| ---------------------------------- | --------------------------------------------------------------------------- |
-| HT-10.1 escenarios con 20 y 50 VUs | `infra/k6/*.js`; resultados exportados                                      |
-| HT-10.2 seis métricas ISO          | `resultados-<fecha>.json`; `informe-desempeno.md`                           |
-| HT-10.3 latencia de anclaje y gas  | `metricas-iso.mjs`; `informe-desempeno.md`                                  |
-| HT-10.4 exportados y contrastados  | `docs/evaluacion/desempeno/` (commit 2)                                     |
-| HU-47.1–HU-47.3                    | `contacto-cliente.e2e-spec.ts`; `portal-cuenta.spec.ts`                     |
-| HT-11.1 manual por rol             | `docs/manuales/manual-{administrador,operador,cliente}.md`                  |
-| HT-11.2 manual técnico             | `docs/manuales/manual-tecnico.md`                                           |
-| HT-11.3 capacitación               | `docs/evaluacion/capacitacion-2027-01-06.md`                                |
-| HT-11.4 acta de entrega            | `docs/evaluacion/acta-entrega.md`                                           |
-| HU-41.1–HU-41.3                    | `recibo-pdf.e2e-spec.ts`; `recibo-pdf.spec.ts`                              |
-| HU-46.1–HU-46.3                    | `catalogos.e2e-spec.ts`; `catalogos.spec.ts`                                |
-| HU-40.1–HU-40.3                    | `enviar-recordatorios-cuotas.use-case.spec.ts`; `recordatorios.e2e-spec.ts` |
-| HU-44.1–HU-44.3                    | `cartera-vencida.e2e-spec.ts`; specs del agrupado                           |
+| Criterio                          | Evidencia esperada                                                          |
+| --------------------------------- | --------------------------------------------------------------------------- |
+| HT-10.1 E1 y E2 sobre OP1–OP6     | `infra/k6/evaluacion.js`; `k6.json` e `inicio.txt` por repetición           |
+| HT-10.2 ocho medidas ISO          | `medidas_y_puntaje.csv`; `informe-desempeno.md`                             |
+| HT-10.3 anclaje y gas             | `recibos.csv`; `analisis_eficiencia.py`; `informe-desempeno.md`             |
+| HT-10.4 exportados y contrastados | `docs/evaluacion/desempeno/` (commit 2)                                     |
+| HU-47.1–HU-47.3                   | `contacto-cliente.e2e-spec.ts`; `portal-cuenta.spec.ts`                     |
+| HT-11.1 manual por rol            | `docs/manuales/manual-{administrador,operador,cliente}.md`                  |
+| HT-11.2 manual técnico            | `docs/manuales/manual-tecnico.md`                                           |
+| HT-11.3 capacitación              | `docs/evaluacion/capacitacion-2027-01-06.md`                                |
+| HT-11.4 acta de entrega           | `docs/evaluacion/acta-entrega.md`                                           |
+| HU-41.1–HU-41.3                   | `recibo-pdf.e2e-spec.ts`; `recibo-pdf.spec.ts`                              |
+| HU-46.1–HU-46.3                   | `catalogos.e2e-spec.ts`; `catalogos.spec.ts`                                |
+| HU-40.1–HU-40.3                   | `enviar-recordatorios-cuotas.use-case.spec.ts`; `recordatorios.e2e-spec.ts` |
+| HU-44.1–HU-44.3                   | `cartera-vencida.e2e-spec.ts`; specs del agrupado                           |
 
 ## 13. Horas de backlog
 

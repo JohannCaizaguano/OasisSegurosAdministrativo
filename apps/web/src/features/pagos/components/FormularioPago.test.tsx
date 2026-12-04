@@ -10,11 +10,14 @@ import { pagosApi } from '../api';
 import { FormularioPago } from './FormularioPago';
 
 vi.mock('../api', () => ({ pagosApi: { crear: vi.fn() } }));
-vi.mock('@/features/polizas/api', () => ({ polizasApi: { listar: vi.fn(), cuotas: vi.fn() } }));
+vi.mock('@/features/polizas/api', () => ({
+  polizasApi: { listar: vi.fn(), cuotas: vi.fn(), obtener: vi.fn() },
+}));
 
 const crear = vi.mocked(pagosApi.crear);
 const listarPolizas = vi.mocked(polizasApi.listar);
 const cuotas = vi.mocked(polizasApi.cuotas);
+const obtenerPoliza = vi.mocked(polizasApi.obtener);
 
 function cuota(numero: number, valor = '120.00'): Cuota {
   return {
@@ -36,12 +39,12 @@ const POLIZA = {
   estado: 'VIGENTE',
 } as Poliza;
 
-function montar() {
+function montar(polizaId?: string) {
   const alGuardar = vi.fn();
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   render(
     <QueryClientProvider client={queryClient}>
-      <FormularioPago alGuardar={alGuardar} />
+      <FormularioPago alGuardar={alGuardar} polizaId={polizaId} />
     </QueryClientProvider>,
   );
   return { alGuardar };
@@ -68,6 +71,7 @@ function llenar(campos: { monto?: string; referencia?: string }) {
 beforeEach(() => {
   vi.clearAllMocks();
   cuotas.mockResolvedValue([cuota(1, '9000.00')]);
+  obtenerPoliza.mockResolvedValue({ ...POLIZA, saldo: '518.40' });
   listarPolizas.mockResolvedValue({
     data: [POLIZA],
     meta: { page: 1, pageSize: 20, total: 1, totalPages: 1 },
@@ -75,6 +79,48 @@ beforeEach(() => {
 });
 
 afterEach(cleanup);
+
+describe('FormularioPago — monto sugerido', () => {
+  it('al elegir la póliza llena el monto con lo pendiente de la próxima cuota', async () => {
+    cuotas.mockResolvedValue([cuota(1, '85.40'), cuota(2)]);
+    montar();
+    await elegirPoliza();
+
+    await waitFor(() => expect(screen.getByLabelText('Monto')).toHaveValue('85.40'));
+    expect(screen.getByText(/lo pendiente de la cuota 1/i)).toBeInTheDocument();
+  });
+
+  it('muestra el saldo pendiente de la póliza y lo cita en la ayuda del monto (D24)', async () => {
+    montar();
+    await elegirPoliza();
+
+    expect(await screen.findByTestId('saldo-pendiente')).toHaveTextContent(
+      /Saldo pendiente:\s*\$518,40/,
+    );
+    expect(screen.getByText(/No puede superar \$518,40/)).toBeInTheDocument();
+  });
+
+  it('no pisa un monto que la persona ya escribió', async () => {
+    cuotas.mockResolvedValue([cuota(1, '85.40')]);
+    montar();
+    llenar({ monto: '20.00' });
+    await elegirPoliza();
+
+    await waitFor(() => expect(cuotas).toHaveBeenCalled());
+    expect(screen.getByLabelText('Monto')).toHaveValue('20.00');
+  });
+
+  it('dibuja las cuotas que cubriría como una línea de tiempo', async () => {
+    cuotas.mockResolvedValue([cuota(1), cuota(2)]);
+    montar();
+    await elegirPoliza();
+    llenar({ monto: '160.00' });
+
+    const linea = await screen.findByRole('list', { name: 'Cuotas que cubriría' });
+    expect(linea).toHaveTextContent(/Cuota 1.*\$120,00.*Pagada/);
+    expect(linea).toHaveTextContent(/Cuota 2.*\$40,00.*Pago parcial/);
+  });
+});
 
 describe('FormularioPago — vista previa de las cuotas (D24)', () => {
   it('bajo el monto dice en condicional qué cuotas cubriría', async () => {
@@ -270,5 +316,21 @@ describe('FormularioPago (HU-16)', () => {
     await screen.findByText('La referencia es obligatoria');
     const ids = screen.getByLabelText('Referencia').getAttribute('aria-describedby')?.split(' ');
     expect(ids).toEqual(expect.arrayContaining(['pago-referencia-error', 'pago-referencia-ayuda']));
+  });
+
+  it('llega con la póliza ya elegida cuando se abre desde el detalle de la póliza', async () => {
+    vi.mocked(polizasApi.obtener).mockResolvedValue(POLIZA);
+    cuotas.mockResolvedValue([cuota(1)]);
+    montar(POLIZA_ID);
+    expect(await screen.findByDisplayValue(/POL-2026-0001/)).toBeInTheDocument();
+    await waitFor(() => expect(cuotas).toHaveBeenCalledWith(POLIZA_ID));
+  });
+
+  it('no preselecciona una póliza que no está vigente (RN-01)', async () => {
+    vi.mocked(polizasApi.obtener).mockResolvedValue({ ...POLIZA, estado: 'CANCELADA' } as Poliza);
+    montar(POLIZA_ID);
+    await waitFor(() => expect(polizasApi.obtener).toHaveBeenCalledWith(POLIZA_ID));
+    expect(screen.getByRole('combobox', { name: 'Póliza' })).toHaveValue('');
+    expect(cuotas).not.toHaveBeenCalled();
   });
 });

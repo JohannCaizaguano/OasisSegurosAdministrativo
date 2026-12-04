@@ -1,11 +1,15 @@
 import type { Usuario } from '@oasis/shared';
-import { MoreHorizontal, Plus } from 'lucide-react';
+import { KeyRound, MoreHorizontal, Pencil, Plus, UserCheck, UserX } from 'lucide-react';
 import { useState } from 'react';
 import { toast } from 'sonner';
 
+import { AvisoError, AvisoVacio, EsqueletoTabla } from '@/components/DataState';
 import { EstadoInsignia } from '@/components/EstadoInsignia';
+import { EtiquetaRol } from '@/components/EtiquetaRol';
+import { ListaDatos, type ColumnaLista, type FilaLista } from '@/components/ListaDatos';
+import { Paginacion } from '@/components/Paginacion';
+import { iniciales } from '@/components/layout/cuenta';
 import { Encabezado } from '@/components/layout/Encabezado';
-import { Paginacion, TablaDatos } from '@/components/TablaDatos';
 import {
   AlertDialog,
   AlertDialogAction,
@@ -17,6 +21,7 @@ import {
   AlertDialogTitle,
 } from '@/components/ui/alert-dialog';
 import { Button } from '@/components/ui/button';
+import { Card } from '@/components/ui/card';
 import {
   Dialog,
   DialogContent,
@@ -30,18 +35,10 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from '@/components/ui/table';
+import { haceTiempo } from '@/features/admin/hace-tiempo';
 import { ApiError } from '@/lib/api-client';
 import { useAuthStore } from '@/lib/auth-store';
-import { formatearFecha } from '@/lib/format';
-import { cn } from '@/lib/utils';
+import { formatearSoloFecha } from '@/lib/format';
 
 import { DialogoContrasenaTemporal } from '../components/DialogoContrasenaTemporal';
 import { FormularioUsuario } from '../components/FormularioUsuario';
@@ -76,22 +73,75 @@ const CONFIRMACIONES: Record<
   },
 };
 
-/** El rol no es un estado (DESIGN.md §Administración): rectángulo sin icono, oro sobre la noche para el administrador. */
-function EtiquetaRol({ rol }: { rol: Usuario['rol'] }) {
-  const esAdmin = rol === 'ADMIN';
+const COLUMNAS: ColumnaLista[] = [
+  { clave: 'rol', encabezado: 'Rol', oculta: 'medio' },
+  { clave: 'estado', encabezado: 'Estado' },
+  { clave: 'alta', encabezado: 'Alta', oculta: 'escritorio' },
+  { clave: 'acciones', encabezado: 'Acciones', alineacion: 'derecha' },
+];
+
+interface AccionesProps {
+  usuario: Usuario;
+  esPropia: boolean;
+  alEditar: () => void;
+  alConfirmar: (accion: AccionConfirmada) => void;
+}
+
+/** El lápiz y el menú de cada fila: editar siempre; desactivar y restablecer, solo a los demás. */
+function AccionesUsuario({ usuario, esPropia, alEditar, alConfirmar }: AccionesProps) {
   return (
-    <span
-      className={cn(
-        'inline-flex h-6 items-center rounded-sm px-[9px] text-mini font-bold tracking-[0.04em] whitespace-nowrap',
-        esAdmin ? 'bg-sidebar text-sidebar-primary' : 'bg-secondary text-foreground',
-      )}
-    >
-      {esAdmin ? 'Administrador' : 'Operador'}
-    </span>
+    <div className="flex items-center justify-end gap-1">
+      <Button
+        variant="quiet"
+        size="icon"
+        aria-label={`Editar a ${usuario.nombre}`}
+        onClick={alEditar}
+        className="bg-transparent hover:bg-secondary"
+      >
+        <Pencil aria-hidden="true" />
+      </Button>
+      <DropdownMenu>
+        <DropdownMenuTrigger asChild>
+          <Button
+            variant="quiet"
+            size="icon"
+            aria-label={`Acciones de ${usuario.nombre}`}
+            data-testid={`menu-usuario-${usuario.id}`}
+          >
+            <MoreHorizontal aria-hidden="true" />
+          </Button>
+        </DropdownMenuTrigger>
+        <DropdownMenuContent align="end">
+          <DropdownMenuItem onSelect={alEditar}>
+            <Pencil aria-hidden="true" />
+            Editar
+          </DropdownMenuItem>
+          {!esPropia && (
+            <>
+              {usuario.activo ? (
+                <DropdownMenuItem onSelect={() => alConfirmar('desactivar')}>
+                  <UserX aria-hidden="true" />
+                  Desactivar
+                </DropdownMenuItem>
+              ) : (
+                <DropdownMenuItem onSelect={() => alConfirmar('reactivar')}>
+                  <UserCheck aria-hidden="true" />
+                  Reactivar
+                </DropdownMenuItem>
+              )}
+              <DropdownMenuItem onSelect={() => alConfirmar('restablecer')}>
+                <KeyRound aria-hidden="true" />
+                Restablecer contraseña
+              </DropdownMenuItem>
+            </>
+          )}
+        </DropdownMenuContent>
+      </DropdownMenu>
+    </div>
   );
 }
 
-export function UsuariosPage() {
+export function UsuariosPage({ incrustada = false }: { incrustada?: boolean }) {
   const [pagina, setPagina] = useState(1);
   const [formularioAbierto, setFormularioAbierto] = useState(false);
   const [usuarioEnEdicion, setUsuarioEnEdicion] = useState<Usuario | null>(null);
@@ -144,105 +194,92 @@ export function UsuariosPage() {
 
   const confirmacionActual = confirmacion ? CONFIRMACIONES[confirmacion.accion] : null;
 
+  const botonNuevo = (
+    <Button data-testid="boton-nuevo-usuario" onClick={() => abrirFormulario(null)}>
+      <Plus aria-hidden="true" />
+      Nuevo usuario
+    </Button>
+  );
+
+  const filas: FilaLista[] = usuarios.map((usuario) => ({
+    id: usuario.id,
+    identidad: {
+      avatar: { texto: iniciales(usuario.nombre) },
+      titulo: (
+        <>
+          {usuario.nombre}
+          {esPropia(usuario) ? (
+            <span className="font-normal text-muted-foreground"> · usted</span>
+          ) : null}
+        </>
+      ),
+      tituloTexto: usuario.nombre,
+      apoyo: usuario.email,
+    },
+    // En el teléfono la fila conserva identidad, estado y acción; la antigüedad va en palabras.
+    resumen: <span>Alta {haceTiempo(usuario.createdAt)}</span>,
+    celdas: [
+      <EtiquetaRol rol={usuario.rol} />,
+      <EstadoInsignia dominio="cuenta" estado={usuario.activo ? 'ACTIVA' : 'DESACTIVADA'} />,
+      <span className="grid text-caption text-muted-foreground">
+        <span className="cifra text-foreground">Alta {formatearSoloFecha(usuario.createdAt)}</span>
+        <span>{haceTiempo(usuario.createdAt)}</span>
+      </span>,
+      <AccionesUsuario
+        usuario={usuario}
+        esPropia={esPropia(usuario)}
+        alEditar={() => abrirFormulario(usuario)}
+        alConfirmar={(accion) => setConfirmacion({ usuario, accion })}
+      />,
+    ],
+  }));
+
   return (
     <div className="grid gap-5">
-      <Encabezado
-        titulo="Usuarios"
-        descripcion="Cuentas del personal del bróker: administradores y operadores."
-      >
-        <Button data-testid="boton-nuevo-usuario" onClick={() => abrirFormulario(null)}>
-          <Plus aria-hidden="true" />
-          Nuevo usuario
-        </Button>
-      </Encabezado>
+      {incrustada ? null : (
+        <Encabezado
+          titulo="Usuarios"
+          descripcion="Cuentas del personal del bróker: administradores y operadores."
+        >
+          {botonNuevo}
+        </Encabezado>
+      )}
 
-      <TablaDatos
-        titulo={meta ? `${meta.total} usuarios` : 'Usuarios'}
-        cargando={consulta.isLoading}
-        error={consulta.error}
-        alReintentar={() => void consulta.refetch()}
-        vacio="Sin usuarios del personal"
-        hayDatos={usuarios.length > 0}
-      >
-        <Table>
-          <TableHeader>
-            <TableRow>
-              <TableHead>Nombre</TableHead>
-              <TableHead>Correo</TableHead>
-              <TableHead>Rol</TableHead>
-              <TableHead>Estado</TableHead>
-              <TableHead>Alta</TableHead>
-              <TableHead className="text-right">Acciones</TableHead>
-            </TableRow>
-          </TableHeader>
-          <TableBody>
-            {usuarios.map((usuario) => (
-              <TableRow key={usuario.id}>
-                <TableCell className="font-semibold">{usuario.nombre}</TableCell>
-                <TableCell>{usuario.email}</TableCell>
-                <TableCell>
-                  <EtiquetaRol rol={usuario.rol} />
-                </TableCell>
-                <TableCell>
-                  <EstadoInsignia
-                    dominio="cuenta"
-                    estado={usuario.activo ? 'ACTIVA' : 'DESACTIVADA'}
-                  />
-                </TableCell>
-                <TableCell className="whitespace-nowrap">
-                  {formatearFecha(usuario.createdAt)}
-                </TableCell>
-                <TableCell className="text-right">
-                  <DropdownMenu>
-                    <DropdownMenuTrigger asChild>
-                      <Button
-                        variant="quiet"
-                        size="icon"
-                        aria-label={`Acciones de ${usuario.nombre}`}
-                        data-testid={`menu-usuario-${usuario.id}`}
-                      >
-                        <MoreHorizontal aria-hidden="true" />
-                      </Button>
-                    </DropdownMenuTrigger>
-                    <DropdownMenuContent align="end">
-                      <DropdownMenuItem onSelect={() => abrirFormulario(usuario)}>
-                        Editar
-                      </DropdownMenuItem>
-                      {!esPropia(usuario) && (
-                        <>
-                          {usuario.activo ? (
-                            <DropdownMenuItem
-                              onSelect={() => setConfirmacion({ usuario, accion: 'desactivar' })}
-                            >
-                              Desactivar
-                            </DropdownMenuItem>
-                          ) : (
-                            <DropdownMenuItem
-                              onSelect={() => setConfirmacion({ usuario, accion: 'reactivar' })}
-                            >
-                              Reactivar
-                            </DropdownMenuItem>
-                          )}
-                          <DropdownMenuItem
-                            onSelect={() => setConfirmacion({ usuario, accion: 'restablecer' })}
-                          >
-                            Restablecer contraseña
-                          </DropdownMenuItem>
-                        </>
-                      )}
-                    </DropdownMenuContent>
-                  </DropdownMenu>
-                </TableCell>
-              </TableRow>
-            ))}
-          </TableBody>
-        </Table>
-      </TablaDatos>
+      <Card className="min-w-0">
+        <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-3 p-5 pb-3">
+          <div className="grid gap-0.5">
+            <h2 className="text-title font-bold" aria-live="polite">
+              {meta
+                ? `${meta.total} ${meta.total === 1 ? 'cuenta' : 'cuentas'} del personal`
+                : 'Cuentas del personal'}
+            </h2>
+            <p className="text-caption text-muted-foreground">
+              El correo identifica la cuenta; desactivar cierra sus sesiones sin borrar su
+              historial.
+            </p>
+          </div>
+          {incrustada ? botonNuevo : null}
+        </div>
+        <div className="px-3 pb-3 riel:px-5 riel:pb-4">
+          {consulta.isLoading ? (
+            <EsqueletoTabla />
+          ) : consulta.error ? (
+            <AvisoError error={consulta.error} alReintentar={() => void consulta.refetch()} />
+          ) : filas.length === 0 ? (
+            <AvisoVacio descripcion="Cree la primera cuenta con «Nuevo usuario».">
+              Sin usuarios del personal
+            </AvisoVacio>
+          ) : (
+            <ListaDatos columnas={COLUMNAS} filas={filas} etiqueta="Usuarios del personal" />
+          )}
+        </div>
+      </Card>
 
       {meta && meta.totalPages > 1 && (
         <Paginacion
           pagina={pagina}
-          totalPaginas={meta.totalPages}
+          pageSize={8}
+          total={meta.total}
           cargando={consulta.isFetching}
           alCambiar={setPagina}
         />

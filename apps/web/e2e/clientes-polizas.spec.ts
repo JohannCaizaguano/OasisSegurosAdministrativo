@@ -31,7 +31,7 @@ test('el operador gestiona clientes y pólizas de extremo a extremo', async ({ p
   await iniciarSesion(page, 'operador@oasis.com', 'Operador.Oasis1');
 
   // 1. Crea al cliente y lo busca por identificación.
-  await page.getByRole('link', { name: 'Clientes' }).click();
+  await page.getByRole('link', { name: 'Clientes', exact: true }).click();
   await page.getByTestId('boton-nuevo-cliente').click();
   await expect(page.getByRole('dialog', { name: 'Nuevo cliente' })).toBeVisible();
   await page.getByLabel('Identificación', { exact: true }).fill(cedula);
@@ -82,7 +82,7 @@ test('el operador gestiona clientes y pólizas de extremo a extremo', async ({ p
   await expect(dialogoPoliza).toHaveCount(0);
 
   // 5. Reactiva al cliente y registra una póliza con él.
-  await page.getByRole('link', { name: 'Clientes' }).click();
+  await page.getByRole('link', { name: 'Clientes', exact: true }).click();
   await page.locator('#filtro-estado-clientes').click();
   await page.getByRole('option', { name: 'Desactivados' }).click();
   await buscarCliente();
@@ -104,7 +104,7 @@ test('el operador gestiona clientes y pólizas de extremo a extremo', async ({ p
   ).toBeVisible();
   await page.getByRole('option', { name: new RegExp(`${nombreCompleto}.*${cedula}`) }).click();
   await dialogoPoliza.getByLabel('Aseguradora').click();
-  await page.getByRole('option', { name: 'Aseguradora del Pacífico C.A.' }).click();
+  await page.getByRole('option', { name: 'Aseguradora del Sur' }).click();
   await dialogoPoliza.getByLabel('Ramo').click();
   await page.getByRole('option', { name: 'Vehículos' }).click();
   await dialogoPoliza.getByLabel('Prima total').fill('250.75');

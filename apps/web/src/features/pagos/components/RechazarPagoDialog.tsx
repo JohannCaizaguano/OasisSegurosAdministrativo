@@ -1,5 +1,6 @@
 import type { Pago } from '@oasis/shared';
 import { MOTIVOS_RECHAZO_FRECUENTES } from '@oasis/shared';
+import { Check } from 'lucide-react';
 import { useId, useState } from 'react';
 
 import { Button } from '@/components/ui/button';
@@ -12,6 +13,7 @@ import {
   DialogTitle,
 } from '@/components/ui/dialog';
 import { Label } from '@/components/ui/label';
+import { Textarea } from '@/components/ui/textarea';
 import { cn } from '@/lib/utils';
 
 import { ResumenPago } from './ResumenPago';
@@ -78,12 +80,19 @@ export function RechazarPagoDialog({
                     aria-pressed={elegido}
                     onClick={() => setMotivo(frecuente)}
                     className={cn(
-                      'inline-flex min-h-control items-center rounded-full border px-3.5 text-left text-label transition-colors',
+                      'inline-flex min-h-control items-center gap-1.5 rounded-full border px-3.5 text-left text-label transition-[background-color,border-color,color,transform] duration-150 active:scale-[.97] motion-reduce:active:scale-100',
                       elegido
-                        ? 'border-foreground bg-foreground text-background'
-                        : 'border-input bg-card text-foreground hover:bg-secondary',
+                        ? 'border-foreground bg-foreground text-primary-foreground'
+                        : 'border-input bg-card text-foreground hover:border-foreground hover:bg-secondary',
                     )}
                   >
+                    <Check
+                      aria-hidden="true"
+                      className={cn(
+                        'h-4 shrink-0 transition-[width,margin,opacity,transform] duration-150',
+                        elegido ? 'w-4 scale-100 opacity-100' : '-mr-1.5 w-0 scale-50 opacity-0',
+                      )}
+                    />
                     {frecuente}
                   </button>
                 );
@@ -95,7 +104,7 @@ export function RechazarPagoDialog({
             <Label htmlFor={idMotivo}>
               Motivo del rechazo <span aria-hidden="true">*</span>
             </Label>
-            <textarea
+            <Textarea
               id={idMotivo}
               value={motivo}
               maxLength={MAXIMO}
@@ -103,14 +112,23 @@ export function RechazarPagoDialog({
               required
               aria-describedby={idAyuda}
               onChange={(evento) => setMotivo(evento.target.value)}
-              className="min-h-24 w-full rounded-md border border-input bg-card px-[14px] py-3 text-base text-foreground placeholder:text-muted-foreground focus-visible:border-2 focus-visible:border-foreground focus-visible:px-[13px] focus-visible:py-[11px] focus-visible:shadow-[0_0_0_4px_var(--anillo-campo)] focus-visible:outline-none"
             />
             <p
               id={idAyuda}
               className="flex justify-between gap-3 text-caption text-muted-foreground"
             >
               <span>Entre 5 y 300 caracteres; el cliente lo leerá tal cual.</span>
-              <span className="cifra" aria-live="polite">
+              <span
+                className={cn(
+                  'cifra shrink-0 transition-colors',
+                  recortado.length === 0
+                    ? undefined
+                    : esValido
+                      ? 'font-semibold text-estado-exito'
+                      : 'font-semibold text-estado-aviso',
+                )}
+                aria-live="polite"
+              >
                 {recortado.length}/{MAXIMO}
               </span>
             </p>

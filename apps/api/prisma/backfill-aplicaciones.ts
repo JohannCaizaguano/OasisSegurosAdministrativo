@@ -48,7 +48,11 @@ async function main() {
 
       const resultado = aplicarPagoACuotas(aplicables, monto, hoy);
       await tx.aplicacionPago.createMany({
-        data: resultado.aplicaciones.map((aplicacion) => ({ pagoId: pago.id, ...aplicacion })),
+        data: resultado.aplicaciones.map((aplicacion) => ({
+          pagoId: pago.id,
+          polizaId: pago.polizaId,
+          ...aplicacion,
+        })),
       });
       for (const cuota of resultado.cuotas) {
         await tx.cuota.update({

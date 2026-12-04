@@ -2,56 +2,57 @@
 @import '@fontsource-variable/outfit';
 @import '@fontsource-variable/figtree';
 
-/* Claroscuro (ADR-019). Los valores salen de apps/web/DESIGN.md; nada fuera de aquí usa color literal. */
+/* Claroscuro v2 (ADR-030 y ADR-031). Los valores salen de apps/web/DESIGN.md; nada fuera de aquí usa color literal. */
 :root {
   color-scheme: light;
 
-  --background: #f6f4f0; /* lienzo arena */
-  --foreground: #1a1714; /* tinta noche */
+  --background: #f0efed; /* lienzo hueso, el de la landing */
+  --foreground: #1e1e1e; /* tinta */
   --card: #ffffff; /* papel */
-  --card-foreground: #1a1714;
+  --card-foreground: #1e1e1e;
   --popover: #ffffff;
-  --popover-foreground: #1a1714;
-  --primary: #e2ad5b; /* oro medio; el botón usa --gold-gradient */
-  --primary-foreground: #1a140c; /* tinta sobre oro */
-  --secondary: #efebe4; /* arena hundida */
-  --secondary-foreground: #1a1714;
-  --muted: #efebe4;
-  --muted-foreground: #5e564b; /* tinta tierra */
-  --accent: #efebe4;
-  --accent-foreground: #1a1714;
-  --destructive: #a2332b;
+  --popover-foreground: #1e1e1e;
+  --primary: #1e1e1e; /* botón principal sobre claro: tinta */
+  --primary-foreground: #ffffff;
+  --primary-hover: #3a3631;
+  --secondary: #e6e4e0; /* arena hundida */
+  --secondary-foreground: #1e1e1e;
+  --muted: #e6e4e0;
+  --muted-foreground: #57514a; /* tinta suave */
+  --accent: #e6e4e0;
+  --accent-foreground: #1e1e1e;
+  --destructive: #a1452c; /* ladrillo de la landing */
   --destructive-foreground: #ffffff;
-  --border: #e9e4db; /* hilo */
-  --input: #8c8478; /* borde de campo */
-  --ring: #1a1714;
-  --link: #8a6122; /* café de enlace */
-  --sidebar: #14110d; /* noche del oasis */
-  --sidebar-foreground: #f3ece0; /* luna de arena */
-  --sidebar-muted: #a59985; /* arena tenue */
-  --sidebar-primary: #f0c878; /* oro del oasis */
+  --border: #dedcd8; /* hilo */
+  --input: #8a857d; /* borde de campo */
+  --ring: #1e1e1e;
+  --link: #8a6630; /* tinta dorada de la landing */
+  --sidebar: #1e1e1e; /* noche = negro de tarjeta */
+  --sidebar-foreground: #f0efed; /* luna de arena */
+  --sidebar-muted: #a39b90; /* arena tenue */
+  --sidebar-primary: #e2bf7d; /* dorado de tarjeta */
   --sidebar-primary-foreground: #1a140c;
-  --sidebar-accent: #26201a; /* noche alta */
+  --sidebar-accent: #2c2a27; /* noche alta */
   --alerta-noche: #f3a59d; /* rojo claro sobre la noche (9,6:1): saldo bajo el umbral */
-  --overlay: rgb(20 17 13 / 0.55);
-  --anillo-campo: rgb(226 173 91 / 0.38);
+  --overlay: rgb(30 30 30 / 0.5);
+  --anillo-campo: rgb(138 102 48 / 0.32);
 
-  --gold-gradient: linear-gradient(135deg, #f6d592 0%, #e2ad5b 55%, #c98f3e 100%);
-  --night-glow: radial-gradient(120% 130% at 0% 0%, rgb(240 200 120 / 0.22), transparent 60%);
+  --gold-gradient: linear-gradient(90deg, #c39a55 0%, #efd395 50%, #c39a55 100%);
+  --night-glow: radial-gradient(120% 130% at 0% 0%, rgb(226 191 125 / 0.2), transparent 60%);
 
   /* Velos de la bienvenida (DESIGN.md §Bienvenida): vertical sobre la foto y radial tras el texto. */
   --velo-foto: linear-gradient(
     180deg,
-    rgb(15 13 10 / 0.7) 0%,
-    rgb(15 13 10 / 0.38) 42%,
-    rgb(15 13 10 / 0.12) 68%,
-    rgb(15 13 10 / 0.4) 100%
+    rgb(30 30 30 / 0.7) 0%,
+    rgb(30 30 30 / 0.38) 42%,
+    rgb(30 30 30 / 0.12) 68%,
+    rgb(30 30 30 / 0.4) 100%
   );
   --velo-texto: radial-gradient(
     closest-side,
-    rgb(15 13 10 / 0.82),
-    rgb(15 13 10 / 0.62) 65%,
-    rgb(15 13 10 / 0)
+    rgb(30 30 30 / 0.82),
+    rgb(30 30 30 / 0.62) 65%,
+    rgb(30 30 30 / 0)
   );
   --sombra-texto-foto: 0 2px 18px rgb(0 0 0 / 0.45);
   --sombra-isologo: drop-shadow(0 6px 24px rgb(0 0 0 / 0.5));
@@ -62,10 +63,10 @@
   --estado-proceso-fondo: #e6f0f7;
   --estado-aviso: #8c4f0a;
   --estado-aviso-fondo: #fcefd9;
-  --estado-error: #a2332b;
+  --estado-error: #a1452c;
   --estado-error-fondo: #fbe8e4;
-  --estado-neutro: #5e564b;
-  --estado-neutro-fondo: #efebe4;
+  --estado-neutro: #57514a;
+  --estado-neutro-fondo: #e6e4e0;
 
   --control-h: 44px;
   --input-h: 48px;
@@ -110,12 +111,13 @@
   --radius-lg: 12px;
   --radius-xl: 16px;
 
-  --shadow-sm: 0 0 0 1px #ebe6dd, 0 4px 16px rgb(26 23 20 / 0.05); /* tarjeta */
-  --shadow-md: 0 24px 60px rgb(20 17 13 / 0.28); /* flotante: menús y listas */
-  --shadow-lg: 0 24px 60px rgb(20 17 13 / 0.28); /* flotante: diálogos */
-  --shadow-noche: inset 0 0 0 1px rgb(240 200 120 / 0.25), 0 10px 28px rgb(20 17 13 / 0.18);
+  --shadow-sm: 0 0 0 1px #e0deda, 0 4px 16px rgb(30 30 30 / 0.05); /* tarjeta */
+  --shadow-md: 0 24px 60px rgb(30 30 30 / 0.28); /* flotante: menús y listas */
+  --shadow-lg: 0 24px 60px rgb(30 30 30 / 0.28); /* flotante: diálogos */
+  --shadow-elevada: 0 0 0 1px #d6d3ce, 0 14px 32px rgb(30 30 30 / 0.1); /* tarjeta bajo el cursor */
+  --shadow-noche-elevada: inset 0 0 0 1px rgb(226 191 125 / 0.4), 0 16px 36px rgb(30 30 30 / 0.26);
+  --shadow-noche: inset 0 0 0 1px rgb(226 191 125 / 0.26), 0 10px 28px rgb(30 30 30 / 0.18);
   --shadow-oro: inset 0 1px 0 rgb(255 255 255 / 0.4), 0 2px 6px rgb(26 20 12 / 0.16);
-  --shadow-oro-login: inset 0 1px 0 rgb(255 255 255 / 0.45), 0 4px 14px rgb(26 20 12 / 0.16);
 
   --ease-out-fuerte: cubic-bezier(0.23, 1, 0.32, 1);
   --ease-cajon: cubic-bezier(0.32, 0.72, 0, 1);
@@ -130,6 +132,96 @@
   --animate-panel: fade-up 0.4s var(--ease-cajon) both;
   --animate-aviso: fade-up 0.3s var(--ease-cajon) both;
   --animate-velo: fade 0.2s ease both;
+  --animate-velo-sale: fade-sale 0.15s ease-in both;
+  /* Superposiciones (DESIGN.md §Movimiento): entran con escala .96 desde su origen y salen más
+     rápido de lo que entran. Radix espera a `animationend` antes de desmontar. */
+  --animate-menu: escala-entra 0.18s var(--ease-out-fuerte) both;
+  --animate-menu-sale: escala-sale 0.12s ease-in both;
+  --animate-dialogo: escala-entra 0.25s var(--ease-cajon) both;
+  --animate-dialogo-sale: escala-sale 0.15s ease-in both;
+  --animate-hoja-abajo: hoja-sube 0.32s var(--ease-cajon) both;
+  --animate-hoja-abajo-sale: hoja-baja 0.2s ease-in both;
+  --animate-hoja-izquierda: hoja-izquierda 0.3s var(--ease-cajon) both;
+  --animate-hoja-izquierda-sale: hoja-izquierda-sale 0.18s ease-in both;
+  --animate-hoja-derecha: hoja-derecha 0.3s var(--ease-cajon) both;
+  --animate-hoja-derecha-sale: hoja-derecha-sale 0.18s ease-in both;
+  /* Datos que crecen desde su base al cargar (barras y avance), una sola vez. */
+  --animate-crecer-y: crecer-y 0.7s var(--ease-cajon) both;
+  --animate-crecer-x: crecer-x 0.8s var(--ease-cajon) both;
+
+  --animate-brillo: brillo 1.6s ease-in-out infinite;
+  --animate-pulso-breve: pulso 2s cubic-bezier(0.4, 0, 0.6, 1) 3;
+  @keyframes pulso {
+    50% {
+      opacity: 0.5;
+    }
+  }
+  /* El brillo de carga se desplaza con `transform`: mover el fondo repintaría en cada cuadro. */
+  @keyframes brillo {
+    from {
+      transform: translateX(-100%);
+    }
+    to {
+      transform: translateX(100%);
+    }
+  }
+  @keyframes fade-sale {
+    to {
+      opacity: 0;
+    }
+  }
+  @keyframes escala-entra {
+    from {
+      opacity: 0;
+      transform: scale(0.96);
+    }
+  }
+  @keyframes escala-sale {
+    to {
+      opacity: 0;
+      transform: scale(0.97);
+    }
+  }
+  @keyframes hoja-sube {
+    from {
+      transform: translateY(100%);
+    }
+  }
+  @keyframes hoja-baja {
+    to {
+      transform: translateY(100%);
+    }
+  }
+  @keyframes hoja-izquierda {
+    from {
+      transform: translateX(-100%);
+    }
+  }
+  @keyframes hoja-izquierda-sale {
+    to {
+      transform: translateX(-100%);
+    }
+  }
+  @keyframes hoja-derecha {
+    from {
+      transform: translateX(100%);
+    }
+  }
+  @keyframes hoja-derecha-sale {
+    to {
+      transform: translateX(100%);
+    }
+  }
+  @keyframes crecer-y {
+    from {
+      transform: scaleY(0);
+    }
+  }
+  @keyframes crecer-x {
+    from {
+      transform: scaleX(0);
+    }
+  }
 
   @keyframes pop {
     from {
@@ -170,6 +262,7 @@
   --color-popover-foreground: var(--popover-foreground);
   --color-primary: var(--primary);
   --color-primary-foreground: var(--primary-foreground);
+  --color-primary-hover: var(--primary-hover);
   --color-secondary: var(--secondary);
   --color-secondary-foreground: var(--secondary-foreground);
   --color-muted: var(--muted);
@@ -207,6 +300,98 @@
   --spacing-riel: 92px;
 }
 
+/*
+ * Vocabulario de interacción compartido (DESIGN.md §Motion). Toda tarjeta o fila que lleva a algo
+ * responde igual en toda la app: se levanta 2 px con la sombra elevada, y baja al presionar.
+ */
+@utility tarjeta-interactiva {
+  position: relative;
+  transition-property: transform, background-color;
+  transition-duration: 200ms;
+  transition-timing-function: var(--ease-out-fuerte);
+  /*
+   * La sombra elevada vive en una capa propia que solo cambia de opacidad: animar `box-shadow`
+   * repinta la tarjeta en cada cuadro; la opacidad la compone la GPU.
+   */
+  &::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    box-shadow: var(--shadow-elevada);
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 200ms var(--ease-out-fuerte);
+  }
+  @media (hover: hover) {
+    &:hover {
+      transform: translateY(-2px);
+    }
+    &:hover::after {
+      opacity: 1;
+    }
+  }
+  &:active {
+    transform: translateY(0) scale(0.99);
+    transition-duration: 100ms;
+  }
+}
+
+/* Variante para los paneles de noche: el filo dorado se aviva al pasar el cursor. */
+@utility tarjeta-interactiva-noche {
+  position: relative;
+  transition-property: transform;
+  transition-duration: 200ms;
+  transition-timing-function: var(--ease-out-fuerte);
+  &::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    box-shadow: var(--shadow-noche-elevada);
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 200ms var(--ease-out-fuerte);
+  }
+  @media (hover: hover) {
+    &:hover {
+      transform: translateY(-2px);
+    }
+    &:hover::after {
+      opacity: 1;
+    }
+  }
+  &:active {
+    transform: translateY(0) scale(0.99);
+    transition-duration: 100ms;
+  }
+}
+
+/* Fila de lista o de tabla: el hueso del lienzo sobre el papel, sin moverse. */
+@utility fila-interactiva {
+  transition-property: background-color;
+  transition-duration: 150ms;
+  transition-timing-function: var(--ease-out-fuerte);
+  @media (hover: hover) {
+    &:hover {
+      background-color: var(--background);
+    }
+  }
+}
+
+/* Entradas escalonadas: el índice va en `--i` (style={{ '--i': n }}); 40 ms por paso, tope de 8. */
+@utility escalonado {
+  animation-delay: calc(min(var(--i, 0), 8) * 40ms);
+}
+
+/* Desplazamiento horizontal sin barra visible (franjas de cifras y pestañas en el teléfono). */
+@utility sin-barra {
+  scrollbar-width: none;
+  &::-webkit-scrollbar {
+    display: none;
+  }
+}
+
 /* Montos, fechas y códigos con cifras tabulares (The Tabular Money Rule). */
 @utility cifra {
   font-family: var(--font-heading);
@@ -222,6 +407,57 @@
     caret-color: var(--foreground);
     accent-color: var(--foreground);
     scrollbar-color: var(--sidebar-muted) transparent;
+    /* En el teléfono la respuesta al toque la dan los estados propios, no el destello gris. */
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  a,
+  button,
+  [role='button'],
+  summary {
+    touch-action: manipulation;
+  }
+
+  /*
+   * Todo lo que se pulsa muestra la mano (el preflight de Tailwind v4 deja `default` en los
+   * botones) y no ofrece seleccionar su texto; lo deshabilitado, la señal de prohibido.
+   */
+  button,
+  [role='button'],
+  [role='tab'],
+  [role='option'],
+  [role='menuitem'],
+  [role='menuitemradio'],
+  [role='menuitemcheckbox'],
+  [role='switch'],
+  [role='checkbox'],
+  [role='radio'],
+  [role='combobox']:not(input),
+  summary,
+  select,
+  label:has(> input[type='checkbox'], > input[type='radio']),
+  input[type='checkbox'],
+  input[type='radio'],
+  input[type='file'],
+  input::-webkit-calendar-picker-indicator {
+    cursor: pointer;
+  }
+
+  button,
+  [role='button'],
+  [role='tab'],
+  [role='menuitem'],
+  [role='option'],
+  summary {
+    user-select: none;
+  }
+
+  :is(button, [role='button'], [role='tab'], [role='option'], [role='menuitem'], select, input):is(
+    :disabled,
+    [aria-disabled='true'],
+    [data-disabled]
+  ) {
+    cursor: not-allowed;
   }
 
   body {
@@ -288,10 +524,60 @@
     }
   }
 
-  @media (width < 760px) {
-    html:has([data-barra='riel']) {
-      scroll-padding-top: 81px; /* barra superior de 73 px + 8 de aire */
+  /* Teléfono: cabecera compacta arriba (56 px) y barra del personal abajo (4 rem + área segura). */
+  html:has([data-cabecera='personal']) {
+    scroll-padding-top: calc(3.5rem + 8px);
+  }
+
+  html:has([data-barra='personal']) {
+    scroll-padding-bottom: calc(4rem + env(safe-area-inset-bottom) + 8px);
+  }
+
+  /* Desde 760 px la cabecera del personal mide 64 px y la barra inferior no existe. */
+  @media (width >= 760px) {
+    html:has([data-cabecera='personal']) {
+      scroll-padding-top: calc(4rem + 8px);
     }
+
+    html:has([data-barra='personal']) {
+      scroll-padding-bottom: 0;
+    }
+  }
+}
+
+/*
+ * Transición de vista entre páginas (View Transitions nativas; los enlaces llevan `viewTransition`).
+ * Solo el contenido cambia: la navegación tiene nombre propio y se muestra en vivo, sin fundido, para
+ * que el indicador del ítem activo (transición CSS, detrás del texto) se vea deslizarse.
+ */
+::view-transition-old(root) {
+  animation: 0.12s ease-in both fade-sale;
+}
+
+::view-transition-new(root) {
+  animation: 0.3s var(--ease-cajon) both vista-entra;
+}
+
+::view-transition-old(riel),
+::view-transition-old(cabecera),
+::view-transition-old(barra-personal),
+::view-transition-old(barra-portal),
+::view-transition-old(cabecera-portal) {
+  display: none;
+}
+
+::view-transition-new(riel),
+::view-transition-new(cabecera),
+::view-transition-new(barra-personal),
+::view-transition-new(barra-portal),
+::view-transition-new(cabecera-portal) {
+  animation: none;
+}
+
+@keyframes vista-entra {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
   }
 }
 
@@ -341,7 +627,33 @@
   .animate-vista,
   .animate-fila,
   .animate-panel,
-  .animate-aviso {
+  .animate-aviso,
+  .animate-menu,
+  .animate-dialogo,
+  .animate-hoja-abajo,
+  .animate-hoja-izquierda,
+  .animate-hoja-derecha,
+  .animate-crecer-y,
+  .animate-crecer-x {
     animation-name: fade !important;
+  }
+
+  .tarjeta-interactiva:hover,
+  .tarjeta-interactiva-noche:hover,
+  .tarjeta-interactiva:active,
+  .tarjeta-interactiva-noche:active {
+    transform: none !important;
+  }
+
+  .animate-menu-sale,
+  .animate-dialogo-sale,
+  .animate-hoja-abajo-sale,
+  .animate-hoja-izquierda-sale,
+  .animate-hoja-derecha-sale {
+    animation-name: fade-sale !important;
+  }
+
+  ::view-transition-new(root) {
+    animation-name: fade;
   }
 }
