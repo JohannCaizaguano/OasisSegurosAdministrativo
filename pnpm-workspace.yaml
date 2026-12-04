@@ -45,11 +45,15 @@ auditConfig:
     - GHSA-3f6p-5ww8-9rcr
     # deepmerge-ts 8 es un salto mayor dentro de @prisma/config (CLI); se espera a Prisma.
     - GHSA-ggr8-5vv4-36mx
+    # cross-spawn (argon2 > cross-env): solo afecta a archivos .bat en Windows; el API corre en
+    # Linux. 7.1.0 salió el 28/11/2026: se retira desde el 12/12/2026 con el override.
+    - GHSA-ghv9-86vm-4v8m
 
 # Avisos altos de `pnpm audit` corregidos con versiones publicadas hace más de dos semanas
 # (D26 d, revisión del 22/11/2026): body-parser y multer llegan por Express/NestJS y `effect`
-# por @prisma/config y @hookform/resolvers.
+# por @prisma/config y @hookform/resolvers. ws (viem > isows) en la revisión del 03/12/2026.
 overrides:
   body-parser: 2.4.0
   multer: 2.5.0
   effect: 3.22.4
+  'ws@>=8.0.0 <8.23.0': 8.23.0
