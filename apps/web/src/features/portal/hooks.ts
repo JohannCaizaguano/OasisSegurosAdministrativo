@@ -2,10 +2,11 @@ import { useQuery } from '@tanstack/react-query';
 
 import { portalApi } from './api';
 
-export function useMisPolizasPortal() {
+export function useMisPolizasPortal(pagina: number) {
   return useQuery({
-    queryKey: ['portal', 'polizas'],
-    queryFn: () => portalApi.polizas(),
+    queryKey: ['portal', 'polizas', pagina],
+    queryFn: () => portalApi.polizas(pagina),
+    placeholderData: (anterior) => anterior,
   });
 }
 

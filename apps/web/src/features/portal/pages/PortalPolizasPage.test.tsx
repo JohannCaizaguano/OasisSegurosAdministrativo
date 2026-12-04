@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { cleanup, render, screen } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -64,5 +64,18 @@ describe('PortalPolizasPage', () => {
       'href',
       '/portal/polizas/11111111-1111-4111-8111-111111111111',
     );
+  });
+
+  it('pide la primera página de ocho y pagina en el servidor', async () => {
+    vi.mocked(portalApi.polizas).mockResolvedValue({
+      data: [polizaPortal()],
+      meta: { page: 1, pageSize: 8, total: 12, totalPages: 2 },
+    });
+    montar();
+
+    expect(await screen.findByText(/Mostrando/)).toHaveTextContent('Mostrando 1–8 de 12');
+    expect(portalApi.polizas).toHaveBeenCalledWith(1);
+    fireEvent.click(screen.getByRole('button', { name: 'Página siguiente' }));
+    await vi.waitFor(() => expect(portalApi.polizas).toHaveBeenCalledWith(2));
   });
 });

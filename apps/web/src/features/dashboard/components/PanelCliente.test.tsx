@@ -255,4 +255,31 @@ describe('PanelCliente (HU-19)', () => {
     expect(await screen.findByText('Sin conexión')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /Reintentar/ })).toBeInTheDocument();
   });
+
+  it('el inicio muestra tres pólizas, la de mora primero, y enlaza a todas', async () => {
+    const base = indicadores().polizas[0];
+    const polizas = Array.from({ length: 5 }, (_, i) => ({
+      ...base,
+      id: `poliza-${i}`,
+      numero: `POL-000${i}`,
+      enMora: i === 4,
+    }));
+    vi.mocked(dashboardApi.misIndicadores).mockResolvedValue({ ...indicadores(), polizas });
+    montar();
+
+    const lista = await screen.findByRole('list', { name: 'Pólizas destacadas' });
+    const tarjetas = within(lista).getAllByRole('button', { name: /Vida/ });
+    expect(tarjetas).toHaveLength(3);
+    expect(tarjetas[0]).toHaveTextContent('POL-0004');
+    expect(screen.getByRole('link', { name: 'Ver todas mis pólizas (5)' })).toHaveAttribute(
+      'href',
+      '/portal/polizas',
+    );
+  });
+
+  it('con tres pólizas o menos no ofrece el enlace a todas', async () => {
+    montar();
+    await screen.findByRole('list', { name: 'Pólizas destacadas' });
+    expect(screen.queryByRole('link', { name: /Ver todas mis pólizas/ })).not.toBeInTheDocument();
+  });
 });

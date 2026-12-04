@@ -1,12 +1,14 @@
 import type { PagoCliente } from '@oasis/shared';
 import { ShieldCheck } from 'lucide-react';
 import type { ReactNode } from 'react';
+import { Link } from 'react-router-dom';
 
 import { AvisoError, AvisoVacio } from '@/components/DataState';
+import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
 
 import { useMisIndicadores, useMisPagos } from '../hooks';
-import { urgenteDe } from '../portal-cliente';
+import { polizasDestacadas, POLIZAS_EN_INICIO, urgenteDe } from '../portal-cliente';
 import { HeroePortal } from './HeroePortal';
 import { HistorialPagos, PagoEnCurso } from './HistorialPagos';
 import { ResumenPortal } from './ResumenPortal';
@@ -172,11 +174,20 @@ export function PanelCliente() {
               </AvisoVacio>
             </Vacio>
           ) : (
-            <ul className="m-0 grid list-none gap-3 p-0">
-              {polizas.map((poliza, indice) => (
-                <TarjetaPolizaCliente key={poliza.id} poliza={poliza} indice={indice} />
-              ))}
-            </ul>
+            <>
+              <ul aria-label="Pólizas destacadas" className="m-0 grid list-none gap-3 p-0">
+                {polizasDestacadas(polizas).map((poliza, indice) => (
+                  <TarjetaPolizaCliente key={poliza.id} poliza={poliza} indice={indice} />
+                ))}
+              </ul>
+              {polizas.length > POLIZAS_EN_INICIO ? (
+                <Button asChild variant="secondary" className="justify-self-start">
+                  <Link viewTransition to="/portal/polizas">
+                    Ver todas mis pólizas ({polizas.length})
+                  </Link>
+                </Button>
+              ) : null}
+            </>
           )}
         </section>
 

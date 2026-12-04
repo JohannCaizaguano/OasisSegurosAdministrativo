@@ -1,16 +1,22 @@
 import { ShieldCheck } from 'lucide-react';
+import { useState } from 'react';
 
 import { AvisoError, AvisoVacio } from '@/components/DataState';
 import { Encabezado } from '@/components/layout/Encabezado';
+import { Paginacion } from '@/components/Paginacion';
 import { Skeleton } from '@/components/ui/skeleton';
 
 import { TarjetaPolizaPortal } from '../components/TarjetaPolizaPortal';
 import { useMisPolizasPortal } from '../hooks';
 
+const PAGE_SIZE = 8;
+
 /** `/portal/polizas`: la cartera del cliente, una tarjeta por póliza. */
 export function PortalPolizasPage() {
-  const consulta = useMisPolizasPortal();
+  const [pagina, setPagina] = useState(1);
+  const consulta = useMisPolizasPortal(pagina);
   const polizas = consulta.data?.data ?? [];
+  const total = consulta.data?.meta.total ?? 0;
 
   return (
     <div className="grid gap-5">
@@ -34,11 +40,20 @@ export function PortalPolizasPage() {
           Aún no tiene pólizas registradas
         </AvisoVacio>
       ) : (
-        <ul aria-label="Mis pólizas" className="m-0 grid list-none gap-3 p-0">
-          {polizas.map((poliza) => (
-            <TarjetaPolizaPortal key={poliza.id} poliza={poliza} />
-          ))}
-        </ul>
+        <div className="grid gap-4">
+          <ul aria-label="Mis pólizas" className="m-0 grid list-none gap-3 p-0">
+            {polizas.map((poliza) => (
+              <TarjetaPolizaPortal key={poliza.id} poliza={poliza} />
+            ))}
+          </ul>
+          <Paginacion
+            pagina={pagina}
+            pageSize={PAGE_SIZE}
+            total={total}
+            cargando={consulta.isFetching}
+            alCambiar={setPagina}
+          />
+        </div>
       )}
     </div>
   );

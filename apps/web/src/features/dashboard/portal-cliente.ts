@@ -142,3 +142,13 @@ export function agruparPorMes<T extends Pick<PagoCliente, 'fechaPago'>>(pagos: T
   }
   return grupos;
 }
+
+export const POLIZAS_EN_INICIO = 3;
+
+/** Las pólizas que el inicio muestra: primero las que están en mora, sin perder el orden del API. */
+export function polizasDestacadas<T extends { enMora: boolean }>(polizas: T[]): T[] {
+  return [...polizas.filter((p) => p.enMora), ...polizas.filter((p) => !p.enMora)].slice(
+    0,
+    POLIZAS_EN_INICIO,
+  );
+}
