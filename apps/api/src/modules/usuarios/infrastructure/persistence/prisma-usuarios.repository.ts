@@ -80,11 +80,15 @@ export class PrismaUsuariosRepository implements UsuariosRepositoryPort {
           motivo: 'CUENTA_EXISTENTE',
         });
       }
-      if (campos.length > 0) {
+      if (campos.some((campo) => campo.includes('email'))) {
         throw new ConflictoError('Ya existe un usuario con ese correo', {
           campo: 'email',
           motivo: 'EMAIL_DUPLICADO',
         });
+      }
+      // P2002 sin índice identificable: sigue siendo un conflicto, nunca un 500.
+      if (esConflictoUnico(error)) {
+        throw new ConflictoError('La cuenta ya existe');
       }
       throw error;
     }

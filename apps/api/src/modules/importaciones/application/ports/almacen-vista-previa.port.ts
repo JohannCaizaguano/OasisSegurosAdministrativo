@@ -44,5 +44,9 @@ export interface AlmacenVistaPreviaPort {
   guardar(id: string, vista: VistaPreviaGuardada): Promise<void>;
   /** `null` si la llave venció, no existe o su contenido no es una vista previa válida. */
   leer(id: string): Promise<VistaPreviaGuardada | null>;
-  borrar(id: string): Promise<void>;
+  /**
+   * Lee y borra la vista en una sola operación atómica: solo un llamador la obtiene. `null` si ya
+   * no existe o no es válida.
+   */
+  tomar(id: string): Promise<VistaPreviaGuardada | null>;
 }

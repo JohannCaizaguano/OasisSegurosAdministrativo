@@ -10,12 +10,12 @@ export const COLA_NOTIFICACIONES = 'notificaciones';
 export const JOB_ENVIAR_CORREO = 'enviar-correo';
 
 /**
- * D14: 5 intentos con espera exponencial desde 30 s; el job completado se elimina (lleva la
- * contraseña temporal de HU-05) y el fallido se conserva 7 días para diagnóstico.
+ * D14: 5 intentos con espera exponencial desde 30 s. El job lleva la contraseña temporal de HU-05
+ * en claro, así que se elimina completado o fallido; el diagnóstico queda en el log del procesador.
  */
 export const OPCIONES_JOBS_NOTIFICACION = {
   attempts: 5,
   backoff: { type: 'exponential' as const, delay: 30_000 },
   removeOnComplete: true,
-  removeOnFail: { age: 7 * 24 * 60 * 60 },
+  removeOnFail: true,
 };

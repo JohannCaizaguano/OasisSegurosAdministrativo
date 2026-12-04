@@ -3,7 +3,7 @@ import { CalendarDays, Search } from 'lucide-react';
 import { useState } from 'react';
 import { useLocation } from 'react-router-dom';
 
-import isologo from '@/assets/isologo-oasis.png';
+import isologo from '@/assets/isologo-oasis.webp';
 import { BuscadorGlobal } from '@/components/BuscadorGlobal';
 import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog';
 

@@ -90,4 +90,6 @@ export interface RecibosRepositoryPort {
    */
   listarPendientes(antesDe: Date): Promise<Recibo[]>;
   contarPendientes(): Promise<number>;
+  /** Anulados en la base (con `motivoHash`) entre dos fechas, para confirmar su anulación en cadena. */
+  listarAnulacionesPorConfirmar(desde: Date, hasta: Date): Promise<Recibo[]>;
 }

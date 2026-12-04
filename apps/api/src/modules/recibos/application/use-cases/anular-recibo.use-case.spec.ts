@@ -38,7 +38,7 @@ function recibo(cambios: Partial<PropsRecibo> = {}): Recibo {
   });
 }
 
-function crear(encontrado: Recibo | null) {
+function crear(encontrado: Recibo | null, falloCola?: Error) {
   const guardarAnulacion = jest.fn(async () =>
     recibo({ estado: 'ANULADO', motivoAnulacion: MOTIVO, motivoHash: MOTIVO_HASH }),
   );
@@ -46,14 +46,17 @@ function crear(encontrado: Recibo | null) {
     buscarPorId: jest.fn().mockResolvedValue(encontrado),
     anular: guardarAnulacion,
   } as unknown as RecibosRepositoryPort;
-  const encolarAnulacion = jest.fn().mockResolvedValue(undefined);
+  const encolarAnulacion = falloCola
+    ? jest.fn().mockRejectedValue(falloCola)
+    : jest.fn().mockResolvedValue(undefined);
   const cola = { encolarAnulacion } as unknown as ColaAnclajePort;
   const hasher = {
     hashRecibo: jest.fn(),
     hashTexto: jest.fn(() => MOTIVO_HASH),
   } as unknown as HasherRecibosPort;
-  const caso = new AnularReciboUseCase(repo, cola, hasher, reloj);
-  return { caso, guardarAnulacion, encolarAnulacion, hasher };
+  const registro = { info: jest.fn(), warn: jest.fn(), error: jest.fn() };
+  const caso = new AnularReciboUseCase(repo, cola, hasher, reloj, registro);
+  return { caso, guardarAnulacion, encolarAnulacion, hasher, registro };
 }
 
 describe('AnularReciboUseCase (HU-27, D17 y D18)', () => {
@@ -85,6 +88,18 @@ describe('AnularReciboUseCase (HU-27, D17 y D18)', () => {
     expect(encolarAnulacion).toHaveBeenCalledWith(RECIBO_ID, MOTIVO_HASH);
     expect(guardarAnulacion.mock.invocationCallOrder[0]).toBeLessThan(
       encolarAnulacion.mock.invocationCallOrder[0],
+    );
+  });
+
+  it('si la cola falla tras el commit, responde igual y deja un warn para el barrido', async () => {
+    const { caso, registro } = crear(recibo(), new Error('redis caído'));
+
+    const anulado = await caso.ejecutar(RECIBO_ID, datos);
+
+    expect(anulado.estado).toBe('ANULADO');
+    expect(registro.warn).toHaveBeenCalledWith(
+      expect.objectContaining({ reciboId: RECIBO_ID }),
+      expect.any(String),
     );
   });
 

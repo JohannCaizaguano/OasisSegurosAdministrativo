@@ -80,6 +80,8 @@ export function refrescarToken(): Promise<string | null> {
     )
       .then(async (respuesta) => {
         if (!respuesta.ok) {
+          // Sin leer el cuerpo, el navegador deja la respuesta abierta.
+          await respuesta.body?.cancel();
           return null;
         }
         const datos = (await respuesta.json()) as LoginResponse;

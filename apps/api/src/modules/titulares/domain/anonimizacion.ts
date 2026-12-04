@@ -15,6 +15,10 @@ export function identificacionAnonima(semilla: string): string {
   return `ANON-${semilla.replace(/-/g, '').slice(0, 8).toLowerCase()}`;
 }
 
+export function esIdentificacionAnonima(identificacion: string): boolean {
+  return identificacion.startsWith('ANON-');
+}
+
 export function correoAnonimizado(clienteId: string): string {
   return `anonimizado+${clienteId}@${DOMINIO_ANONIMIZADO}`;
 }

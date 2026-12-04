@@ -2,7 +2,7 @@ import { ETIQUETAS_METODO_PAGO, type ReciboImprimible as Recibo } from '@oasis/s
 import { QRCodeSVG } from 'qrcode.react';
 import type { ReactNode } from 'react';
 
-import isologo from '@/assets/isologo-oasis.png';
+import isologo from '@/assets/isologo-oasis.webp';
 import { EstadoInsignia } from '@/components/EstadoInsignia';
 import { formatearFecha, formatearMoneda } from '@/lib/format';
 

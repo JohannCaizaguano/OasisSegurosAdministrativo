@@ -1,4 +1,5 @@
 import type { ClockPort } from '../../../../shared-kernel/clock.port';
+import type { RegistroAplicacion } from '../../../../shared-kernel/registro';
 import { NoEncontradoError } from '../../../../shared-kernel/domain-error';
 import type { Recibo } from '../../domain/recibo';
 import { reciboNoAnclado, reciboYaAnulado } from '../../domain/errores';
@@ -22,6 +23,7 @@ export class AnularReciboUseCase {
     private readonly cola: ColaAnclajePort,
     private readonly hasher: HasherRecibosPort,
     private readonly clock: ClockPort,
+    private readonly registro: RegistroAplicacion,
   ) {}
 
   async ejecutar(reciboId: string, datos: DatosAnulacion): Promise<Recibo> {
@@ -52,9 +54,16 @@ export class AnularReciboUseCase {
       anuladoEn,
     });
 
-    // Fuera de la transacción: un fallo de la cola no deshace la anulación y el barrido o el
-    // reintento manual pueden reencolarla.
-    await this.cola.encolarAnulacion(guardado.id, motivoHash);
+    // Fuera de la transacción: un fallo de la cola no deshace la anulación y el barrido
+    // la reencola (`ReencolarPendientesUseCase`).
+    try {
+      await this.cola.encolarAnulacion(guardado.id, motivoHash);
+    } catch (error: unknown) {
+      this.registro.warn(
+        { err: error, reciboId: guardado.id },
+        'No se pudo encolar la anulación en cadena; el barrido la reintentará',
+      );
+    }
     return guardado;
   }
 }

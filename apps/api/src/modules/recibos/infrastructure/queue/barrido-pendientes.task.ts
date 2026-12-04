@@ -40,7 +40,7 @@ export class BarridoPendientesTask {
         { red: String(this.cadena.chainId) },
         resultado.pendientes,
       );
-      if (resultado.reencolados > 0) {
+      if (resultado.reencolados > 0 || resultado.anulaciones > 0) {
         this.logger.info(resultado, 'Barrido de recibos pendientes');
       }
     } catch (error) {

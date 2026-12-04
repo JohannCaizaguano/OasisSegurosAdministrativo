@@ -8,10 +8,8 @@ import {
 } from 'react-router-dom';
 import { House, ShieldCheck } from 'lucide-react';
 
-import { AppLayout } from '@/components/layout/AppLayout';
 import { Button } from '@/components/ui/button';
 import { LoginPage } from '@/features/auth/pages/LoginPage';
-import { DashboardPage } from '@/features/dashboard/pages/DashboardPage';
 import { useAuthStore } from '@/lib/auth-store';
 
 import { RutaProtegida } from './Guards';
@@ -79,9 +77,17 @@ export const rutas: RouteObject[] = [
           })),
       },
       {
-        element: <AppLayout />,
+        // El ingreso solo descarga el login: el layout y el inicio llegan tras autenticarse.
+        lazy: () =>
+          import('@/components/layout/AppLayout').then((m) => ({ Component: m.AppLayout })),
         children: [
-          { path: '/', element: <DashboardPage /> },
+          {
+            path: '/',
+            lazy: () =>
+              import('@/features/dashboard/pages/DashboardPage').then((m) => ({
+                Component: m.DashboardPage,
+              })),
+          },
           {
             // HU-28 (D3): el cliente verifica sus propios recibos; el API decide qué ve.
             element: <RutaProtegida roles={['ADMIN', 'OPERADOR', 'CLIENTE']} />,

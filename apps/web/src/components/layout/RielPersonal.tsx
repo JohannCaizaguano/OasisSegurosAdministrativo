@@ -15,7 +15,7 @@ import {
 import { useCallback, useLayoutEffect, useRef, type CSSProperties } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 
-import isologo from '@/assets/isologo-oasis.png';
+import isologo from '@/assets/isologo-oasis.webp';
 import { usePagosPorValidar } from '@/features/pagos/hooks';
 import { cn } from '@/lib/utils';
 

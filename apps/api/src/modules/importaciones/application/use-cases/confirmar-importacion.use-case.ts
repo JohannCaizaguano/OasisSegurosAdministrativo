@@ -16,9 +16,16 @@ export class ConfirmarImportacionUseCase {
   ) {}
 
   async ejecutar(id: string, usuarioId: string): Promise<ResumenImportacion> {
-    const vista = await this.almacen.leer(id);
-    // Un usuario distinto recibe el mismo 404 que una vista vencida: no se revela que existe.
-    if (!vista || vista.usuarioId !== usuarioId) {
+    const previa = await this.almacen.leer(id);
+    // Un usuario distinto recibe el mismo 404 que una vista vencida: no se revela que existe, y
+    // su intento no la consume.
+    if (!previa || previa.usuarioId !== usuarioId) {
+      throw new NoEncontradoError('Importación', id);
+    }
+    // La toma atómica deja pasar a una sola confirmación concurrente; la otra recibe 404.
+    // ponytail: si la inserción falla después de tomarla, la vista se pierde y se vuelve a subir.
+    const vista = await this.almacen.tomar(id);
+    if (!vista) {
       throw new NoEncontradoError('Importación', id);
     }
 
@@ -53,7 +60,6 @@ export class ConfirmarImportacionUseCase {
       usuarioId,
       resumen: { errores },
     });
-    await this.almacen.borrar(id);
     return resumen;
   }
 }

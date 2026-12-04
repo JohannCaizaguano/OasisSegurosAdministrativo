@@ -1,4 +1,9 @@
-import { umbralSaldoOperadoraDelEntorno, validateEnv, validateWorkerEnv } from './env.schema';
+import {
+  configuracionCorreoDelEntorno,
+  umbralSaldoOperadoraDelEntorno,
+  validateEnv,
+  validateWorkerEnv,
+} from './env.schema';
 
 const CLAVE_PRIVADA = `0x${'a'.repeat(64)}`;
 
@@ -101,4 +106,48 @@ describe('Validación del entorno con Zod', () => {
       /UMBRAL_SALDO_OPERADORA_POL/,
     );
   });
+});
+
+describe('configuracionCorreoDelEntorno', () => {
+  const PRODUCCION = {
+    NODE_ENV: 'production',
+    SMTP_HOST: 'smtp.brevo.com',
+    SMTP_PORT: '587',
+    APP_PUBLIC_URL: 'https://oasis.example.com',
+  };
+
+  it('en desarrollo usa Mailpit y localhost por defecto', () => {
+    const config = configuracionCorreoDelEntorno({});
+    expect(config).toMatchObject({
+      host: 'localhost',
+      port: 1025,
+      appPublicUrl: 'http://localhost:5173',
+    });
+  });
+
+  it('en producción acepta el correo completo', () => {
+    expect(configuracionCorreoDelEntorno(PRODUCCION)).toMatchObject({
+      host: 'smtp.brevo.com',
+      port: 587,
+      appPublicUrl: 'https://oasis.example.com',
+    });
+  });
+
+  it.each(['SMTP_HOST', 'SMTP_PORT', 'APP_PUBLIC_URL'])(
+    'en producción exige %s y no usa el valor de desarrollo',
+    (variable) => {
+      const entorno: Record<string, unknown> = { ...PRODUCCION };
+      delete entorno[variable];
+      expect(() => configuracionCorreoDelEntorno(entorno)).toThrow(new RegExp(variable));
+    },
+  );
+
+  it.each(['http://localhost:5173', 'http://127.0.0.1:5173'])(
+    'en producción rechaza APP_PUBLIC_URL local (%s)',
+    (url) => {
+      expect(() => configuracionCorreoDelEntorno({ ...PRODUCCION, APP_PUBLIC_URL: url })).toThrow(
+        /APP_PUBLIC_URL/,
+      );
+    },
+  );
 });

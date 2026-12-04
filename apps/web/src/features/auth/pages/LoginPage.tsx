@@ -15,7 +15,7 @@ import { useEffect, useState, type CSSProperties } from 'react';
 import { useForm } from 'react-hook-form';
 import { toast } from 'sonner';
 
-import isologo from '@/assets/isologo-oasis.png';
+import isologo from '@/assets/isologo-oasis.webp';
 import fotoOasis from '@/assets/oasis.webp';
 import { CampoContrasena } from '@/components/CampoContrasena';
 import { Button } from '@/components/ui/button';

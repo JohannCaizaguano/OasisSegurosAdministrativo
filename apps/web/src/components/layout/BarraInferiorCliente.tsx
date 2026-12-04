@@ -11,7 +11,7 @@ interface Pestana {
   icono: LucideIcon;
 }
 
-// D19: cada pestaña abre su página; las anclas del PanelCliente de S4 ya no existen.
+// D19: cada pestaña abre su propia página del portal.
 const PESTANAS: Pestana[] = [
   { a: '/portal', texto: 'Inicio', icono: House },
   { a: '/portal/polizas', texto: 'Pólizas', icono: ShieldCheck },

@@ -8,6 +8,7 @@ import {
   ValidacionError,
 } from '../../../../shared-kernel/domain-error';
 import type { AlmacenSesionesPort } from '../../../auth/application/ports/almacen-sesiones.port';
+import { esIdentificacionAnonima } from '../../../titulares/domain/anonimizacion';
 import type { UsuariosRepositoryPort } from '../../../usuarios/application/ports/usuarios.repository.port';
 import type { Cliente } from '../../domain/cliente';
 import { estadoDeCuenta } from '../../domain/cuenta';
@@ -133,6 +134,13 @@ export class CambiarActivoClienteUseCase {
     const existente = await this.clientes.buscarPorId(id);
     if (!existente) {
       throw new NoEncontradoError('Cliente', id);
+    }
+    // La anonimización (HU-53) no se deshace: reactivarlo dejaría una cuenta sin titular.
+    if (activo && esIdentificacionAnonima(existente.identificacion)) {
+      throw new ReglaNegocioError('Un cliente anonimizado no puede reactivarse', {
+        campo: 'activo',
+        motivo: 'CLIENTE_ANONIMIZADO',
+      });
     }
     const cliente = await this.clientes.actualizar(id, { activo });
     const usuarioId = await this.usuarios.cambiarActivoDeCliente(id, activo);

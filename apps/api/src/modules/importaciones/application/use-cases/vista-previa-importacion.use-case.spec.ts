@@ -49,7 +49,7 @@ function crearDobles(hojaLeida: HojaLeida, refs: ReferenciasImportacion = refere
   const almacen: AlmacenVistaPreviaPort = {
     guardar: jest.fn().mockResolvedValue(undefined),
     leer: jest.fn(),
-    borrar: jest.fn(),
+    tomar: jest.fn(),
   };
   const importaciones: ImportacionesRepositoryPort = {
     buscarReferencias: jest.fn().mockResolvedValue(refs),

@@ -1,7 +1,7 @@
 import { useEffect } from 'react';
 import { Outlet, useLocation } from 'react-router-dom';
 
-import isologo from '@/assets/isologo-oasis.png';
+import isologo from '@/assets/isologo-oasis.webp';
 import { AvisoInactividad } from '@/features/auth/components/AvisoInactividad';
 import { useAuthStore } from '@/lib/auth-store';
 

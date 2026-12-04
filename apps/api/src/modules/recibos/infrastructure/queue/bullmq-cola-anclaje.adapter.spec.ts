@@ -27,4 +27,35 @@ describe('BullMqColaAnclajeAdapter', () => {
     const [, datos] = cola.add.mock.calls[0] as [string, { reciboId: string; motivoHash: string }];
     expect(datos).toEqual({ reciboId: RECIBO_ID, motivoHash: MOTIVO_HASH });
   });
+
+  describe('reencolarAnulacionPerdida', () => {
+    function colaConJob(estado: string | null) {
+      const remove = jest.fn().mockResolvedValue(undefined);
+      const job = estado ? { getState: jest.fn().mockResolvedValue(estado), remove } : undefined;
+      const cola = {
+        add: jest.fn().mockResolvedValue({}),
+        getJob: jest.fn().mockResolvedValue(job),
+      };
+      return { cola, remove, adaptador: new BullMqColaAnclajeAdapter(cola as unknown as Queue) };
+    }
+
+    it('encola si el job no existe', async () => {
+      const { cola, adaptador } = colaConJob(null);
+      await adaptador.reencolarAnulacionPerdida(RECIBO_ID, MOTIVO_HASH);
+      expect(cola.add).toHaveBeenCalledTimes(1);
+    });
+
+    it('quita el job fallido y lo encola de nuevo', async () => {
+      const { cola, remove, adaptador } = colaConJob('failed');
+      await adaptador.reencolarAnulacionPerdida(RECIBO_ID, MOTIVO_HASH);
+      expect(remove).toHaveBeenCalledTimes(1);
+      expect(cola.add).toHaveBeenCalledTimes(1);
+    });
+
+    it.each(['completed', 'active', 'waiting', 'delayed'])('respeta un job %s', async (estado) => {
+      const { cola, adaptador } = colaConJob(estado);
+      await adaptador.reencolarAnulacionPerdida(RECIBO_ID, MOTIVO_HASH);
+      expect(cola.add).not.toHaveBeenCalled();
+    });
+  });
 });

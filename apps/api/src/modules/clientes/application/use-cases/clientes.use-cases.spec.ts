@@ -251,6 +251,16 @@ describe('ObtenerClienteUseCase: ficha con su cuenta (D7)', () => {
 });
 
 describe('CambiarActivoClienteUseCase', () => {
+  it('422 CLIENTE_ANONIMIZADO al reactivar un cliente anonimizado, sin tocar nada', async () => {
+    const deps = crearDobles(crearCliente({ identificacion: 'ANON-1a2b3c4d', activo: false }));
+
+    await expect(cambiarActivo(deps).ejecutar(CLIENTE_ID, true)).rejects.toMatchObject({
+      codigo: 'REGLA_NEGOCIO',
+      detalles: { campo: 'activo', motivo: 'CLIENTE_ANONIMIZADO' },
+    });
+    expect(deps.clientes.actualizar).not.toHaveBeenCalled();
+  });
+
   it('404 si el cliente no existe', async () => {
     const deps = crearDobles(null);
 

@@ -1,5 +1,6 @@
 import { Module, type Provider } from '@nestjs/common';
 import { BullModule } from '@nestjs/bullmq';
+import { PinoLogger } from 'nestjs-pino';
 
 import { COLA_ANCLAJE_RECIBOS } from '../../infrastructure/queue/queue.constants';
 import { TOKENS_TRANSVERSALES } from '../../shared-kernel/tokens';
@@ -88,13 +89,20 @@ const casosDeUso: Provider[] = [
   },
   {
     provide: AnularReciboUseCase,
-    inject: [RECIBOS_REPOSITORY, COLA_ANCLAJE, HASHER_RECIBOS, TOKENS_TRANSVERSALES.CLOCK],
+    inject: [
+      RECIBOS_REPOSITORY,
+      COLA_ANCLAJE,
+      HASHER_RECIBOS,
+      TOKENS_TRANSVERSALES.CLOCK,
+      PinoLogger,
+    ],
     useFactory: (
       repo: PrismaRecibosRepository,
       cola: BullMqColaAnclajeAdapter,
       hasher: ViemHasherRecibosAdapter,
       clock: ClockPort,
-    ) => new AnularReciboUseCase(repo, cola, hasher, clock),
+      logger: PinoLogger,
+    ) => new AnularReciboUseCase(repo, cola, hasher, clock, logger),
   },
   {
     provide: ReintentarReciboUseCase,

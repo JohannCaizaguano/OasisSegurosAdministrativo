@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
 
-import isologo from '@/assets/isologo-oasis.png';
+import isologo from '@/assets/isologo-oasis.webp';
 
 interface Props {
   /** Cifra grande en Outfit («404»); decorativa, el título dice lo mismo en palabras. */

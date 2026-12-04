@@ -31,6 +31,8 @@ function datosNuevo(): DatosNuevoRecibo {
 class RecibosEnMemoria implements RecibosRepositoryPort {
   readonly guardados: Recibo[] = [];
   pendientes: Recibo[] = [];
+  anulacionesPorConfirmar: Recibo[] = [];
+  ventanaAnulaciones: { desde: Date; hasta: Date } | null = null;
 
   constructor(private readonly inicial: Recibo | null) {}
 
@@ -74,11 +76,17 @@ class RecibosEnMemoria implements RecibosRepositoryPort {
   async contarPendientes(): Promise<number> {
     return this.pendientes.length;
   }
+
+  async listarAnulacionesPorConfirmar(desde: Date, hasta: Date): Promise<Recibo[]> {
+    this.ventanaAnulaciones = { desde, hasta };
+    return this.anulacionesPorConfirmar;
+  }
 }
 
 class ColaEspia implements ColaAnclajePort {
   readonly encolados: string[] = [];
   readonly desencolados: string[] = [];
+  readonly anulacionesReencoladas: { reciboId: string; motivoHash: string }[] = [];
 
   async encolarAnclaje(reciboId: string): Promise<void> {
     this.encolados.push(reciboId);
@@ -90,6 +98,10 @@ class ColaEspia implements ColaAnclajePort {
 
   async desencolarAnclaje(reciboId: string): Promise<void> {
     this.desencolados.push(reciboId);
+  }
+
+  async reencolarAnulacionPerdida(reciboId: string, motivoHash: string): Promise<void> {
+    this.anulacionesReencoladas.push({ reciboId, motivoHash });
   }
 }
 
@@ -117,6 +129,28 @@ describe('Barrido del outbox (ReencolarPendientesUseCase)', () => {
     // El orden importa: quitar antes de encolar.
     expect(cola.desencolados.length).toBe(1);
     expect(resultado.reencolados).toBe(1);
+  });
+
+  it('reencola las anulaciones recientes sin confirmar, dentro de una ventana acotada', async () => {
+    const anulado = Recibo.nuevo(datosNuevo());
+    anulado.marcarAnclado({ blockNumber: '1', gasUsed: '2', effectiveGasPrice: '3' }, new Date());
+    anulado.anular(
+      { motivo: 'Pago duplicado', motivoHash: HASH, anuladoPorId: RECIBO_ID },
+      new Date('2026-09-01T11:00:00.000Z'),
+    );
+    const repo = new RecibosEnMemoria(anulado);
+    repo.anulacionesPorConfirmar = [anulado];
+    const cola = new ColaEspia();
+
+    const resultado = await new ReencolarPendientesUseCase(repo, cola, reloj).ejecutar();
+
+    expect(cola.anulacionesReencoladas).toEqual([{ reciboId: RECIBO_ID, motivoHash: HASH }]);
+    expect(resultado.anulaciones).toBe(1);
+    // Corte de 60 s y ventana de 24 h respecto del reloj fijo.
+    expect(repo.ventanaAnulaciones).toEqual({
+      desde: new Date('2026-08-31T12:00:30.000Z'),
+      hasta: new Date('2026-09-01T11:59:30.000Z'),
+    });
   });
 
   it('cubre también los recibos ENVIADO devueltos por el repositorio', async () => {

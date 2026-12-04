@@ -330,6 +330,22 @@ export class PrismaRecibosRepository implements RecibosRepositoryPort {
     return filas.map((fila) => mapearRecibo(fila));
   }
 
+  async listarAnulacionesPorConfirmar(desde: Date, hasta: Date): Promise<Recibo[]> {
+    const filas = await this.prisma.recibo.findMany({
+      where: {
+        estado: 'ANULADO',
+        motivoHash: { not: null },
+        // Solo se anula un ANCLADO: sin txHash el recibo nunca llegó a la cadena.
+        txHash: { not: null },
+        anonimizadoEn: null,
+        anuladoEn: { gte: desde, lt: hasta },
+      },
+      include: INCLUDE,
+      orderBy: { anuladoEn: 'asc' },
+    });
+    return filas.map((fila) => mapearRecibo(fila));
+  }
+
   async contarPendientes(): Promise<number> {
     return this.prisma.recibo.count({
       where: { estado: { in: ['PENDIENTE_ANCLAJE', 'ENVIADO'] } },

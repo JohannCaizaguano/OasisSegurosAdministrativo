@@ -150,7 +150,7 @@ describe('PrismaPolizasRepository', () => {
         include: expect.objectContaining({
           _count: {
             select: {
-              pagos: { where: { estado: 'VALIDADO' } },
+              pagos: { where: { estado: { in: ['VALIDADO', 'ANULADO'] } } },
               cuotas: { where: { estado: 'VENCIDA' } },
             },
           },
@@ -202,8 +202,9 @@ describe('PrismaPolizasRepository', () => {
 
     await repositorio.reemplazarCuotas('1', cuotas);
 
+    // Un pago ANULADO deja aplicaciones revertidas que la FK Restrict no deja borrar.
     expect(tx.pago.count).toHaveBeenCalledWith({
-      where: { polizaId: '1', estado: 'VALIDADO' },
+      where: { polizaId: '1', estado: { in: ['VALIDADO', 'ANULADO'] } },
     });
     expect(tx.poliza.count).toHaveBeenCalledWith({ where: { id: '1', estado: 'VIGENTE' } });
     expect(tx.cuota.deleteMany).toHaveBeenCalledWith({ where: { polizaId: '1' } });

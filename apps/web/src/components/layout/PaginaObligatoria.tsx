@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
 
-import isologo from '@/assets/isologo-oasis.png';
+import isologo from '@/assets/isologo-oasis.webp';
 
 /**
  * Cascarón de las pantallas que la sesión obliga a completar (contraseña y política): sin riel,

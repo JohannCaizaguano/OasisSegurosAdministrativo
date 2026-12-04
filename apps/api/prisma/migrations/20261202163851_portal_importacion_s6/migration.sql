@@ -11,11 +11,8 @@ CREATE TYPE "tipo_solicitud_titular" AS ENUM ('ACCESO', 'RECTIFICACION', 'ELIMIN
 -- CreateEnum
 CREATE TYPE "estado_solicitud_titular" AS ENUM ('PENDIENTE', 'RESUELTA', 'RECHAZADA');
 
--- AlterEnum
-ALTER TYPE "estado_pago" ADD VALUE 'ANULADO';
-
 -- D17: un pago ANULADO conserva su autor y fecha de validación (se anuló un pago ya validado) y no
--- tiene datos de rechazo. Sin esta rama, el CHECK de H04 rechazaría la anulación (HU-27).
+-- tiene datos de rechazo; el CHECK de H04 debe admitir esa combinación (HU-27).
 ALTER TABLE "pago" DROP CONSTRAINT "ck_pago_estado_coherente";
 ALTER TABLE "pago" ADD CONSTRAINT "ck_pago_estado_coherente" CHECK (
   ("estado" = 'REGISTRADO'

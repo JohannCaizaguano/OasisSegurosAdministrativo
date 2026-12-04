@@ -160,6 +160,22 @@ export interface ConfiguracionCorreo {
   appPublicUrl: string;
 }
 
+/** Los valores de desarrollo (Mailpit, localhost) no pueden llegar a producción por omisión. */
+function exigirCorreoDeProduccion(raw: Record<string, unknown>, appPublicUrl: string): void {
+  const problemas = ['SMTP_HOST', 'SMTP_PORT', 'APP_PUBLIC_URL']
+    .filter((variable) => raw[variable] === undefined || raw[variable] === '')
+    .map((variable) => `  - ${variable}: obligatoria en producción`);
+  if (
+    problemas.length === 0 &&
+    ['localhost', '127.0.0.1', '[::1]'].includes(new URL(appPublicUrl).hostname)
+  ) {
+    problemas.push('  - APP_PUBLIC_URL: no puede apuntar a localhost en producción');
+  }
+  if (problemas.length > 0) {
+    throw new Error(`Configuración de correo inválida:\n${problemas.join('\n')}`);
+  }
+}
+
 /** Lee la configuración del correo (HT-12); solo la invoca el proceso worker. */
 export function configuracionCorreoDelEntorno(
   raw: Record<string, unknown> = process.env,
@@ -167,6 +183,9 @@ export function configuracionCorreoDelEntorno(
   const parseo = correoSchema.safeParse(raw);
   if (!parseo.success) {
     throw new Error(`Configuración de correo inválida:\n${formatearErrores(parseo.error)}`);
+  }
+  if (raw.NODE_ENV === 'production') {
+    exigirCorreoDeProduccion(raw, parseo.data.APP_PUBLIC_URL);
   }
   return {
     host: parseo.data.SMTP_HOST,

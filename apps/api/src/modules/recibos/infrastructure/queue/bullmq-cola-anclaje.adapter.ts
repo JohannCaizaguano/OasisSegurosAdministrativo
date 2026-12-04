@@ -29,6 +29,17 @@ export class BullMqColaAnclajeAdapter implements ColaAnclajePort {
     );
   }
 
+  async reencolarAnulacionPerdida(reciboId: string, motivoHash: string): Promise<void> {
+    const job = await this.cola.getJob(`anular-${reciboId}`);
+    if (job) {
+      if ((await job.getState()) !== 'failed') {
+        return;
+      }
+      await job.remove();
+    }
+    await this.encolarAnulacion(reciboId, motivoHash);
+  }
+
   /**
    * BullMQ deduplica por `jobId` y conserva los jobs terminados: hay que
    * retirar el job previo antes de reencolar. Un job `active` no se puede

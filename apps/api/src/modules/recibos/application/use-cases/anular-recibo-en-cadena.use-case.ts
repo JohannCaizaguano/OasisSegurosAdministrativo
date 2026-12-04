@@ -28,7 +28,7 @@ export class AnularReciboEnCadenaUseCase {
       return 'SIN_CAMBIOS';
     }
 
-    // D18: el hash sale del recibo guardado (keccak256 del motivo), no de un valor fijo.
+    // D18: el contrato recibe el keccak256 del motivo que la anulación guardó en la base.
     const motivoHash = recibo.motivoHash;
     if (!motivoHash) {
       throw motivoHashAusente();

@@ -70,7 +70,7 @@ function crearDobles(
   const almacen: AlmacenVistaPreviaPort = {
     guardar: jest.fn(),
     leer: jest.fn().mockResolvedValue(vista),
-    borrar: jest.fn().mockResolvedValue(undefined),
+    tomar: jest.fn().mockResolvedValue(vista),
   };
   const importaciones: ImportacionesRepositoryPort = {
     buscarReferencias: jest.fn().mockResolvedValue(refs),
@@ -106,7 +106,7 @@ describe('ConfirmarImportacionUseCase (HU-34, D10)', () => {
       usuarioId: USUARIO_ID,
       resumen: { errores: [{ fila: 6, columna: 'email', mensaje: 'Correo electrónico inválido' }] },
     });
-    expect(deps.almacen.borrar).toHaveBeenCalledWith(ID);
+    expect(deps.almacen.tomar).toHaveBeenCalledWith(ID);
   });
 
   it('responde 404 si la vista previa la pidió otro usuario', async () => {
@@ -117,6 +117,27 @@ describe('ConfirmarImportacionUseCase (HU-34, D10)', () => {
     });
     expect(deps.importaciones.insertarClientes).not.toHaveBeenCalled();
     expect(deps.importaciones.crearImportacion).not.toHaveBeenCalled();
+  });
+
+  it('la vista de otro usuario no se consume', async () => {
+    const deps = crearDobles(vistaClientes());
+
+    await expect(deps.caso.ejecutar(ID, OTRO_USUARIO_ID)).rejects.toMatchObject({
+      codigo: 'NO_ENCONTRADO',
+    });
+    expect(deps.almacen.tomar).not.toHaveBeenCalled();
+  });
+
+  it('dos confirmaciones del mismo usuario: la segunda recibe 404 y no inserta', async () => {
+    const deps = crearDobles(vistaClientes());
+    jest.mocked(deps.almacen.tomar).mockResolvedValueOnce(vistaClientes()).mockResolvedValue(null);
+
+    await deps.caso.ejecutar(ID, USUARIO_ID);
+    await expect(deps.caso.ejecutar(ID, USUARIO_ID)).rejects.toMatchObject({
+      codigo: 'NO_ENCONTRADO',
+    });
+    expect(deps.importaciones.insertarClientes).toHaveBeenCalledTimes(1);
+    expect(deps.importaciones.crearImportacion).toHaveBeenCalledTimes(1);
   });
 
   it('responde 404 si la vista previa venció', async () => {

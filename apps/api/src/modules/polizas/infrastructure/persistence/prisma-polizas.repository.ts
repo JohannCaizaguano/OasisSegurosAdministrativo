@@ -6,7 +6,7 @@ import { esConflictoUnico } from '../../../../infrastructure/prisma/errores-pris
 import { PrismaService } from '../../../../infrastructure/prisma/prisma.service';
 import type { ClockPort } from '../../../../shared-kernel/clock.port';
 import { TOKENS_TRANSVERSALES } from '../../../../shared-kernel/tokens';
-import { Prisma } from '../../../../generated/prisma/client';
+import { Prisma, type EstadoPago } from '../../../../generated/prisma/client';
 import { cuotaVencidaDe, proximaCuotaDe, type CuotaConEstado } from '../../domain/avance-poliza';
 import { numeroDuplicado, polizaModificada } from '../../domain/errores';
 import { estadoDeCuota } from '../../domain/estado-cuota';
@@ -52,14 +52,19 @@ interface FilaPoliza {
   }[];
 }
 
-/** `tienePagosValidados` (D11) y `enMora` (D15) salen de `_count` filtrados, sin N+1. */
+/** Un pago ANULADO también cuenta: sus aplicaciones revertidas siguen referenciando las cuotas (FK Restrict). */
+const ESTADOS_CON_APLICACIONES: EstadoPago[] = ['VALIDADO', 'ANULADO'];
+
+/**
+ * `tienePagosValidados` (D11) y `enMora` (D15) salen de `_count` filtrados, sin N+1.
+ */
 const INCLUIR_POLIZA = {
   cliente: true,
   aseguradora: true,
   ramo: true,
   _count: {
     select: {
-      pagos: { where: { estado: 'VALIDADO' as const } },
+      pagos: { where: { estado: { in: ESTADOS_CON_APLICACIONES } } },
       cuotas: { where: { estado: 'VENCIDA' as const } },
     },
   },
@@ -236,7 +241,7 @@ export class PrismaPolizasRepository implements PolizasRepositoryPort {
   async reemplazarCuotas(polizaId: string, cuotas: CuotaDelPlan[]): Promise<Cuota[]> {
     await this.prisma.$transaction(async (tx) => {
       await this.bloquearCuotas(tx, polizaId);
-      // Un VALIDADO que aparece tras la comprobación del caso de uso es una carrera: 409 y nunca
+      // Un VALIDADO o ANULADO que aparece tras la comprobación del caso de uso es una carrera: 409 y nunca
       // el 500 de la FK de AplicacionPago. El 422 lo decide el caso de uso antes de llegar aquí.
       if ((await this.contarPagosValidados(tx, polizaId)) > 0) {
         throw polizaModificada();
@@ -350,7 +355,7 @@ export class PrismaPolizasRepository implements PolizasRepositoryPort {
   }
 
   private contarPagosValidados(tx: Prisma.TransactionClient, polizaId: string): Promise<number> {
-    return tx.pago.count({ where: { polizaId, estado: 'VALIDADO' } });
+    return tx.pago.count({ where: { polizaId, estado: { in: ESTADOS_CON_APLICACIONES } } });
   }
 
   private async escribirCuotas(

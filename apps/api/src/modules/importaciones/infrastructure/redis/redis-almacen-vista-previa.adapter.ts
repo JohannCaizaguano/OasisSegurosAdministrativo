@@ -24,7 +24,14 @@ export class RedisAlmacenVistaPreviaAdapter implements AlmacenVistaPreviaPort {
   }
 
   async leer(id: string): Promise<VistaPreviaGuardada | null> {
-    const guardado = await this.conFallo(this.redis.get(this.clave(id)));
+    return this.interpretar(await this.conFallo(this.redis.get(this.clave(id))));
+  }
+
+  async tomar(id: string): Promise<VistaPreviaGuardada | null> {
+    return this.interpretar(await this.conFallo(this.redis.getdel(this.clave(id))));
+  }
+
+  private interpretar(guardado: string | null): VistaPreviaGuardada | null {
     if (!guardado) return null;
     try {
       const validado = vistaPreviaGuardadaSchema.safeParse(JSON.parse(guardado));
@@ -32,10 +39,6 @@ export class RedisAlmacenVistaPreviaAdapter implements AlmacenVistaPreviaPort {
     } catch {
       return null;
     }
-  }
-
-  async borrar(id: string): Promise<void> {
-    await this.conFallo(this.redis.del(this.clave(id)));
   }
 
   private clave(id: string): string {
