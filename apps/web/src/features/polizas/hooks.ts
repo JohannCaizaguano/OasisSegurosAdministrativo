@@ -14,6 +14,7 @@ export function usePolizas(filtros: FiltrosPolizas = {}, habilitada = true) {
     queryKey: ['polizas', filtros],
     queryFn: () => polizasApi.listar(filtros),
     enabled: habilitada,
+    placeholderData: (anterior) => anterior,
   });
 }
 

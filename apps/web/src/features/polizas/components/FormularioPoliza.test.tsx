@@ -86,8 +86,13 @@ const POLIZA: Poliza = {
   updatedAt: '2026-01-01T12:00:00.000Z',
 };
 
+let queryClientActual: QueryClient | null = null;
+
 function montar(poliza?: Poliza) {
-  const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  const queryClient = new QueryClient({
+    defaultOptions: { queries: { retry: false, gcTime: 0 } },
+  });
+  queryClientActual = queryClient;
   render(
     <QueryClientProvider client={queryClient}>
       <FormularioPoliza poliza={poliza} alGuardar={vi.fn()} />
@@ -106,7 +111,7 @@ async function elegirCliente() {
   const combobox = screen.getByRole('combobox', { name: 'Cliente' });
   fireEvent.focus(combobox);
   fireEvent.change(combobox, { target: { value: 'ana' } });
-  await screen.findByRole('option', { name: /Ana Pérez/ }, { timeout: 2000 });
+  await screen.findByRole('option', { name: /Ana Pérez/ });
   fireEvent.keyDown(combobox, { key: 'ArrowDown' });
   fireEvent.keyDown(combobox, { key: 'Enter' });
 }
@@ -119,7 +124,6 @@ async function elegirEnSelect(etiqueta: string, opcion: string) {
 }
 
 async function llenarPolizaValida() {
-  fireEvent.change(screen.getByLabelText('Número'), { target: { value: 'POL-0002' } });
   await elegirCliente();
   await elegirEnSelect('Aseguradora', 'Aseguradora del Pacífico C.A.');
   await elegirEnSelect('Ramo', 'Vehículos');
@@ -136,7 +140,11 @@ beforeEach(() => {
   vi.mocked(polizasApi.cuotas).mockResolvedValue([]);
 });
 
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  queryClientActual?.clear();
+  queryClientActual = null;
+});
 
 describe('FormularioPoliza — cobertura y condiciones (HU-51)', () => {
   it('2 001 caracteres de cobertura muestran el error del campo y no se envía', async () => {
@@ -202,7 +210,6 @@ describe('FormularioPoliza', () => {
   it('valida prima y fechas con el esquema compartido', async () => {
     montar();
 
-    fireEvent.change(screen.getByLabelText('Número'), { target: { value: 'POL-0003' } });
     fireEvent.change(screen.getByLabelText('Prima total'), { target: { value: '0' } });
     fireEvent.change(screen.getByLabelText('Fecha de inicio'), {
       target: { value: '2026-02-01' },
@@ -220,15 +227,28 @@ describe('FormularioPoliza', () => {
     expect(crear).not.toHaveBeenCalled();
   });
 
-  it('cada campo lleva su ayuda enlazada con aria-describedby', () => {
+  it('al crear no pide número y explica que se asigna automáticamente (HU-65)', () => {
     montar();
 
-    expect(screen.getByText('Tal como lo emite la aseguradora.')).toBeInTheDocument();
-    expect(screen.getByLabelText('Número')).toHaveAttribute(
-      'aria-describedby',
-      expect.stringContaining('poliza-numero-ayuda'),
-    );
+    expect(screen.queryByLabelText('Número')).not.toBeInTheDocument();
+    expect(screen.getByText(/POL-AAAA-NNNNN/)).toBeInTheDocument();
     expect(screen.getByText('Solo los ramos activos del catálogo.')).toBeInTheDocument();
+  });
+
+  it('al editar muestra el número en solo lectura y no lo envía en actualizar (HU-65)', async () => {
+    actualizar.mockResolvedValue(POLIZA);
+    montar(POLIZA);
+
+    const campoNumero = screen.getByLabelText('Número');
+    expect(campoNumero).toHaveValue('POL-0001');
+    expect(campoNumero).toHaveAttribute('readonly');
+
+    fireEvent.click(screen.getByTestId('boton-guardar-poliza'));
+    await waitFor(() => expect(actualizar).toHaveBeenCalled());
+    expect(actualizar).toHaveBeenCalledWith(
+      POLIZA.id,
+      expect.not.objectContaining({ numero: expect.anything() }),
+    );
   });
 
   it('en edición no muestra el cliente y bloquea la prima con pagos validados', () => {
@@ -299,27 +319,6 @@ describe('FormularioPoliza', () => {
 
     await waitFor(() => expect(polizasApi.cuotas).toHaveBeenCalled());
     expect(screen.queryByText(/se recalcularán/)).not.toBeInTheDocument();
-  });
-
-  it('muestra el 409 de número duplicado en el campo', async () => {
-    crear.mockRejectedValue(
-      new ApiError(
-        {
-          statusCode: 409,
-          code: 'CONFLICTO',
-          message: 'Ya existe una póliza con ese número',
-          details: { campo: 'numero', motivo: 'NUMERO_DUPLICADO' },
-        },
-        409,
-      ),
-    );
-    montar();
-
-    await llenarPolizaValida();
-    fireEvent.click(screen.getByTestId('boton-guardar-poliza'));
-
-    expect(await screen.findByText('Ya existe una póliza con ese número')).toBeInTheDocument();
-    expect(screen.getByLabelText('Número')).toHaveAttribute('aria-invalid', 'true');
   });
 
   it('muestra el 422 de cliente inactivo en su campo', async () => {

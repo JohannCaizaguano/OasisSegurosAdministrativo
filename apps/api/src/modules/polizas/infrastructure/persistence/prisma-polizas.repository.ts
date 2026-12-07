@@ -2,14 +2,14 @@ import type { Cuota, EstadoPoliza, OrdenPoliza } from '@oasis/shared';
 import { aCentavos, aMonto, fechaEnGuayaquil } from '@oasis/shared';
 import { Inject, Injectable } from '@nestjs/common';
 
-import { esConflictoUnico } from '../../../../infrastructure/prisma/errores-prisma';
 import { PrismaService } from '../../../../infrastructure/prisma/prisma.service';
 import type { ClockPort } from '../../../../shared-kernel/clock.port';
 import { TOKENS_TRANSVERSALES } from '../../../../shared-kernel/tokens';
 import { Prisma, type EstadoPago } from '../../../../generated/prisma/client';
 import { cuotaVencidaDe, proximaCuotaDe, type CuotaConEstado } from '../../domain/avance-poliza';
-import { numeroDuplicado, polizaModificada } from '../../domain/errores';
+import { polizaModificada } from '../../domain/errores';
 import { estadoDeCuota } from '../../domain/estado-cuota';
+import { formatearNumeroPoliza } from '../../domain/numero-poliza';
 import type { CuotaDelPlan } from '../../domain/plan-cuotas';
 import { Poliza } from '../../domain/poliza';
 import type {
@@ -71,6 +71,17 @@ const INCLUIR_POLIZA = {
 } as const;
 
 const aFecha = (fecha: string) => new Date(`${fecha}T00:00:00.000Z`);
+const MS_POR_DIA = 86_400_000;
+
+function sumarDias(iso: string, dias: number): string {
+  const fecha = aFecha(iso);
+  fecha.setUTCDate(fecha.getUTCDate() + dias);
+  return fecha.toISOString().slice(0, 10);
+}
+
+function diasEntre(desdeIso: string, hastaIso: string): number {
+  return Math.round((aFecha(hastaIso).getTime() - aFecha(desdeIso).getTime()) / MS_POR_DIA);
+}
 
 /** D15: `recientes` es el orden por defecto. */
 const ORDEN_POLIZAS: Record<OrdenPoliza, Prisma.PolizaOrderByWithRelationInput[]> = {
@@ -104,10 +115,19 @@ export class PrismaPolizasRepository implements PolizasRepositoryPort {
   ) {}
 
   async crear(datos: DatosCrearPoliza): Promise<Poliza> {
-    try {
-      const fila = await this.prisma.poliza.create({
+    const anio = Number(fechaEnGuayaquil(this.clock.ahora()).slice(0, 4));
+    const fila = await this.prisma.$transaction(async (tx) => {
+      const [{ ultimoNumero }] = await tx.$queryRaw<Array<{ ultimoNumero: number }>>`
+        INSERT INTO "secuencia_poliza" ("anio", "ultimo_numero")
+        VALUES (${anio}, 1)
+        ON CONFLICT ("anio")
+        DO UPDATE SET "ultimo_numero" = "secuencia_poliza"."ultimo_numero" + 1
+        RETURNING "ultimo_numero" AS "ultimoNumero"`;
+      const numero = formatearNumeroPoliza(anio, ultimoNumero);
+
+      return tx.poliza.create({
         data: {
-          numero: datos.numero,
+          numero,
           clienteId: datos.clienteId,
           aseguradoraId: datos.aseguradoraId,
           ramoId: datos.ramoId,
@@ -127,28 +147,43 @@ export class PrismaPolizasRepository implements PolizasRepositoryPort {
         },
         include: INCLUIR_POLIZA,
       });
-      return this.mapear(fila, datos.primaTotal);
-    } catch (error: unknown) {
-      if (esConflictoUnico(error)) {
-        throw numeroDuplicado(datos.numero);
-      }
-      throw error;
-    }
+    });
+    return this.mapear(fila, datos.primaTotal);
   }
 
   async listar(filtros: FiltrosPolizas): Promise<PaginaPolizas> {
-    const where = {
+    const tieneFiltroVencimiento =
+      filtros.venceEnDias !== undefined ||
+      filtros.venceDesde !== undefined ||
+      filtros.venceHasta !== undefined;
+    const hoy = fechaEnGuayaquil(this.clock.ahora());
+    const desde = filtros.venceDesde ?? (filtros.venceEnDias !== undefined ? hoy : undefined);
+    const hasta =
+      filtros.venceHasta ??
+      (filtros.venceEnDias !== undefined ? sumarDias(hoy, filtros.venceEnDias) : undefined);
+
+    const where: Prisma.PolizaWhereInput = {
       clienteId: filtros.clienteId,
       aseguradoraId: filtros.aseguradoraId,
-      estado: filtros.estado,
+      estado: tieneFiltroVencimiento ? 'VIGENTE' : filtros.estado,
       ...(filtros.q ? { numero: { contains: filtros.q, mode: 'insensitive' as const } } : {}),
+      ...(desde || hasta
+        ? {
+            fechaFin: {
+              ...(desde ? { gte: aFecha(desde) } : {}),
+              ...(hasta ? { lte: aFecha(hasta) } : {}),
+            },
+          }
+        : {}),
     };
+    const ordenEfectivo: OrdenPoliza =
+      tieneFiltroVencimiento && filtros.orden === 'recientes' ? 'fechaFinAsc' : filtros.orden;
 
     const [filas, total] = await this.prisma.$transaction([
       this.prisma.poliza.findMany({
         where,
         include: { ...INCLUIR_POLIZA, ...(filtros.conCuotas ? INCLUIR_CUOTAS : {}) },
-        orderBy: ORDEN_POLIZAS[filtros.orden],
+        orderBy: ORDEN_POLIZAS[ordenEfectivo],
         skip: (filtros.pagina - 1) * filtros.porPagina,
         take: filtros.porPagina,
       }),
@@ -183,28 +218,21 @@ export class PrismaPolizasRepository implements PolizasRepositoryPort {
     datos: DatosActualizarPoliza,
     cuotas?: CuotaDelPlan[],
   ): Promise<Poliza> {
-    try {
-      const count = cuotas
-        ? await this.prisma.$transaction(async (tx) => {
-            const validadosAntes = await this.contarPagosValidados(tx, id);
-            await this.bloquearCuotas(tx, id);
-            // Si el recuento cambió mientras se esperaba el bloqueo, el plan calculado por el
-            // caso de uso ya no refleja el saldo y no debe aplicarse.
-            if ((await this.contarPagosValidados(tx, id)) !== validadosAntes) {
-              throw polizaModificada();
-            }
-            const escritas = await this.escribirPoliza(tx, id, datos);
-            if (escritas > 0) await this.ajustarCuotas(tx, id, cuotas);
-            return escritas;
-          })
-        : await this.escribirPoliza(this.prisma, id, datos);
-      return this.releerTrasEscribir(id, count);
-    } catch (error: unknown) {
-      if (datos.numero !== undefined && esConflictoUnico(error)) {
-        throw numeroDuplicado(datos.numero);
-      }
-      throw error;
-    }
+    const count = cuotas
+      ? await this.prisma.$transaction(async (tx) => {
+          const validadosAntes = await this.contarPagosValidados(tx, id);
+          await this.bloquearCuotas(tx, id);
+          // Si el recuento cambió mientras se esperaba el bloqueo, el plan calculado por el
+          // caso de uso ya no refleja el saldo y no debe aplicarse.
+          if ((await this.contarPagosValidados(tx, id)) !== validadosAntes) {
+            throw polizaModificada();
+          }
+          const escritas = await this.escribirPoliza(tx, id, datos);
+          if (escritas > 0) await this.ajustarCuotas(tx, id, cuotas);
+          return escritas;
+        })
+      : await this.escribirPoliza(this.prisma, id, datos);
+    return this.releerTrasEscribir(id, count);
   }
 
   async listarCuotas(polizaId: string): Promise<Cuota[]> {
@@ -325,6 +353,28 @@ export class PrismaPolizasRepository implements PolizasRepositoryPort {
     return count;
   }
 
+  /** HU-66: marca VENCIDA toda póliza VIGENTE vencida antes de `hoy` y deja registro en bitácora. */
+  async marcarPolizasVencidas(hoy: string): Promise<number> {
+    return this.prisma.$transaction(async (tx) => {
+      const actualizadas = await tx.poliza.updateManyAndReturn({
+        where: { estado: 'VIGENTE', fechaFin: { lt: aFecha(hoy) } },
+        data: { estado: 'VENCIDA' },
+        select: { id: true },
+      });
+      if (actualizadas.length === 0) return 0;
+      await tx.bitacoraAuditoria.createMany({
+        data: actualizadas.map(({ id }) => ({
+          usuarioId: null,
+          accion: 'CAMBIAR_ESTADO',
+          entidad: 'Poliza',
+          entidadId: id,
+          detalle: { estadoAnterior: 'VIGENTE', estadoNuevo: 'VENCIDA', origen: 'SISTEMA' },
+        })),
+      });
+      return actualizadas.length;
+    });
+  }
+
   private async escribirPoliza(
     cliente: Prisma.TransactionClient,
     id: string,
@@ -424,11 +474,6 @@ export class PrismaPolizasRepository implements PolizasRepositoryPort {
     return this.releerTrasEscribir(id, count);
   }
 
-  async existeNumero(numero: string, exceptoId?: string): Promise<boolean> {
-    const fila = await this.prisma.poliza.findUnique({ where: { numero } });
-    return fila !== null && fila.id !== exceptoId;
-  }
-
   async buscarClienteParaPoliza(id: string): Promise<{ activo: boolean } | null> {
     return this.prisma.cliente.findUnique({ where: { id }, select: { activo: true } });
   }
@@ -517,6 +562,8 @@ export class PrismaPolizasRepository implements PolizasRepositoryPort {
       condiciones: fila.condiciones,
       tienePagosValidados: fila._count.pagos > 0,
       enMora: fila._count.cuotas > 0,
+      diasParaVencer:
+        fila.estado === 'VIGENTE' ? diasEntre(hoy, fila.fechaFin.toISOString().slice(0, 10)) : null,
       clienteNombre: fila.cliente ? this.nombreCliente(fila.cliente) : undefined,
       aseguradoraNombre: fila.aseguradora?.nombre,
       createdAt: fila.createdAt.toISOString(),

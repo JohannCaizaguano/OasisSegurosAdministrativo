@@ -7,6 +7,8 @@ import type {
   RespuestaPaginada,
   ValidarPagoInput,
   ValidarPagoResponse,
+  ValidarPagosLoteInput,
+  ValidarPagosLoteRespuesta,
 } from '@oasis/shared';
 
 import { api } from '@/lib/api-client';
@@ -34,6 +36,8 @@ export const pagosApi = {
   porValidar: () => api.get<RespuestaPaginada<Pago>>('/pagos?estado=REGISTRADO&page=1&pageSize=1'),
   validar: (id: string, entrada: ValidarPagoInput) =>
     api.patch<ValidarPagoResponse>(`/pagos/${id}/validar`, entrada),
+  validarLote: (entrada: ValidarPagosLoteInput) =>
+    api.post<ValidarPagosLoteRespuesta>('/pagos/validar-lote', entrada),
   rechazar: (id: string, entrada: RechazarPagoInput) =>
     api.patch<Pago>(`/pagos/${id}/rechazar`, entrada),
 };

@@ -23,6 +23,7 @@ export class MetricsService {
   readonly reciboAnclajeLatencia: Histogram<'red'>;
   readonly recibosPendientes: Gauge<'red'>;
   readonly operadoraSaldoPol: Gauge;
+  readonly eventosSeguridadTotal: Counter<'tipo'>;
 
   constructor(@Inject(METRICS_APP) app: string) {
     // La etiqueta `app` distingue API y worker en Prometheus.
@@ -80,6 +81,13 @@ export class MetricsService {
     this.operadoraSaldoPol = new Gauge({
       name: 'oasis_operadora_saldo_pol',
       help: 'Saldo de la cuenta operadora en POL (HU-42)',
+      registers: [this.registry],
+    });
+
+    this.eventosSeguridadTotal = new Counter({
+      name: 'oasis_eventos_seguridad_total',
+      help: 'Total de eventos de seguridad por tipo (HT-07)',
+      labelNames: ['tipo'],
       registers: [this.registry],
     });
   }

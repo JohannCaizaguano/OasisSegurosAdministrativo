@@ -47,5 +47,10 @@ async function leerAccion(
     `/bitacora${construirQuery({ page: 1, pageSize: 1, accion, entidad: 'Recibo', entidadId: id })}`,
   );
   const registro = pagina.data[0];
-  return registro ? { usuarioEmail: registro.usuarioEmail, creadoEn: registro.creadoEn } : null;
+  return registro
+    ? {
+        usuarioEmail: registro.usuario?.email ?? registro.usuarioEmail ?? 'Sistema',
+        creadoEn: registro.creadoEn,
+      }
+    : null;
 }

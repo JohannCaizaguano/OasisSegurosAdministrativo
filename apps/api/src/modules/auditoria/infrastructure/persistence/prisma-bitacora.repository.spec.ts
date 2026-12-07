@@ -48,4 +48,37 @@ describe('PrismaBitacoraRepository.listar (D10)', () => {
     expect(where.entidad).toBeUndefined();
     expect(where.entidadId).toBeUndefined();
   });
+
+  it('mapea eventos automáticos del sistema con usuarioId null y usuario null (HU-66)', async () => {
+    const { prisma, repo } = crear();
+    prisma.bitacoraAuditoria.findMany.mockReturnValue([
+      {
+        id: 'b-1',
+        usuarioId: null,
+        usuario: null,
+        accion: 'CAMBIAR_ESTADO',
+        entidad: 'Poliza',
+        entidadId: 'p-1',
+        ip: null,
+        detalle: { estadoAnterior: 'VIGENTE', estadoNuevo: 'VENCIDA', origen: 'SISTEMA' },
+        creadoEn: new Date('2026-12-06T05:05:00.000Z'),
+      },
+    ]);
+    prisma.bitacoraAuditoria.count.mockReturnValue(1);
+
+    const pagina = await repo.listar({ pagina: 1, porPagina: 20 });
+
+    expect(pagina.items[0]).toEqual({
+      id: 'b-1',
+      usuarioId: null,
+      usuarioEmail: null,
+      usuario: null,
+      accion: 'CAMBIAR_ESTADO',
+      entidad: 'Poliza',
+      entidadId: 'p-1',
+      ip: null,
+      detalle: { estadoAnterior: 'VIGENTE', estadoNuevo: 'VENCIDA', origen: 'SISTEMA' },
+      creadoEn: '2026-12-06T05:05:00.000Z',
+    });
+  });
 });

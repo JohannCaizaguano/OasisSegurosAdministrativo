@@ -52,6 +52,11 @@ function Evento({ registro, indice }: { registro: RegistroBitacora; indice: numb
   const extras = Object.entries(registro.detalle ?? {});
   const tieneDetalle = Boolean(registro.ip || registro.entidadId || extras.length > 0);
 
+  const actor =
+    registro.usuario === null
+      ? 'Sistema'
+      : (registro.usuario?.email ?? registro.usuarioEmail ?? 'Sistema');
+
   return (
     <li
       style={{ '--i': indice } as CSSProperties}
@@ -75,7 +80,7 @@ function Evento({ registro, indice }: { registro: RegistroBitacora; indice: numb
             </p>
             <p className="flex min-w-0 items-center gap-1.5 text-caption text-muted-foreground">
               <UserRound aria-hidden="true" className="size-3.5 shrink-0" />
-              <span className="truncate">{registro.usuarioEmail}</span>
+              <span className="truncate">{actor}</span>
             </p>
           </div>
           <div className="-my-1 flex shrink-0 items-center gap-0.5">

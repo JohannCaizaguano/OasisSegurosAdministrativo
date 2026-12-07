@@ -6,6 +6,7 @@ import { z } from 'zod';
 
 import {
   ConflictoError,
+  DemasiadasConsultasError,
   ErrorDependenciaExterna,
   NoAutorizadoError,
   NoEncontradoError,
@@ -13,6 +14,7 @@ import {
   ReglaNegocioError,
   ValidacionError,
 } from '../../shared-kernel/domain-error';
+import type { EventosSeguridadService } from '../seguridad/eventos-seguridad.service';
 import { AllExceptionsFilter } from './all-exceptions.filter';
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
@@ -147,5 +149,79 @@ describe('Filtro global de excepciones', () => {
     const { capturada } = capturar(new ValidacionError('Datos inválidos'), {});
 
     expect(capturada.cuerpo.requestId).toBe('sin-request-id');
+  });
+
+  it.each([
+    [new NoAutorizadoError('Token vencido'), 'NO_AUTENTICADO'],
+    [new ProhibidoError('Sin permiso'), 'PROHIBIDO'],
+    [new DemasiadasConsultasError(60), 'LIMITE'],
+  ])('emite evento de seguridad %s para %p', (error, tipoEsperado) => {
+    const logger = crearLoggerFalso();
+    const eventos = { registrar: jest.fn() } as unknown as jest.Mocked<EventosSeguridadService>;
+    const httpAdapterHost = {
+      httpAdapter: {
+        reply: jest.fn(),
+        getRequestUrl: (): string => '/api/v1/usuarios',
+      },
+    } as unknown as HttpAdapterHost;
+    const host = {
+      switchToHttp: () => ({
+        getRequest: () => ({
+          id: REQUEST_ID,
+          method: 'GET',
+          url: '/api/v1/usuarios',
+          ip: '190.152.10.45',
+          user: { id: 'u-1' },
+        }),
+        getResponse: () => ({}),
+      }),
+    } as unknown as ArgumentsHost;
+
+    const filtro = new AllExceptionsFilter(
+      httpAdapterHost,
+      logger as unknown as PinoLogger,
+      eventos,
+    );
+    filtro.catch(error, host);
+
+    expect(eventos.registrar).toHaveBeenCalledWith({
+      tipo: tipoEsperado,
+      requestId: REQUEST_ID,
+      ruta: '/api/v1/usuarios',
+      metodo: 'GET',
+      usuarioId: 'u-1',
+      ip: '190.152.10.45',
+    });
+  });
+
+  it('no emite NO_AUTENTICADO adicional en POST /auth/login con query string', () => {
+    const logger = crearLoggerFalso();
+    const eventos = { registrar: jest.fn() } as unknown as jest.Mocked<EventosSeguridadService>;
+    const httpAdapterHost = {
+      httpAdapter: {
+        reply: jest.fn(),
+        getRequestUrl: (): string => '/api/v1/auth/login?next=%2Fportal',
+      },
+    } as unknown as HttpAdapterHost;
+    const host = {
+      switchToHttp: () => ({
+        getRequest: () => ({
+          id: REQUEST_ID,
+          method: 'POST',
+          url: '/api/v1/auth/login?next=%2Fportal',
+          ip: '190.152.10.45',
+        }),
+        getResponse: () => ({}),
+      }),
+    } as unknown as ArgumentsHost;
+
+    const filtro = new AllExceptionsFilter(
+      httpAdapterHost,
+      logger as unknown as PinoLogger,
+      eventos,
+    );
+    filtro.catch(new NoAutorizadoError('Credenciales inválidas'), host);
+
+    expect(eventos.registrar).not.toHaveBeenCalled();
   });
 });

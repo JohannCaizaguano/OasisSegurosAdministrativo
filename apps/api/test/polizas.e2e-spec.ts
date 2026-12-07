@@ -1,6 +1,6 @@
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import { Test } from '@nestjs/testing';
-import { fechaEnGuayaquil } from '@oasis/shared';
+import { FORMATO_NUMERO_POLIZA, fechaEnGuayaquil } from '@oasis/shared';
 import cookieParser from 'cookie-parser';
 import request from 'supertest';
 
@@ -25,7 +25,6 @@ describe('Pólizas (e2e)', () => {
   const sufijo = Date.now();
   let contadorIp = 0;
   let contadorClientes = 0;
-  let contadorPolizas = 0;
 
   function ip(): string {
     contadorIp += 1;
@@ -58,9 +57,7 @@ describe('Pólizas (e2e)', () => {
   }
 
   function crearPoliza(clienteId: string, datos: Record<string, unknown> = {}) {
-    contadorPolizas += 1;
     return conSesion('post', '/api/v1/polizas').send({
-      numero: `POL-E2E-${sufijo}-${contadorPolizas}`,
       clienteId,
       aseguradoraId,
       ramoId,
@@ -119,6 +116,7 @@ describe('Pólizas (e2e)', () => {
 
     const respuesta = await crearPoliza(clienteId, { primaTotal: '1500.50' }).expect(201);
 
+    expect(respuesta.body.numero).toMatch(FORMATO_NUMERO_POLIZA);
     expect(respuesta.body.estado).toBe('VIGENTE');
     expect(respuesta.body.ramoId).toBe(ramoId);
     expect(respuesta.body.ramo).toBe('Vehículos');
@@ -175,13 +173,11 @@ describe('Pólizas (e2e)', () => {
     });
   });
 
-  it('rechaza número duplicado y ramo inexistente (HU-12.1, D9)', async () => {
+  it('rechaza enviar número en el alta y ramo inexistente (HU-12.1, HU-65, D9)', async () => {
     const clienteId = await clienteNuevo();
-    const numero = `POL-DUP-${sufijo}`;
-    await crearPoliza(clienteId, { numero }).expect(201);
 
-    const duplicado = await crearPoliza(clienteId, { numero }).expect(409);
-    expect(duplicado.body.details).toEqual({ campo: 'numero', motivo: 'NUMERO_DUPLICADO' });
+    const conNumero = await crearPoliza(clienteId, { numero: `POL-DUP-${sufijo}` }).expect(400);
+    expect(JSON.stringify(conNumero.body.details)).toContain('numero');
 
     const ramoInexistente = await crearPoliza(clienteId, {
       ramoId: '00000000-0000-4000-8000-000000000000',
@@ -294,50 +290,54 @@ describe('Pólizas (e2e)', () => {
 
   it('filtra por cliente, aseguradora y estado; ordena por vigencia y pagina (HU-14)', async () => {
     const clienteId = await clienteNuevo();
-    const marca = `POL-FILTRO-${sufijo}`;
-    const primera = await crearPoliza(clienteId, {
-      numero: `${marca}-1`,
-      fechaFin: '2027-03-31',
-    }).expect(201);
-    await crearPoliza(clienteId, { numero: `${marca}-2`, fechaFin: '2027-01-31' }).expect(201);
-    await crearPoliza(clienteId, { numero: `${marca}-3`, fechaFin: '2027-06-30' }).expect(201);
+    const primera = await crearPoliza(clienteId, { fechaFin: '2027-03-31' }).expect(201);
+    const segunda = await crearPoliza(clienteId, { fechaFin: '2027-01-31' }).expect(201);
+    const tercera = await crearPoliza(clienteId, { fechaFin: '2027-06-30' }).expect(201);
+    const numero1 = primera.body.numero as string;
+    const numero2 = segunda.body.numero as string;
+    const numero3 = tercera.body.numero as string;
     await cambiarEstado(primera.body.id as string, 'CANCELADA').expect(200);
 
-    const porCliente = await listarPolizas({ q: marca, clienteId }).expect(200);
+    const porCliente = await listarPolizas({ clienteId }).expect(200);
     expect(porCliente.body.meta.total).toBe(3);
 
-    const porAseguradora = await listarPolizas({ q: marca, aseguradoraId }).expect(200);
+    const porNumero = await listarPolizas({ q: numero1 }).expect(200);
+    expect(porNumero.body.data.map((poliza: { numero: string }) => poliza.numero)).toEqual([
+      numero1,
+    ]);
+
+    const porAseguradora = await listarPolizas({ clienteId, aseguradoraId }).expect(200);
     expect(porAseguradora.body.meta.total).toBe(3);
 
-    const canceladas = await listarPolizas({ q: marca, estado: 'CANCELADA' }).expect(200);
+    const canceladas = await listarPolizas({ clienteId, estado: 'CANCELADA' }).expect(200);
     expect(canceladas.body.data.map((poliza: { numero: string }) => poliza.numero)).toEqual([
-      `${marca}-1`,
+      numero1,
     ]);
 
     const ascendente = await listarPolizas({
-      q: marca,
+      clienteId,
       orden: 'fechaFinAsc',
       pageSize: 50,
     }).expect(200);
     expect(ascendente.body.data.map((poliza: { numero: string }) => poliza.numero)).toEqual([
-      `${marca}-2`,
-      `${marca}-1`,
-      `${marca}-3`,
+      numero2,
+      numero1,
+      numero3,
     ]);
 
     const descendente = await listarPolizas({
-      q: marca,
+      clienteId,
       orden: 'fechaFinDesc',
       pageSize: 50,
     }).expect(200);
     expect(descendente.body.data.map((poliza: { numero: string }) => poliza.numero)).toEqual([
-      `${marca}-3`,
-      `${marca}-1`,
-      `${marca}-2`,
+      numero3,
+      numero1,
+      numero2,
     ]);
 
     const pagina1 = await listarPolizas({
-      q: marca,
+      clienteId,
       orden: 'fechaFinAsc',
       page: 1,
       pageSize: 2,
@@ -346,7 +346,7 @@ describe('Pólizas (e2e)', () => {
     expect(pagina1.body.meta).toMatchObject({ page: 1, pageSize: 2, total: 3, totalPages: 2 });
 
     const pagina2 = await listarPolizas({
-      q: marca,
+      clienteId,
       orden: 'fechaFinAsc',
       page: 2,
       pageSize: 2,

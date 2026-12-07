@@ -20,6 +20,9 @@ export interface FiltrosPolizas {
   clienteId?: string;
   aseguradoraId?: string;
   estado?: EstadoPoliza;
+  venceEnDias?: 30 | 60;
+  venceDesde?: string;
+  venceHasta?: string;
   orden?: OrdenPoliza;
   page?: number;
   pageSize?: number;

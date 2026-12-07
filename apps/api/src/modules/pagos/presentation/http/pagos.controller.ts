@@ -7,6 +7,8 @@ import type {
   RechazarPagoInput,
   ValidarPagoInput,
   ValidarPagoResponse,
+  ValidarPagosLoteInput,
+  ValidarPagosLoteRespuesta,
 } from '@oasis/shared';
 import {
   crearPagoSchema,
@@ -14,16 +16,17 @@ import {
   listarPagosQuerySchema,
   rechazarPagoSchema,
   validarPagoSchema,
+  validarPagosLoteSchema,
 } from '@oasis/shared';
-import { Controller, Get, HttpCode, HttpStatus, Patch, Post } from '@nestjs/common';
+import { Controller, Get, HttpCode, HttpStatus, Inject, Patch, Post, Req } from '@nestjs/common';
 import { ApiOperation, ApiTags } from '@nestjs/swagger';
+import type { Request } from 'express';
 
 import { Auditar } from '../../../../common/auditoria/auditar.decorator';
 import { Roles, UsuarioActual, type UsuarioAutenticado } from '../../../../common/auth/decorators';
 import { ZodBody, ZodParam, ZodQuery } from '../../../../common/pipes/zod-validation.pipe';
 import { TOKENS_TRANSVERSALES } from '../../../../shared-kernel/tokens';
 import type { ClockPort } from '../../../../shared-kernel/clock.port';
-import { Inject } from '@nestjs/common';
 import type { Pago } from '../../domain/pago';
 import { ListarPagosDeClienteUseCase } from '../../application/use-cases/listar-pagos-de-cliente.use-case';
 import {
@@ -34,6 +37,7 @@ import {
 import { ObtenerPagoDeClienteUseCase } from '../../application/use-cases/obtener-pago-de-cliente.use-case';
 import { ObtenerPagoUseCase } from '../../application/use-cases/obtener-pago.use-case';
 import { ValidarPagoUseCase } from '../../application/use-cases/validar-pago.use-case';
+import { ValidarPagosLoteUseCase } from '../../application/use-cases/validar-pagos-lote.use-case';
 
 @ApiTags('pagos')
 @Controller('pagos')
@@ -44,6 +48,7 @@ export class PagosController {
     private readonly listarPagos: ListarPagosUseCase,
     private readonly obtenerPago: ObtenerPagoUseCase,
     private readonly validarPago: ValidarPagoUseCase,
+    private readonly validarPagosLote: ValidarPagosLoteUseCase,
     private readonly rechazarPago: RechazarPagoUseCase,
     @Inject(TOKENS_TRANSVERSALES.CLOCK) private readonly clock: ClockPort,
   ) {}
@@ -58,6 +63,23 @@ export class PagosController {
     return this.aRespuesta(
       await this.crearPago.ejecutar({ ...datos, registradoPorId: usuario.id }),
     );
+  }
+
+  // HU-71: `ValidarPagosLoteUseCase` audita individualmente cada pago validado (`EXENTOS`).
+  @Post('validar-lote')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({ summary: 'Valida un lote de pagos registrados y emite sus recibos (HU-71)' })
+  async validarLote(
+    @ZodBody(validarPagosLoteSchema) body: ValidarPagosLoteInput,
+    @UsuarioActual() usuario: UsuarioAutenticado,
+    @Req() req: Request & { id?: string | number },
+  ): Promise<ValidarPagosLoteRespuesta> {
+    return this.validarPagosLote.ejecutar({
+      pagoIds: body.pagoIds,
+      usuarioId: usuario.id,
+      ip: req.ip ?? null,
+      requestId: req.id ? String(req.id) : null,
+    });
   }
 
   @Get()

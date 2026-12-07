@@ -16,7 +16,6 @@ const ENCABEZADOS_CLIENTES = [
 ];
 
 const ENCABEZADOS_POLIZAS = [
-  'numero',
   'identificacionCliente',
   'rucAseguradora',
   'ramo',
@@ -74,14 +73,13 @@ describe('mapearYValidar (HU-34, D9)', () => {
   it('normaliza fechas dd/mm/aaaa, series de Excel como texto y montos con separador de miles', () => {
     const resultado = mapearYValidar(
       hoja(ENCABEZADOS_POLIZAS, [
-        ['POL-001', '1710034065', '1790000001001', 'vida', '1.234,50', '01/01/2026', '46053', ''],
+        ['1710034065', '1790000001001', 'vida', '1.234,50', '01/01/2026', '46053', ''],
       ]),
       'POLIZAS',
     );
 
     if (resultado.tipo !== 'POLIZAS') throw new Error('tipo inesperado');
     expect(resultado.filas[0].datos).toMatchObject({
-      numero: 'POL-001',
       primaTotal: '1234.50',
       fechaInicio: '2026-01-01',
       fechaFin: '2026-01-31',
@@ -92,7 +90,7 @@ describe('mapearYValidar (HU-34, D9)', () => {
   it('rechaza una prima que no alcanza para las cuotas pedidas', () => {
     const resultado = mapearYValidar(
       hoja(ENCABEZADOS_POLIZAS, [
-        ['POL-001', '1710034065', '1790000001001', 'VIDA', '0.01', '01/01/2026', '31/12/2026', '2'],
+        ['1710034065', '1790000001001', 'VIDA', '0.01', '01/01/2026', '31/12/2026', '2'],
       ]),
       'POLIZAS',
     );
@@ -130,4 +128,38 @@ describe('mapearYValidar (HU-34, D9)', () => {
       }),
     ]);
   });
+
+  it.each(['numero', 'Número de Póliza', 'nro poliza', 'no poliza', 'poliza'])(
+    'rechaza con ENCABEZADOS_INVALIDOS (422) si la importación de pólizas incluye la columna prohibida %p (HU-65)',
+    (columnaProhibida) => {
+      let errorCapturado: unknown;
+      try {
+        mapearYValidar(
+          hoja(
+            [columnaProhibida, ...ENCABEZADOS_POLIZAS],
+            [
+              [
+                'POL-2026-00001',
+                '1710034065',
+                '1790000001001',
+                'VIDA',
+                '100',
+                '01/01/2026',
+                '31/12/2026',
+                '1',
+              ],
+            ],
+          ),
+          'POLIZAS',
+        );
+      } catch (error: unknown) {
+        errorCapturado = error;
+      }
+
+      expect(errorCapturado).toMatchObject({
+        codigo: 'REGLA_NEGOCIO',
+        detalles: expect.objectContaining({ motivo: 'ENCABEZADOS_INVALIDOS' }),
+      });
+    },
+  );
 });

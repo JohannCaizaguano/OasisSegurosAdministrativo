@@ -66,15 +66,8 @@ export const COLUMNAS_CLIENTES: readonly ColumnaImportacion[] = [
   },
 ];
 
-/** D11: plantilla de pólizas, en el orden de la hoja. */
+/** D11/HU-65: plantilla de pólizas, en el orden de la hoja (el número se autogenera). */
 export const COLUMNAS_POLIZAS: readonly ColumnaImportacion[] = [
-  {
-    campo: 'numero',
-    encabezado: 'numero',
-    ejemplo: 'POL-2026-001',
-    obligatoria: true,
-    alias: ['numero poliza', 'nro poliza', 'n° poliza', 'poliza'],
-  },
   {
     campo: 'identificacionCliente',
     encabezado: 'identificacionCliente',

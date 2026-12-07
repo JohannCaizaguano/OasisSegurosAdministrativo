@@ -454,9 +454,8 @@ describe('montoPositivoSchema (RN-10)', () => {
   });
 });
 
-describe('crearPolizaSchema (HU-12)', () => {
+describe('crearPolizaSchema (HU-12, HU-65)', () => {
   const valida = {
-    numero: 'POL-2026-001',
     clienteId: CLIENTE_ID,
     aseguradoraId: ASEGURADORA_ID,
     ramoId: RAMO_ID,
@@ -483,22 +482,22 @@ describe('crearPolizaSchema (HU-12)', () => {
     expect(crearPolizaSchema.safeParse({ ...valida, fechaFin: '2026-10-04' }).success).toBe(false);
   });
 
-  it('descarta el estado entrante: el caso de uso crea la póliza VIGENTE', () => {
-    const resultado = crearPolizaSchema.safeParse({ ...valida, estado: 'VENCIDA' });
-    expect(resultado.success).toBe(true);
-    if (resultado.success) {
-      expect(resultado.data).not.toHaveProperty('estado');
-    }
+  it('rechaza numero y estado entrantes: el caso de uso genera el número y crea la póliza VIGENTE', () => {
+    expect(crearPolizaSchema.safeParse({ ...valida, estado: 'VENCIDA' }).success).toBe(false);
+    expect(crearPolizaSchema.safeParse({ ...valida, numero: 'POL-2026-00001' }).success).toBe(
+      false,
+    );
   });
 });
 
-describe('actualizarPolizaSchema (D11)', () => {
+describe('actualizarPolizaSchema (D11, HU-65)', () => {
   it('exige al menos un campo y acepta uno solo', () => {
     expect(actualizarPolizaSchema.safeParse({}).success).toBe(false);
-    expect(actualizarPolizaSchema.safeParse({ numero: 'POL-2026-002' }).success).toBe(true);
+    expect(actualizarPolizaSchema.safeParse({ primaTotal: '1800.00' }).success).toBe(true);
   });
 
-  it('rechaza clienteId y estado: la póliza no cambia de cliente ni salta estados', () => {
+  it('rechaza numero, clienteId y estado: el número no cambia, ni el cliente ni los estados', () => {
+    expect(actualizarPolizaSchema.safeParse({ numero: 'POL-2026-00002' }).success).toBe(false);
     expect(actualizarPolizaSchema.safeParse({ clienteId: CLIENTE_ID }).success).toBe(false);
     expect(actualizarPolizaSchema.safeParse({ estado: 'CANCELADA' }).success).toBe(false);
   });

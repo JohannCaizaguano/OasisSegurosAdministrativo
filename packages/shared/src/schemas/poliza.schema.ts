@@ -5,6 +5,9 @@ import { cuotaSchema } from './cuota.schema';
 
 export const estadoPolizaSchema = z.enum(ESTADOS_POLIZA);
 
+/** HU-65: formato canónico del número de póliza autogenerado (`POL-AAAA-NNNNN`). */
+export const FORMATO_NUMERO_POLIZA = /^POL-\d{4}-\d{5}$/;
+
 const MAX_TEXTO_POLIZA = 2000;
 
 const MENSAJE_COBERTURA = 'La cobertura no puede superar los 2 000 caracteres';
@@ -29,7 +32,6 @@ function textoAlEditar(mensajeMaximo: string) {
 }
 
 const camposPoliza = {
-  numero: z.string().trim().min(1, 'El número es obligatorio').max(50),
   aseguradoraId: z.uuid('Seleccione una aseguradora'),
   ramoId: z.uuid('Seleccione un ramo'),
   primaTotal: montoPositivoSchema,
@@ -53,9 +55,9 @@ export function validarFechas(
   }
 }
 
-/** D9: sin `estado` (el caso de uso crea VIGENTE) y con `ramoId` del catálogo. */
+/** D9/HU-65: `strictObject` rechaza `numero` y `estado`; el caso de uso genera ambos. */
 export const crearPolizaSchema = z
-  .object({ ...camposPoliza, clienteId: z.uuid('Seleccione un cliente') })
+  .strictObject({ ...camposPoliza, clienteId: z.uuid('Seleccione un cliente') })
   .superRefine(validarFechas);
 export type CrearPolizaInput = z.infer<typeof crearPolizaSchema>;
 
@@ -81,6 +83,7 @@ export type CambiarEstadoPolizaInput = z.infer<typeof cambiarEstadoPolizaSchema>
 
 export const polizaSchema = z.object({
   id: z.uuid(),
+  numero: z.string().min(1),
   ...camposPoliza,
   clienteId: z.uuid(),
   // Nombre del ramo ya resuelto por el API, para pintarlo sin otra consulta.
@@ -99,6 +102,8 @@ export const polizaSchema = z.object({
   tienePagosValidados: z.boolean(),
   /** RN-16 (D15): la póliza tiene al menos una cuota VENCIDA. */
   enMora: z.boolean(),
+  /** HU-67: días calendario hasta `fechaFin` en Guayaquil (`null` si no está VIGENTE). */
+  diasParaVencer: z.number().int().nullable().optional(),
   createdAt: z.iso.datetime(),
   updatedAt: z.iso.datetime(),
 });
@@ -132,11 +137,28 @@ export type MiPolizaDetalle = z.infer<typeof miPolizaDetalleSchema>;
 export const ORDENES_POLIZA = ['recientes', 'fechaFinAsc', 'fechaFinDesc'] as const;
 export type OrdenPoliza = (typeof ORDENES_POLIZA)[number];
 
-export const listarPolizasQuerySchema = paginacionQuerySchema.extend({
-  clienteId: z.uuid().optional(),
-  aseguradoraId: z.uuid().optional(),
-  estado: estadoPolizaSchema.optional(),
-  q: z.string().trim().min(1).max(120).optional(),
-  orden: z.enum(ORDENES_POLIZA).default('recientes'),
-});
+export const listarPolizasQuerySchema = paginacionQuerySchema
+  .extend({
+    clienteId: z.uuid().optional(),
+    aseguradoraId: z.uuid().optional(),
+    estado: estadoPolizaSchema.optional(),
+    q: z.string().trim().min(1).max(120).optional(),
+    orden: z.enum(ORDENES_POLIZA).default('recientes'),
+    venceEnDias: z.coerce
+      .number()
+      .int()
+      .refine((v) => v === 30 || v === 60, { message: 'Solo se admite 30 o 60 días' })
+      .optional(),
+    venceDesde: z.iso.date().optional(),
+    venceHasta: z.iso.date().optional(),
+  })
+  .superRefine((value, ctx) => {
+    if (value.venceDesde && value.venceHasta && value.venceHasta < value.venceDesde) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['venceHasta'],
+        message: 'La fecha «venceHasta» no puede ser anterior a «venceDesde»',
+      });
+    }
+  });
 export type ListarPolizasQuery = z.infer<typeof listarPolizasQuerySchema>;

@@ -9,6 +9,8 @@ const EXENTOS = new Set([
   'AuthController.cerrarSesion',
   // D9 de S6: la vista previa solo valida el archivo y lo guarda en Redis; no toca la base.
   'ImportacionesController.previsualizar',
+  // HU-71: `ValidarPagosLoteUseCase` escribe una fila individual VALIDAR/Pago por cada pago validado.
+  'PagosController.validarLote',
 ]);
 
 const METODOS_MUTACION = [
@@ -26,6 +28,9 @@ const ESPERADAS: Record<string, { accion: string; entidad: string }> = {
   'UsuariosController.desactivar': { accion: 'DESACTIVAR', entidad: 'Usuario' },
   'UsuariosController.reactivar': { accion: 'REACTIVAR', entidad: 'Usuario' },
   'UsuariosController.restablecer': { accion: 'RESTABLECER_CONTRASENA', entidad: 'Usuario' },
+  'UsuariosController.restablecerCliente': { accion: 'RESTABLECER', entidad: 'Usuario' },
+  'UsuariosController.desactivarCliente': { accion: 'DESACTIVAR', entidad: 'Usuario' },
+  'UsuariosController.reactivarCliente': { accion: 'REACTIVAR', entidad: 'Usuario' },
   'ClientesController.crear': { accion: 'CREAR', entidad: 'Cliente' },
   'ClientesController.crearCuenta': { accion: 'CREAR', entidad: 'Usuario' },
   'ClientesController.actualizar': { accion: 'MODIFICAR', entidad: 'Cliente' },

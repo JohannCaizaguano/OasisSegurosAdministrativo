@@ -13,6 +13,10 @@ export interface FiltrosPolizas {
   /** D15: la búsqueda es solo por número. */
   q?: string;
   orden: OrdenPoliza;
+  /** HU-67: filtro de pólizas por vencer en 30/60 días o rango explícito. */
+  venceEnDias?: 30 | 60;
+  venceDesde?: string;
+  venceHasta?: string;
   pagina: number;
   porPagina: number;
   /** D25: las lecturas del portal cargan las cuotas no PAGADAS para calcular el avance. */
@@ -30,9 +34,8 @@ export interface PaginaPolizas {
   total: number;
 }
 
-/** D9: sin `estado` (el repositorio siempre crea en VIGENTE) y con `ramoId` del catálogo. */
+/** D9/HU-65: sin `estado` (nace VIGENTE) ni `numero` (se genera desde `secuencia_poliza`). */
 export interface DatosCrearPoliza {
-  numero: string;
   clienteId: string;
   aseguradoraId: string;
   ramoId: string;
@@ -89,7 +92,6 @@ export interface PolizasRepositoryPort {
   /** Con `cuotas`, reemplaza el plan en la misma transacción (D13). */
   actualizar(id: string, datos: DatosActualizarPoliza, cuotas?: CuotaDelPlan[]): Promise<Poliza>;
   cambiarEstado(id: string, estado: EstadoPoliza): Promise<Poliza>;
-  existeNumero(numero: string, exceptoId?: string): Promise<boolean>;
   buscarClienteParaPoliza(id: string): Promise<{ activo: boolean } | null>;
   existeAseguradora(id: string): Promise<boolean>;
   buscarRamoActivoPorId(id: string): Promise<RamoResumen | null>;
@@ -101,4 +103,6 @@ export interface PolizasRepositoryPort {
   listarCartera(filtros: FiltrosCartera): Promise<{ items: CuotaEnCartera[]; total: number }>;
   /** D14: marca VENCIDA toda cuota PENDIENTE o PARCIAL con vencimiento anterior a `hoy`. */
   marcarCuotasVencidas(hoy: string): Promise<number>;
+  /** HU-66: marca VENCIDA toda póliza VIGENTE con `fechaFin < hoy` y registra en bitácora. */
+  marcarPolizasVencidas(hoy: string): Promise<number>;
 }

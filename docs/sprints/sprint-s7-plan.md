@@ -1,659 +1,858 @@
-# Sprint S7 — Plan de implementación
+# Sprint S7 — Plan operativo de implementación
 
-- **Historias:** HT-05 (8 h), HT-06 (8 h), HT-07 (5 h), HT-10 (14 h), HT-17 (1 h), HT-18 (1 h),
+- **Historias (12):** HT-05 (8 h), HT-06 (8 h), HT-07 (5 h), HT-10 (14 h), HT-17 (1 h), HT-18 (1 h),
   HT-19 (2 h), HU-60 (4 h), HU-65 (3 h), HU-66 (3 h), HU-67 (3 h) y HU-71 (4 h).
-- **Horas:** 56 h de backlog sobre 56 h de capacidad. El informe reporta solo horas de backlog (D23).
-  La reestimación aprovecha el scaffolding existente y no representa horas reales ya trabajadas.
-- **Épicas:** EP-01 (HU-60), EP-03 (HU-65, HU-66, HU-67), EP-04 (HU-71), EP-07 (HT-05, HT-06 y
-  HT-17 a HT-19) y EP-08 (HT-07, HT-10).
-- **Fechas:** 30/11/2026 – 11/12/2026 (tabla 6-1). **Hitos:** H4 y H6 quedan por reprogramar cuando
-  el VPS esté disponible; no se registran como cumplidos.
-- **Nombre del sprint:** «Liberación y evaluación». El alcance se actualizó el 06/12/2026 (backlog
-  v2.0). El desglose operativo de las historias añadidas y el prompt definitivo se redactan en la
-  siguiente etapa; el prompt anterior queda suspendido.
-- **Rama:** `feat/sprint-s7-liberacion-evaluacion`. **Tres commits** (D21) y un solo PR.
+- **Horas:** 56 h de backlog sobre 56 h de capacidad (alcance total del proyecto: 68 historias / 405 h;
+  S8: 8 historias / 56 h). El informe reporta solo horas de backlog (D25).
+- **Épicas:** EP-01 (HU-60), EP-03 (HU-65, HU-66, HU-67), EP-04 (HU-71), EP-07 (HT-05, HT-06, HT-17,
+  HT-18, HT-19) y EP-08 (HT-07, HT-10).
+- **Fechas:** 30/11/2026 – 11/12/2026 (tabla 6-1). **Fecha de referencia del plan:** 06/12/2026.
+  **Hitos:** H4 y H6 quedan **por reprogramar** hasta que el VPS esté disponible; nunca se registran
+  como cumplidos antes de su evidencia real.
+- **Nombre del sprint:** «Liberación y evaluación».
+- **Rama:** `feat/sprint-s7-liberacion-evaluacion`. **Tres commits** (D23) y un solo PR.
 - **Ejecuta:** la sesión principal con `subagent-driven-development` y los agentes de área de
-  `.opencode/agents/` (sección 0.1). Los pasos en el VPS y en la evaluación los ejecuta el
-  desarrollador (D19).
-- **Precondición remota:** VPS, dominio con DNS, Brevo y Backblaze B2 para HT-06 y HT-10. El trabajo
-  local puede continuar sin ellos; las fechas remotas se fijan cuando la infraestructura esté lista.
+  `.opencode/agents/` (sección 0.1). Los pasos remotos en el VPS y en la evaluación los ejecuta el
+  desarrollador (D21).
+- **Precondición remota:** VPS (OVHcloud VPS-1), dominio con DNS A, Brevo (SPF/DKIM) y Backblaze B2
+  siguen pendientes. El trabajo local de las 8 historias de código y el trabajo local de HT-05, HT-06,
+  HT-07 y HT-10 se ejecutan sin bloquearse; el despliegue remoto (HT-06) y la evaluación (HT-10) quedan
+  condicionados a la infraestructura. **El S7 no se declara cerrado mientras HT-06 o HT-10 sigan
+  pendientes.**
 
-Este documento es el Sprint Backlog de S7. Las reglas generales están en `AGENTS.md`, el mapa
-técnico en `CLAUDE.md` y las reglas de los módulos del API en `apps/api/src/modules/README.md`.
-Cada agente lee los tres antes de empezar. La fuente de verdad está en `docs/referencia/`, que no se
-edita: si algo de este plan la contradice, gana la referencia; detente y repórtalo.
+Este documento es el Sprint Backlog operativo del S7. Las reglas generales están en `AGENTS.md`, el
+mapa técnico en `CLAUDE.md` y las reglas de los módulos del API en `apps/api/src/modules/README.md`.
+Cada agente lee los tres antes de empezar. La fuente de verdad está en `docs/referencia/`, que **no se
+edita**: si algo de este plan la contradice, gana la referencia; detente y repórtalo.
 
-**Cómo leer las tareas.** Cada tarea indica su **agente**, sus **archivos**, sus **skills**, el
-comportamiento esperado, los casos borde, las pruebas que se escriben primero y su verificación. Los
-bloques **Ejemplo (orientativo)** muestran la forma o la parte delicada; se adaptan al código real.
+---
 
 ## 0. Reglas de ejecución
 
-1. La sesión principal ejecuta las fases en orden: 0 → 1 → 2 → 3 → 4 → 5. Ningún agente arranca una
-   fase por su cuenta. La nueva `v1.0.0` se etiqueta al terminar el código del S7 y se congela
-   durante la medición. Las fechas de despliegue y evaluación se reprograman con el VPS disponible.
-2. TDD en toda lógica nueva (`test-driven-development`): primero la prueba en rojo, luego el código.
-   Antes de cerrar una fase, la sesión principal usa `verification-before-completion` y guarda la
-   salida en el ledger.
-3. Cada agente invoca al empezar las skills de su tarea en el orden de `AGENTS.md`: proceso →
-   tecnología → `ponytail` decide el tamaño.
-4. Tras cambiar `packages/shared/src`: `pnpm --filter @oasis/shared build` y borrar
-   `apps/web/node_modules/.vite`. HU-65 y HU-50 sí requieren contratos compartidos, que se detallarán
-   en el plan operativo.
-5. Nunca se edita `docs/referencia/`.
-6. **Tres commits (D21)**, hechos por la sesión principal, sin líneas de atribución: T11 (infra y
-   herramientas), T22 (eventos de seguridad) y T24 (evidencia e informe). Antes, `git config user.name`
-   debe ser `JohannCaizaguano`. **Sin push, PR ni etiquetas**: los hace el usuario.
-7. No se adelanta trabajo de otros sprints; lo que exceda el alcance va como deuda al informe.
-8. Comentarios solo para el porqué no obvio. Simplificaciones deliberadas con `ponytail:` (techo y
-   salida).
-9. En la fase paralela cada agente compila y prueba **solo su paquete** (`pnpm --filter …`); nadie
-   ejecuta `pnpm -r build` ni `pnpm install` hasta que la sesión principal cierre la fase.
-10. Sin dependencias nuevas previstas: k6 corre en contenedor y el análisis usa las de
-    `infra/evaluacion/requirements.txt`. Si hiciera falta una, la instala la sesión principal.
-11. **Acciones remotas (D19):** ninguna credencial del VPS, de GitHub, del DNS, de Brevo ni de B2 pasa
-    por la IA. Cada comando remoto lo ejecuta el desarrollador con `! ssh oasis@<vps> '…'` (o en la
-    consola del proveedor) en esta sesión; la sesión principal lo propone, espera la salida, la
-    verifica y solo entonces propone el siguiente.
-12. **Congelamiento (D1):** desde la nueva etiqueta `v1.0.0` hasta terminar el análisis no se cambia
-    el código de `apps/` ni de `packages/`.
-13. **Punto de control antes del commit 1 (D22):** la sesión principal se detiene en T10, presenta el
-    resultado y espera un «aprobado» explícito.
+1. **Orden de fases:** la sesión principal ejecuta las fases en orden estricto:
+   `Fase 0 → Fase 1 → Fase 2 → Fase 3 → Fase 4 → Fase 5 → Fase 6 → Fase 7`. Ningún agente arranca una
+   fase por su cuenta.
+2. **TDD obligatorio (`test-driven-development`):** en toda lógica nueva, primero la prueba en rojo,
+   luego el código mínimo que la pasa. Antes de cerrar cada fase, la sesión principal aplica
+   `verification-before-completion` y guarda la salida en `.superpowers/sdd/sprint-s7-plan/`.
+3. **Orden de skills:** proceso → tecnología → `ponytail` decide el tamaño.
+4. **Contratos compartidos (`@oasis/shared`):** tras cambiar `packages/shared/src`, ejecutar
+   `pnpm --filter @oasis/shared build` y limpiar `apps/web/node_modules/.vite` antes de compilar API o
+   SPA.
+5. **Prohibido editar fuente de verdad:** nunca se edita `docs/referencia/PRODUCT_BACKLOG.md`, la tesis,
+   los documentos Word, los manuales ni las pruebas de aceptación.
+6. **Preservación del árbol de trabajo:** existen cambios locales sin commit; prohibido ejecutar
+   `git reset`, `git clean` ni `git checkout` destructivo.
+7. **Tres commits (D23):** hechos solo por la sesión principal, sin líneas de atribución, con
+   `git config user.name` = `JohannCaizaguano`:
+   - **Commit 1 (T15):** código oficial del S7 (contratos, migración, API/worker con eventos de
+     seguridad HT-07, SPA Claroscuro v2, pruebas unitarias, e2e y Playwright).
+   - **Commit 2 (T22):** infraestructura, contenedores endurecidos, scripts VPS/restic, monitoreo con
+     alertas y herramientas locales de evaluación (HT-05, HT-06 local, HT-07 infra, HT-10 local).
+   - **Commit 3 (T29):** documentación, evidencia de despliegue remoto, resultados de evaluación
+     ISO/IEC 25023 e informe `docs/sprints/sprint-s7.md`.
+   - **Sin push, sin PR y sin etiquetas automáticas:** los ejecuta el autor.
+8. **Regla de alcance:** no adelantar historias del S8 (`HU-50`, `HU-31`, `HU-52`, `HU-62`, `HU-68`,
+   `HT-08`, `HT-09`, `HT-11`).
+9. **Paralelismo seguro:** en fases paralelas cada agente compila y prueba **solo su paquete**
+   (`pnpm --filter …`); nadie ejecuta `pnpm -r build` ni `pnpm install` hasta que la sesión principal
+   cierre la fase.
+10. **Congelamiento (D1):** la nueva etiqueta `v1.0.0` se crea al terminar el Commit 2 (todo el código y
+    las herramientas del S7 en verde). Desde el inicio del piloto hasta terminar el análisis de HT-10 no
+    cambia el código de `apps/` ni de `packages/`.
+11. **Acciones remotas (D21):** ninguna credencial del VPS, GitHub, DNS, Brevo ni B2 pasa por la IA. El
+    desarrollador ejecuta cada comando remoto (`! ssh oasis@<vps> '…'` o consola del proveedor), la
+    sesión principal verifica la salida y solo entonces propone el siguiente paso.
+12. **Punto de control previo a `v1.0.0` (D24):** en T21 la sesión principal se detiene, presenta el DoD
+    completo (unitarias, e2e API, Playwright, `prod-local.sh`, Grype, `shellcheck`, `EXPLAIN` de HT-17 y
+    20 corridas de HT-19) y espera un «aprobado» explícito antes del Commit 2.
 
 ### 0.1 Agentes y coordinación
 
-| Agente           | Edita                                                              | Fases   | Tareas                       |
-| ---------------- | ------------------------------------------------------------------ | ------- | ---------------------------- |
-| sesión principal | archivos raíz (`.env*.example`), ledger                            | 0–5     | T0, T10, T11, T22, T24       |
-| `documentacion`  | `docs/` (salvo `referencia/`), `CLAUDE.md`, `AGENTS.md`, READMEs   | 1, 4, 5 | T7, T18, T23                 |
-| `infra`          | `infra/`, `compose.*.yaml`, `Dockerfile`s, `Caddyfile`, `.github/` | 1       | T1–T6                        |
-| `backend-api`    | `apps/api/src/`, `apps/api/prisma/`                                | 5       | T19                          |
-| `verificador`    | `apps/api/test/`, `apps/web/e2e/`                                  | 5       | T20                          |
-| `revisor`        | nada (solo su nota del ledger)                                     | 2, 5    | T8, T21                      |
-| desarrollador    | VPS, DNS, GitHub, Brevo, B2, billetera fría, máquina de carga      | 2–4     | pasos remotos de T9, T12–T17 |
+| Agente            | Edita                                                              | Fases | Tareas                               |
+| ----------------- | ------------------------------------------------------------------ | ----- | ------------------------------------ |
+| sesión principal  | archivos raíz (`.env*.example`), ledger                            | 0–7   | T0, T14, T15, T21, T22, T23–T27, T29 |
+| `contrato-shared` | `packages/shared/src/` (salvo `abi/`), `apps/web/src/contratos/`   | 1     | T1, T2                               |
+| `backend-api`     | `apps/api/src/`, `apps/api/prisma/`                                | 2     | T3, T4, T5, T6, T7, T8               |
+| `frontend-spa`    | `apps/web/src/` (salvo `contratos/`)                               | 3     | T9, T10, T11                         |
+| `verificador`     | `apps/api/test/`, `apps/web/e2e/`                                  | 4     | T12                                  |
+| `infra`           | `infra/`, `compose.*.yaml`, `Dockerfile`s, `Caddyfile`, `.github/` | 5     | T16, T17, T18, T19                   |
+| `documentacion`   | `docs/` (salvo `referencia/`), `CLAUDE.md`, `AGENTS.md`, READMEs   | 5, 7  | T20, T28                             |
+| `revisor`         | nada (solo su nota del ledger)                                     | 4, 5  | T13, T20b                            |
+| desarrollador     | VPS, DNS, GitHub, Brevo, B2, billetera fría, máquina de carga      | 6, 7  | pasos remotos de T23–T27             |
 
 ```text
-Fase 0  sesión principal ── T0 pendientes del S4 y del S6, rama, variables, precondición, línea base
-Fase 1  ┌ infra ── T1 → T2 → T3 → T4 (contenedores, servidor, monitoreo) → T5 → T6 (carga y análisis)
-        └ documentacion ── T7 (en paralelo)
-Fase 2  revisor ── T8 → dueños corrigen · sesión principal + desarrollador ── T9 preparación del VPS ·
-        sesión principal ── T10 DoD local y PUNTO DE CONTROL → T11 COMMIT 1
-        ── el desarrollador hace push y etiqueta v1.0.0 ──
-Fase 3  (cuando el VPS esté disponible) T12 despliegue y TLS → T13 respaldos → T14 monitoreo
-Fase 4  T15 piloto → T16 diez repeticiones → T17 análisis (fechas por reprogramar) →
-        documentacion ── T18 informe de desempeño
-Fase 5  (después del análisis) backend-api ── T19 eventos de seguridad → verificador ── T20 → revisor ── T21 →
-        sesión principal ── T22 COMMIT 2 · documentacion ── T23 · sesión principal ── T24 informe y COMMIT 3
+Fase 0  sesión principal ── T0 pendientes heredados, rama, variables, línea base (sin tocar cambios locales)
+Fase 1  contrato-shared  ── T1 (pólizas/importación/lote) → T2 (cuentas cliente/bitácora)
+Fase 2  backend-api      ── T3 (migración HT-17 + HU-65 + HU-66) → T4 (HU-65 + HU-34) → T5 (HU-66 + HU-67)
+                            → T6 (HU-60) → T7 (HU-71) → T8 (HT-07 eventos de seguridad)
+Fase 3  frontend-spa     ── T9 (HT-19 estabilización + HT-18 lazy/chunks) → T10 (HU-65 + HU-67 + HU-71)
+                            → T11 (HU-60 cuentas cliente + bitácora Sistema)
+Fase 4  verificador      ── T12 (e2e API + Playwright) · revisor ── T13 · sesión principal ── T14 DoD + T15 COMMIT 1
+Fase 5  ┌ infra          ── T16 (HT-05 compose/roles) → T17 (prod-local + Grype) → T18 (HT-06 scripts + HT-07 alertas)
+        │                   → T19 (HT-10 siembra + k6 actualizado a HU-65 + análisis)
+        └ documentacion  ── T20 (contraste ADR + guía del VPS)
+        revisor ── T20b · sesión principal ── T21 DoD local + PUNTO DE CONTROL → T22 COMMIT 2
+        ── el desarrollador hace push, fusión y etiqueta v1.0.0 (congelamiento) ──
+Fase 6  (condicionada a VPS disponible · H4 por reprogramar)
+        sesión principal + desarrollador ── T23 preparación VPS → T24 despliegue, TLS y humo → T25 respaldos y monitoreo
+Fase 7  (condicionada a Fase 6 · H6 por reprogramar)
+        sesión principal + desarrollador ── T26 piloto + diez repeticiones → T27 análisis y limpieza de volúmenes
+        documentacion ── T28 (informe de desempeño + docs) · sesión principal ── T29 sprint-s7.md y COMMIT 3
 ```
 
-**Por qué este orden.** El VPS se prepara (T9) antes del commit porque no necesita el código; el
-despliegue (T12) necesita las imágenes publicadas, que solo existen después del push y la etiqueta
-del desarrollador. Los eventos de seguridad (T19) son código de la API y esperan al análisis (D1).
-
-**Traspasos.** Cada agente cierra su tarea con una nota en `.superpowers/sdd/sprint-s7-plan/<agente>.md`
-(qué hizo, salida resumida de sus comandos, desvíos con su motivo y lo que necesita el siguiente) y
-responde a la sesión principal con un resumen corto. Las salidas de los comandos remotos van a
-`.superpowers/sdd/sprint-s7-plan/servidor.md`, **sin secretos** (se recortan antes de guardarlas).
-
-**Fronteras.** Si un agente necesita un cambio fuera de su carpeta, no lo hace: lo anota y la sesión
-principal relanza al dueño. Si el `verificador` encuentra un bug de producto, deja la prueba en rojo
-como evidencia.
-
-**Frenos.** Si una decisión de la sección 2 deja de ser viable, la sesión principal se detiene e
-invoca `grilling` con su recomendación. Los agentes no reabren decisiones.
+**Traspasos y fronteras.** Cada agente cierra su tarea anotando en
+`.superpowers/sdd/sprint-s7-plan/<agente>.md` qué cambió, salidas resumidas de verificación y desvíos.
+Las salidas remotas van a `.superpowers/sdd/sprint-s7-plan/servidor.md` **sin secretos**. Si un agente
+necesita un cambio fuera de su carpeta, no edita ese archivo: lo reporta y la sesión principal relanza
+al dueño. Si una decisión de la sección 2 deja de ser viable, la sesión principal se detiene e invoca
+`grilling`.
 
 ### 0.2 Skills por tarea
 
-| Momento                        | Agente           | Skills                                                                                                  |
-| ------------------------------ | ---------------- | ------------------------------------------------------------------------------------------------------- |
-| Todo el sprint                 | sesión principal | `subagent-driven-development`, `ponytail`, `verification-before-completion`; `grilling` solo como freno |
-| Toda lógica nueva              | todos            | `test-driven-development`                                                                               |
-| Fallo o prueba roja inesperada | todos            | `systematic-debugging`                                                                                  |
-| T1–T6 contenedores y carga     | `infra`          | `bash-defensive-patterns`                                                                               |
-| T7, T18 y T23 documentación    | `documentacion`  | `humanizador-es` al final de cada documento; `dataviz` para las gráficas del informe de desempeño       |
-| T19 API                        | `backend-api`    | `nestjs-best-practices`, `nodejs-best-practices`, `nodejs-backend-patterns`                             |
-| T20 e2e                        | `verificador`    | `nestjs-best-practices`                                                                                 |
-| T8 y T21 revisión              | `revisor`        | `ponytail-review`, `security-review` (diff)                                                             |
-| T9, T12–T17 servidor           | sesión principal | `bash-defensive-patterns`, `verification-before-completion`                                             |
+| Momento                      | Agente            | Skills                                                                                                  |
+| ---------------------------- | ----------------- | ------------------------------------------------------------------------------------------------------- |
+| Todo el sprint               | sesión principal  | `subagent-driven-development`, `ponytail`, `verification-before-completion`; `grilling` solo como freno |
+| Toda lógica nueva            | todos             | `test-driven-development`                                                                               |
+| Fallo o intermitencia        | todos             | `systematic-debugging`                                                                                  |
+| T1–T2 esquemas               | `contrato-shared` | `zod`, `vitest`                                                                                         |
+| T3 migración                 | `backend-api`     | `prisma-cli`, `prisma-client-api`                                                                       |
+| T4–T8 API y worker           | `backend-api`     | `nestjs-best-practices`, `nodejs-best-practices`, `nodejs-backend-patterns`, `prisma-client-api`        |
+| T9–T11 SPA                   | `frontend-spa`    | `react-best-practices`, `react-hook-form`, `zod`, `vite`, `vitest`, `impeccable`, `accessibility`       |
+| T12 e2e y Playwright         | `verificador`     | `nestjs-best-practices`, `playwright-best-practices`                                                    |
+| T13 y T20b revisión          | `revisor`         | `ponytail-review`, `security-review` (diff), `accessibility`                                            |
+| T16–T19 contenedores y carga | `infra`           | `bash-defensive-patterns`                                                                               |
+| T20 y T28 documentación      | `documentacion`   | `humanizador-es` al final de cada documento                                                             |
+| T23–T27 ejecución remota     | sesión principal  | `bash-defensive-patterns`, `verification-before-completion`                                             |
 
-**Sin worktrees ni commits por tarea.** Ledger en `.superpowers/sdd/sprint-s7-plan/` (ignorado por
-git).
+**Sin worktrees ni commits por tarea.** Ledger en `.superpowers/sdd/sprint-s7-plan/` (ignorado por git).
 
-## 1. Alcance
+---
 
-### HT-05 — Contenerización con Docker (RNF-11, RNF-22, RNF-32, RNF-40)
+## 1. Alcance oficial del S7 (12 historias · 56 h)
 
-- Dockerfile multi-stage del API con destinos runtime y migrator; imagen web basada en Caddy.
-- `compose.dev` levanta PostgreSQL, Redis y el nodo de Hardhat.
-- `compose.prod` separa las redes edge e internal, con healthchecks y límites de recursos.
-- La clave de firma solo existe en el contenedor worker.
-- `compose.prod` se levanta en local con imágenes construidas localmente.
-- Contenedores sin root, con sistema de archivos de solo lectura, `cap_drop: ALL` y
-  `no-new-privileges`.
-- La aplicación usa un usuario de PostgreSQL sin DDL, las migraciones otro, y Redis exige
-  contraseña.
-- Grype analiza las imágenes en la CI y falla ante vulnerabilidades críticas.
+1. **HT-05 — Contenerización con Docker (8 h):** Dockerfiles multi-stage (`runtime`, `migrator`, web
+   Caddy), `compose.dev`, `compose.prod` con redes `edge`/`internal`, límites, healthchecks, clave solo
+   en `worker`, `prod-local`, contenedores sin root / `read_only` / `cap_drop: ALL` /
+   `no-new-privileges`, usuarios PostgreSQL separados (`oasis_migrator` y `oasis_app`), Redis con
+   contraseña y Grype en CI/deploy fallando ante críticas.
+2. **HT-06 — Despliegue en VPS con CI/CD (8 h):** VPS endurecido (no root, SSH solo clave, ufw,
+   fail2ban), TLS automático con Caddy, `deploy.yml` a GHCR con prueba de humo y reversión, `pg_dump`
+   diario rotado 7 días con restauración probada, `REGISTRADOR_ROLE` en Amoy y respaldos cifrados con
+   restic en Backblaze B2 (S3) retenidos 30 días con restauración probada en entorno limpio.
+3. **HT-07 — Instrumentación y monitoreo (5 h):** `/metrics` solo en red interna con histogramas por
+   ruta, `compose.monitoring` (Prometheus, Grafana, cAdvisor, node-exporter), tablero provisionado sin
+   puertos públicos, eventos de seguridad en el API con `requestId` y sin datos personales ni secretos
+   (redacción de pino) y alertas de Grafana por correo ante picos de logins fallidos o 403/429.
+4. **HT-10 — Evaluación de la eficiencia de desempeño (14 h):** escenarios E1 (5 UV) y E2 (20 UV) de k6
+   sobre OP1–OP4 y OP6 (5 repeticiones por escenario en orden sorteado, 1 min calentamiento + 5 min
+   medición), ocho medidas ISO/IEC 25023:2016 (`PTb-1-G` a `PTb-5-G`, `PRu-1-G` a `PRu-3-G`), anclaje
+   OP5 y gas medio desde `recibo`, puntaje ponderado, nivel de aceptación y contraste de hipótesis en E2.
+5. **HT-17 — Índice compuesto para el listado de pagos (1 h):** migración que crea
+   `idx_pago_poliza_estado` sobre `(poliza_id, estado)`, verificada con `EXPLAIN` y aplicada antes de
+   etiquetar `v1.0.0`.
+6. **HT-18 — División del paquete de la aplicación web por rutas (1 h):** carga diferida con
+   `React.lazy` y estado de carga accesible + división de chunks en Vite; build sin aviso de tamaño de
+   paquete; Vitest y Playwright en verde.
+7. **HT-19 — Estabilización de las pruebas intermitentes (2 h):** identificar y corregir la causa raíz
+   de `FormularioPago.test.tsx`, `FormularioPoliza.test.tsx` y `PolizasPage.test.tsx`; 20 corridas
+   seguidas en verde sin agregar reintentos que oculten fallos.
+8. **HU-60 — Gestionar las cuentas de los clientes (4 h):** lista paginada de cuentas `CLIENTE` con
+   cliente, correo, estado y búsqueda; restablecer contraseña (temporal única, cierra sesiones, encola
+   correo); desactivar/reactivar solo la cuenta sin desactivar al cliente (desactivar cierra sesiones);
+   todo en bitácora. No incluye «último ingreso» (corresponde a HU-62 en S8).
+9. **HU-65 — Numerar las pólizas automáticamente (3 h):** formato secuencial `POL-AAAA-NNNNN` sin
+   huecos por carreras (ADR-035); no editable en SPA ni API; HU-34 deja de recibir `numero` en
+   importación y lo asigna automáticamente; pólizas históricas conservan su número. (El cruce de HU-50
+   por aseguradora + cliente + ramo entra en S8).
+10. **HU-66 — Vencer las pólizas automáticamente (3 h):** tarea diaria del worker en `America/Guayaquil`
+    que marca `VENCIDA` toda póliza `VIGENTE` con `fechaFin < hoy` de forma idempotente; RN-01 bloquea
+    registrar y validar pagos con `fechaFin < hoy` aunque el cron no haya corrido; bitácora registra
+    `CAMBIAR_ESTADO` del sistema por cada póliza vencida.
+11. **HU-67 — Ver las pólizas por vencer (3 h):** filtros de vencimiento a 30 días, 60 días o rango de
+    fechas en `GET /polizas` y `/polizas`; contador en el panel del personal con enlace a la lista de 30
+    días; cada fila muestra los días restantes para el vencimiento.
+12. **HU-71 — Validar pagos en lote (4 h):** selección múltiple de pagos `REGISTRADO` (uno a uno o todos
+    los de la página), diálogo de confirmación con cantidad y total, cada pago validado en su propia
+    transacción reutilizando HU-18 (RN-01, RN-02, recibo, anclaje, correo) sin detener los demás si uno
+    falla, y resultado detallado `{ validados, fallidos }`.
 
-### HT-06 — Despliegue en VPS con CI/CD (RNF-10, RNF-16, RNF-39)
+### 1.1 Pendientes heredados (acciones del autor)
 
-- VPS endurecido: usuario no root, SSH solo con clave, ufw y fail2ban.
-- Caddy obtiene y renueva el certificado TLS automáticamente.
-- `deploy.yml` publica las imágenes en GHCR y despliega con prueba de humo.
-- Respaldo diario con `pg_dump` rotado 7 días y restauración probada.
-- La cuenta operadora tiene `REGISTRADOR_ROLE` en el contrato desplegado en Amoy.
-- Respaldos cifrados con restic en almacenamiento externo compatible con S3, conservados 30 días,
-  con la restauración del respaldo cifrado probada en un entorno limpio.
+Pasan al S7 desde S4 y S6 (`docs/sprints/sprint-s6.md` §10 y §11):
 
-### HT-07 — Instrumentación y monitoreo (RNF-05, RNF-06, RNF-38)
+1. **HT-15.1:** crear billetera fría y ejecutar `transferir-admin` en Amoy; guardar txHash.
+2. **Aceptación del Product Owner del S6.**
+3. **Política de datos v1.0** confirmada por Oasis Seguros.
+4. **Pruebas manuales del S6:** Excel real de Oasis en importación, lector de pantalla en política y
+   asistente de importación, e impresión de recibo a PDF A4.
+5. **Infraestructura remota:** contratar VPS OVHcloud VPS-1, dominio con DNS A, Brevo (SPF/DKIM) y
+   Backblaze B2.
 
-- El API expone `/metrics` con histogramas de tiempo por ruta, solo en la red interna.
-- `compose.monitoring` levanta Prometheus, Grafana, cAdvisor y node-exporter.
-- Grafana tiene un tablero provisionado y no expone puertos públicos.
-- Eventos de seguridad (logins fallidos, 401, 403 y 429, cambios de contraseña y de rol) con su
-  `requestId` y sin datos personales ni secretos.
-- Alertas por correo ante picos de logins fallidos o de respuestas 403 y 429.
+### 1.2 Fuera de alcance (no implementar en S7)
 
-### HT-10 — Evaluación de la eficiencia de desempeño (EC-01, EC-02, EC-03 y EC-09)
+- Historias del S8: `HU-50`, `HU-31`, `HU-52`, `HU-62`, `HU-68`, `HT-08`, `HT-09`, `HT-11`.
+- Cambios a `apps/` o `packages/` entre el piloto y el cierre del análisis de HT-10 (D1).
 
-- Escenarios E1 (5 usuarios virtuales) y E2 (20) de k6 con tasa de llegada constante sobre listar
-  pólizas (OP1), registrar póliza (OP2), registrar pago (OP3), validar pago (OP4) y verificar recibo
-  (OP6); cinco repeticiones por escenario en orden sorteado, cada una con 1 min de calentamiento y
-  5 min de medición.
-- Se obtienen PTb-1-G a PTb-5-G y PRu-1-G a PRu-3-G según las fichas de medida.
-- El tiempo de anclaje (OP5) y el gas medio se calculan a partir de la tabla Recibo.
-- Se calculan el puntaje ponderado y el nivel de aceptación, cada medida se compara con su umbral y
-  se contrasta la hipótesis en E2.
+---
 
-### Historias añadidas el 06/12/2026
+## 2. Decisiones técnicas (no reabrir)
 
-- HT-17: índice `(poliza_id, estado)` antes de fijar la nueva `v1.0.0`.
-- HT-18: carga diferida de rutas y estabilización del paquete inicial.
-- HT-19: corrección de la causa de las tres pruebas intermitentes, sin reintentos que oculten el fallo.
-- HU-60: listado, restablecimiento de contraseña, activación y desactivación de cuentas CLIENTE.
-- HU-65: numeración automática; HU-34 deja de recibir el número y HU-50 cruza por aseguradora, cliente
-  y ramo, con selección explícita si hay varias coincidencias (ADR-035).
-- HU-66: vencimiento automático y bloqueo de pagos fuera de vigencia.
-- HU-67: filtros de pólizas por vencer a 30 o 60 días.
-- HU-71: selección y validación de pagos en lote reutilizando HU-18.
+| #   | Decisión                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        | Motivo                                                                            |
+| --- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------- |
+| D1  | **Versión evaluada y congelamiento:** la nueva `v1.0.0` se etiqueta al terminar el Commit 2 (todas las historias de código del S7 + eventos HT-07 + infra local). Entre el piloto y el fin del análisis de HT-10 no cambia `apps/` ni `packages/`. El S8 sale como `v1.1.0`.                                                                                                                                                                                                                                                                                                                                                                                    | Una sola versión medida y trazable; no existe etiqueta ni evidencia previa.       |
+| D2  | **Contador anual `POL-AAAA-NNNNN` (HU-65, ADR-035):** tabla `secuencia_poliza (anio INT PK, ultimo_numero INT)` actualizada atómicamente con `INSERT … ON CONFLICT (anio) DO UPDATE SET ultimo_numero = secuencia_poliza.ultimo_numero + 1 RETURNING ultimo_numero` dentro de la `$transaction` de creación, usando el año de `America/Guayaquil`. Compatible con `oasis_app` (solo `SELECT, INSERT, UPDATE`, sin DDL ni `DELETE`).                                                                                                                                                                                                                             | Garantiza correlativos sin huecos por carreras y respeta mínimo privilegio BD.    |
+| D3  | **Impacto de HU-65 en importación y k6:** `crearPolizaSchema` y `filaPolizaImportacionSchema` eliminan el campo `numero`; `PATCH /polizas/:id` rechaza cualquier intento de editar `numero`; `infra/k6/evaluacion.js` (OP2) deja de enviar `numero` en `POST /polizas`.                                                                                                                                                                                                                                                                                                                                                                                         | Criterio literal de HU-65 y ADR-035; evita que OP2 falle en HT-10.                |
+| D4  | **Bitácora de sistema (HU-66):** `BitacoraAuditoria.usuarioId` pasa a nullable (`String?`) en la migración del S7. Cada póliza vencida por el worker escribe una fila `CAMBIAR_ESTADO` sobre `Poliza` con `usuarioId = null` y `detalle: { estadoAnterior: 'VIGENTE', estadoNuevo: 'VENCIDA', origen: 'SISTEMA' }`. El API y `/admin?pestana=bitacora` muestran «Sistema» cuando `usuario` es `null`.                                                                                                                                                                                                                                                           | Cumple criterio literal sin contaminar `Usuario` con cuentas ficticias.           |
+| D5  | **Guarda defensiva RN-01 (HU-66):** `exigirPolizaVigente` en `pagos.use-cases.ts` consulta `estado` y `fechaFin` de la póliza y responde `422 POLIZA_NO_VIGENTE` si `estado !== 'VIGENTE'` o `fechaFin < fechaEnGuayaquil(new Date())`, tanto al registrar como al validar pagos.                                                                                                                                                                                                                                                                                                                                                                               | Criterio literal: bloquea pagos fuera de vigencia aunque el cron no haya corrido. |
+| D6  | **Pólizas por vencer (HU-67):** `listarPolizasQuerySchema` agrega `venceEnDias` (`30 \| 60`) y `venceDesde`/`venceHasta` (fecha ISO); al usarlos filtra `estado = VIGENTE` y el rango de `fechaFin` respecto a hoy en Guayaquil. Cada ítem devuelve `diasParaVencer` (entero). `GET /indicadores` suma `polizasPorVencer30Dias`.                                                                                                                                                                                                                                                                                                                                | Cumple los tres criterios de HU-67 reutilizando el índice `idx_poliza_fecha_fin`. |
+| D7  | **Cuentas de clientes (HU-60):** rutas dedicadas solo `ADMIN` en `UsuariosController`: `GET /usuarios/clientes` (paginado con `q`, `activo`), `POST /usuarios/clientes/:id/restablecer-contrasena` (`@Auditar('RESTABLECER', 'Usuario')`), `POST /usuarios/clientes/:id/desactivar` y `reactivar` (`@Auditar('DESACTIVAR'/'REACTIVAR', 'Usuario')`). `GET /usuarios` sigue exclusivo del personal. Al restablecer devuelve `{ contrasenaTemporal, correoEnviado }` una sola vez, cierra sesiones y encola plantilla `contrasena-restablecida`. En la SPA: sub-pestaña «Cuentas de clientes» en `/admin?pestana=usuarios` y acciones rápidas en `/clientes/:id`. | Separa personal y clientes sin romper contratos previos y enriquece la gestión.   |
+| D8  | **Validación en lote (HU-71):** `POST /pagos/validar-lote` (`@Roles('ADMIN', 'OPERADOR')`) recibe `{ pagoIds: uuid[], confirmado: true }` (1–50 IDs deduplicados). Itera en orden llamando a `ValidarPagoUseCase` en su propia transacción por pago (sin abortar el lote si uno falla), registra auditoría `VALIDAR`/`Pago` por cada pago validado y responde `{ validados: [{ pagoId, reciboId, codigo }], fallidos: [{ pagoId, motivo, mensaje }] }`.                                                                                                                                                                                                         | Reutiliza HU-18 completo (RN-01, RN-02, recibo, anclaje, correo) y RN-17/RNF-13.  |
+| D9  | **Índice compuesto (HT-17):** `@@index([polizaId, estado], map: "idx_pago_poliza_estado")` en `Pago`, creado en la migración del S7 antes de `v1.0.0` y verificado con `EXPLAIN`.                                                                                                                                                                                                                                                                                                                                                                                                                                                                               | Criterio literal de HT-17.                                                        |
+| D10 | **División de paquete web (HT-18):** `AdminPage.tsx` carga sus sub-vistas con `React.lazy` + `<Suspense>` accesible (`role="status"`), y `apps/web/vite.config.ts` define `build.rollupOptions.output.manualChunks` (React/Router, TanStack Query, Radix, Lucide, Zod) sin elevar `chunkSizeWarningLimit`.                                                                                                                                                                                                                                                                                                                                                      | Elimina el aviso real de Vite manteniendo Vitest y Playwright en verde.           |
+| D11 | **Estabilización de pruebas (HT-19):** corregir las causas raíz sin reintentos: eliminar el timeout corto `2000 ms` de `FormularioPoliza.test.tsx`, limpiar `QueryClient` (`gcTime: 0` + `clear()` en `afterEach`), sincronizar el efecto de monto sugerido en `FormularioPago` / test y controlar el debounce/consultas en `PolizasPage.test.tsx`. Validar con 20 corridas seguidas.                                                                                                                                                                                                                                                                           | Criterio literal de HT-19; prohíbe `retry` que oculte fallos.                     |
+| D12 | **Eventos de seguridad en `v1.0.0` (HT-07):** se implementan en el Commit 1 (antes de `v1.0.0`): `{ evento: 'seguridad', tipo, requestId, ruta, metodo, usuarioId?, ipRed }` con `ipRed` truncada (`/24` IPv4, `/48` IPv6), redacción de pino suma `req.body.token`, y contador Prometheus `oasis_eventos_seguridad_total{tipo}` (`LOGIN_FALLIDO`, `NO_AUTENTICADO`, `PROHIBIDO`, `LIMITE`, `CAMBIO_CONTRASENA`, `CAMBIO_ROL`).                                                                                                                                                                                                                                 | Cierra HT-07 completa en S7 y permite probar alertas apenas exista el VPS.        |
+| D13 | **Endurecimiento de contenedores (HT-05):** todos los servicios de `compose.prod.yaml` con `read_only: true`, `cap_drop: [ALL]`, `security_opt: [no-new-privileges:true]`, usuarios no root (`oasis`, `70:70`, `999:999`), `tmpfs` mínimos documentados, y `cap_add: [NET_BIND_SERVICE]` solo en Caddy. Imágenes base fijadas por digest.                                                                                                                                                                                                                                                                                                                       | Criterio literal de HT-05.                                                        |
+| D14 | **Dos usuarios de PostgreSQL y Redis con contraseña (HT-05):** `oasis_migrator` (DDL) y `oasis_app` (`SELECT, INSERT, UPDATE` en tablas, `USAGE` en secuencias, `DELETE` solo en `cuota` concedido idempotentemente tras `migrate`). `infra/postgres/init/01-roles.sh`. Redis exige `REDIS_PASSWORD` en `compose.prod` y `compose.dev`.                                                                                                                                                                                                                                                                                                                         | Defensa en profundidad de RN-09 y criterio literal de HT-05.                      |
+| D15 | **Grype y `prod-local.sh` (HT-05):** `anchore/scan-action` fijada por SHA (`severity-cutoff: critical`, `fail-build: true`) sobre `api`, `migrator` y `web` en `ci.yml` y `deploy.yml`. `infra/scripts/prod-local.sh` + `compose.prod.local.yaml` levanta producción en local, verifica permisos de `oasis_app` (`CREATE TABLE` y `DELETE FROM "pago"` fallan), `NOAUTH` de Redis y humo HTTP.                                                                                                                                                                                                                                                                  | Criterios literales de HT-05.                                                     |
+| D16 | **VPS, despliegue con reversión y respaldos (HT-06):** `bootstrap-vps.sh` idempotente (usuario `oasis`, SSH solo clave, ufw 22/80/443, fail2ban, `unattended-upgrades`, Docker). `deploy.yml` (`production`, etiquetas `v*`/`workflow_dispatch`) + `deploy.sh` con reversión automática ante humo fallido. `backup-db.sh` (7 días) + `backup-restic.sh` / `restore-restic.sh` (Backblaze B2 S3, 30 días, systemd 03:00, restauración probada en contenedor limpio).                                                                                                                                                                                             | Criterios literales de HT-06 (RNF-10, RNF-16, RNF-39).                            |
+| D17 | **Amoy y Brevo en producción (HT-06):** nueva cuenta operadora con `REGISTRADOR_ROLE` otorgado con billetera fría (`grant-registrador.ts`), clave solo en `.env.worker`. Brevo por SMTP (`smtp-relay.brevo.com:587`, STARTTLS) con SPF/DKIM/DMARC verificados.                                                                                                                                                                                                                                                                                                                                                                                                  | ADR-006, HT-15 y ADR-023.                                                         |
+| D18 | **Monitoreo y alertas (HT-07):** `compose.monitoring.yaml` con límites (Prometheus 256 MB, Grafana 256 MB, cAdvisor 128 MB, node-exporter 64 MB), retención 15 días, `/metrics` bloqueado en Caddy (404), Grafana sin puertos públicos (acceso por túnel SSH) y reglas de alerta provisionadas (`LOGIN_FALLIDO > 20` y `PROHIBIDO\|LIMITE > 50` en 5 min) con correo por Brevo.                                                                                                                                                                                                                                                                                 | Criterio literal de HT-07 y fuente de métricas de HT-10.                          |
+| D19 | **Entorno de evaluación (HT-10):** VPS-1 con `compose.prod` + `compose.monitoring` + `infra/evaluacion/compose.evaluacion.yaml` (Prometheus 1 s, 1 800 req/min). Antes de cada repetición `infra/k6/sembrar-evaluacion.ts` siembra 5 000 clientes, 8 000 pólizas y 40 000 pagos sintéticos (semilla fija) y valida cola de anclaje vacía. k6 corre desde máquina externa (`grafana/k6:1.0.0`). Al cerrar el análisis se vacían volúmenes (`down -v`) y se deja la base limpia para el S8.                                                                                                                                                                       | Respeta tabla 8-1 y evita mezclar datos sintéticos con reales.                    |
+| D20 | **Escenarios, medidas y análisis (HT-10):** E1 (5 req/s + OP4 c/10 s) y E2 (20 req/s + OP4 c/5 s), 1 min calentamiento + 5 min medición, 5 repeticiones cada uno en orden sorteado (`sortear_orden.py`), tras un piloto no contabilizado. Medidas `PTb-1-G` a `PTb-5-G`, `PRu-1-G` a `PRu-3-G`, OP5 y gas medio con `exportar_prometheus.py`, `recibos.sql` y `analisis_eficiencia.py` hacia `docs/evaluacion/desempeno/`.                                                                                                                                                                                                                                      | Trazabilidad exacta al Capítulo III y IV de la tesis.                             |
+| D21 | **Ejecución remota segura:** la IA prepara y prueba scripts en local; el desarrollador corre comandos remotos en esta sesión (`! ssh …`), la sesión principal verifica salidas recortadas sin secretos (nunca `cat` de `.env*`).                                                                                                                                                                                                                                                                                                                                                                                                                                | Evidencia verificable sin exposición de credenciales.                             |
+| D22 | **Pruebas por historia:** TDD unitario en shared/API/worker/SPA, e2e Supertest para HU-60/65/66/67/71 y eventos HT-07, Playwright para HU-60/65/67/71 y `diseno.spec.ts`, `EXPLAIN` para HT-17, 20 corridas para HT-19, `prod-local.sh` + Grype para HT-05 y piloto + 10 repeticiones para HT-10.                                                                                                                                                                                                                                                                                                                                                               | Cobertura 100 % de criterios de aceptación (sección 11).                          |
+| D23 | **Tres commits:** Commit 1 (código oficial S7), Commit 2 (infra y herramientas locales antes de `v1.0.0`), Commit 3 (evidencia remota, evaluación e informe). Un solo PR.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       | Separa código de producto, infraestructura y evidencia post-evaluación.           |
+| D24 | **Punto de control (T21):** pausa obligatoria antes del Commit 2 con DoD completo y espera de «aprobado» explícito.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             | Garantiza la calidad de `v1.0.0` antes de congelar y medir.                       |
+| D25 | **Horas:** el informe reporta solo las 56 h de backlog oficial (sección 12).                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    | Criterio de trazabilidad del proyecto.                                            |
 
-El desglose de tareas, agentes y pruebas de estas historias se incorporará al plan operativo del S7.
-
-### 1.1 Cronograma de la evaluación y de los hitos
-
-| Momento                       | Qué ocurre                                                | Hito                |
-| ----------------------------- | --------------------------------------------------------- | ------------------- |
-| Al terminar el código del S7  | Se etiqueta la nueva `v1.0.0` y comienza el congelamiento |                     |
-| Cuando el VPS esté disponible | Despliegue por HTTPS, respaldos, monitoreo y piloto       | H4, por reprogramar |
-| Después del piloto            | Diez repeticiones en el orden de `sortear_orden.py`       |                     |
-| Al terminar las repeticiones  | Análisis e informe de desempeño                           | H6, por reprogramar |
-| Después del análisis          | Código de S8 y eventos de seguridad que salen en `v1.1.0` |                     |
-
-Entre el piloto y el análisis no se cambia el código evaluado. Los hitos H0 a H3 no cambian; H5 y H7
-son del S8 y sus fechas también dependen de cerrar la evaluación.
-
-### 1.2 Pendientes heredados del S4 y del S6 (acciones del autor)
-
-Pasan al S7 en la replanificación del 04/12/2026 (S6 §10 y §11; S4):
-
-1. **HT-15.1:** crear la billetera fría y ejecutar `transferir-admin` en Amoy; guardar el txHash
-   (ADR-021; `docs/despliegue.md` §4).
-2. **Aceptación del Product Owner del S6** en la revisión del incremento.
-3. **Política de datos v1.0** confirmada por Oasis Seguros (si cambia, se publica como 1.1 y los
-   clientes la aceptan de nuevo).
-4. **Pruebas manuales del S6** (S6 §11): el Excel real de Oasis en la importación, lector de pantalla
-   en la política y en el asistente de importación, e impresión de un recibo a PDF A4.
-5. **Contratar** el VPS (OVHcloud VPS-1), el dominio con su registro DNS A, Brevo (con SPF y DKIM) y
-   Backblaze B2 (precondición del sprint).
-
-La deuda técnica del S6 se reubica así: HT-17, HT-18 y HT-19 pasan al S7; HU-31, la política de 8
-contra 12 caracteres y `enMora` en pólizas CANCELADA pasan al S8. Los elementos que quedan fuera del
-alcance documental no se incorporan a este plan.
-
-### Fuera de alcance (no implementar)
-
-- HU-50 y HU-31 (S8); cabeceras finales, ZAP y límite en Redis (HT-08, S8). En el S7 el despliegue
-  no incluye esas cabeceras.
-- Cambios al código de `apps/` y `packages/` entre el piloto y el análisis (D1).
-
-## 2. Decisiones tomadas (no reabrir)
-
-| #   | Decisión                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          | Motivo                                                                                                      |
-| --- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------- |
-| D1  | **Nueva versión evaluada y congelamiento**: `v1.0.0` se etiqueta cuando termine el código del S7, incluidas las historias añadidas. Desde el piloto hasta terminar el análisis no cambia `apps/` ni `packages/`. El despliegue y las fechas de HT-10 quedan pendientes del VPS. El código de S8 sale como `v1.1.0`.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               | Una sola versión medida y trazable; no existen todavía etiqueta ni resultados anteriores que contradecir.   |
-| D2  | **Endurecimiento de contenedores**: en `compose.prod.yaml`, todos los servicios con `read_only: true`, `cap_drop: [ALL]`, `security_opt: [no-new-privileges:true]` y `tmpfs` donde escriben (`/tmp`; PostgreSQL además `/var/run/postgresql`; Caddy `/config` y `/data` como volúmenes). Usuarios: API y worker `oasis` (ya en el Dockerfile), PostgreSQL `user: "70:70"` (alpine), Redis `user: "999:999"`, Caddy con `cap_add: [NET_BIND_SERVICE]` como única excepción y usuario no root. Toda excepción lleva su motivo escrito junto al servicio.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            | Criterio literal de HT-05.                                                                                  |
-| D3  | **Dos usuarios de PostgreSQL**: `oasis_migrator` (dueño del esquema, DDL) y `oasis_app` (`SELECT, INSERT, UPDATE` en todas las tablas y `USAGE` en secuencias, más `DELETE` solo en `cuota`, la única tabla con borrado legítimo, ADR-020). Script `infra/postgres/init/01-roles.sh` (al crear el volumen) y `ALTER DEFAULT PRIVILEGES FOR ROLE oasis_migrator` para las tablas futuras. Como el esquema no cambia (D1), el `DELETE` sobre `cuota` lo concede `deploy.sh` con `psql` después de `migrate`, de forma idempotente. El servicio `migrate` usa `MIGRATION_DATABASE_URL`; API y worker, `DATABASE_URL` con `oasis_app`. Una prueba en compose comprueba que `oasis_app` no puede `CREATE TABLE` ni `DELETE FROM "pago"` (nombres físicos, ADR-032).                                                                                                                                                                                                                                                                                                    | Defensa en profundidad de RN-09 a nivel de base.                                                            |
-| D4  | **Redis con contraseña**: `REDIS_PASSWORD` en `.env.prod` (`--requirepass` y `REDIS_URL=redis://:<pass>@redis:6379`); `compose.dev` también la exige para que el código no dependa de un Redis abierto.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           | Criterio literal.                                                                                           |
-| D5  | **Grype** en `deploy.yml` y en un job de `ci.yml` sobre las imágenes construidas sin publicar: `anchore/scan-action` fijada por SHA con `severity-cutoff: critical` y `fail-build: true`, sobre las tres imágenes (api, migrator, web). Las imágenes base se fijan por digest.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    | Criterio literal; Renovate (HT-14) actualiza los digest.                                                    |
-| D6  | **Prueba local de producción**: `infra/scripts/prod-local.sh` construye las tres imágenes con etiqueta `local`, genera un `.env.prod.local` con secretos aleatorios y un nodo Hardhat aparte, levanta `compose.prod.yaml` con un override `compose.prod.local.yaml` (Caddy con `tls internal` y `localhost`) y corre la prueba de humo (`/api/v1/health`, `/`, login del seed). Termina con `down -v`.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            | Criterio «compose.prod se levanta en local».                                                                |
-| D7  | **VPS**: `bootstrap-vps.sh` (existente) se completa y se hace idempotente: usuario `oasis` con sudo, SSH solo con clave y sin root, ufw (22, 80, 443), fail2ban para `sshd`, `unattended-upgrades`, Docker desde el repositorio oficial y el usuario de despliegue en el grupo `docker`.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          | Criterio literal.                                                                                           |
-| D8  | **Despliegue**: `deploy.yml` se dispara con una etiqueta `v*` o con `workflow_dispatch`, en el entorno `production` de GitHub con aprobación del autor; construye, escanea (D5), publica en GHCR, entra por SSH (clave de despliegue de solo ese usuario, `known_hosts` fijado), ejecuta `infra/scripts/deploy.sh` (`pull`, `migrate`, `up -d`) y la prueba de humo (`https://<dominio>/api/v1/health` y la SPA); si la prueba falla, `deploy.sh` vuelve a la etiqueta anterior. Secretos solo en GitHub Environments y en `.env.prod`/`.env.worker` del servidor (permisos 600).                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 | RNF-10, RNF-16; reversión sin intervención manual.                                                          |
-| D9  | **Respaldos**: `backup-db.sh` (local, 7 días) se mantiene; nuevo `infra/scripts/backup-restic.sh` (`pg_dump -Fc` con `oasis_migrator` → `restic backup --stdin` a Backblaze B2 por su API S3; `restic forget --keep-daily 30 --prune`; `restic check` semanal). Contraseña de restic y llaves de B2 en `/etc/oasis/restic.env` (600). Timer de systemd diario a las 03:00 (`infra/systemd/oasis-backup.{service,timer}`). Restauración: `restore-restic.sh` sobre un contenedor PostgreSQL efímero limpio, con verificación de conteos por tabla contra el origen.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                | Criterio literal (cifrado, externo, 30 días, restauración probada).                                         |
-| D10 | **Amoy en producción**: la cuenta operadora de producción es **nueva** (no la de desarrollo); el autor le otorga `REGISTRADOR_ROLE` con la billetera fría (HT-15, ADR-021) usando `grant-registrador.ts`; su clave solo en `.env.worker` del servidor. `CONTRACT_ADDRESS` es el contrato desplegado en S1. La cuenta se fondea con POL de prueba y el panel de HU-42 debe mostrarla sobre el umbral.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              | ADR-006 y HT-15.                                                                                            |
-| D11 | **Correo en producción**: Brevo por SMTP (`smtp-relay.brevo.com:587`, STARTTLS) con remitente del dominio verificado (SPF, DKIM y DMARC `p=none` al inicio); variables en `.env.worker`. Una prueba de humo crea una cuenta de cliente de prueba a la cuenta del autor (HU-05) y comprueba que el correo `cuenta-creada` llega por Brevo.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         | Acuerdo del grilling; el código no se ata al proveedor.                                                     |
-| D12 | **Monitoreo en el VPS (HT-07)**: `compose.monitoring.yaml` se despliega junto a producción con límites de recursos (Prometheus 256 MB, Grafana 256 MB, cAdvisor 128 MB, node-exporter 64 MB), retención de Prometheus de 15 días y los endurecimientos de HT-05 donde la imagen lo permita (cAdvisor y node-exporter necesitan montajes de solo lectura del host; se documentan como excepción). `/metrics` queda excluido en Caddy y Grafana sin puertos públicos (túnel SSH). Se despliega **antes** de la evaluación: es la fuente de las medidas de CPU, memoria y disco (D18).                                                                                                                                                                                                                                                                                                                                                                                                                                                                               | Medición de HT-10 sobre el entorno real.                                                                    |
-| D13 | **Eventos de seguridad (HT-07)**: interceptor y filtro de excepciones registran con pino `{ evento: 'seguridad', tipo, requestId, ruta, metodo, usuarioId?, ipRed }`, con `tipo` en `LOGIN_FALLIDO`, `NO_AUTENTICADO` (401), `PROHIBIDO` (403), `LIMITE` (429), `CAMBIO_CONTRASENA` y `CAMBIO_ROL` (`RESTABLECER` llega con HU-31, S8). `ipRed` es la IP truncada (/24 en IPv4, /48 en IPv6); nunca correo, nombre, identificación ni el cuerpo de la petición. La redacción de pino suma `req.body.token`. Contador Prometheus `oasis_eventos_seguridad_total{tipo}` en el API. Es código de la API: se desarrolla en la Fase 5, después del análisis (D1), y sale con la `v1.1.0`.                                                                                                                                                                                                                                                                                                                                                                              | Criterio sin datos personales; las alertas leen métricas, no logs.                                          |
-| D14 | **Alertas (HT-07)**: reglas de Grafana provisionadas (`infra/monitoring/grafana/provisioning/alerting/`): `rate(oasis_eventos_seguridad_total{tipo="LOGIN_FALLIDO"}[5m]) * 300 > 20` y la misma forma con `tipo=~"PROHIBIDO\|LIMITE"` y umbral 50, con 5 min de pendiente y `noDataState: OK` (el contador existe desde la `v1.1.0`); punto de contacto por correo con el SMTP de Brevo (`GF_SMTP_*`) al correo del autor y al de la gerencia de Oasis (lo da el desarrollador). Grafana sin puertos públicos: se accede con un túnel SSH (`ssh -L 3001:localhost:3001`). Las reglas se provisionan en la Fase 1 y su prueba con correo real se hace al desplegar la `v1.1.0` (S8, T0 y T14 de ese plan).                                                                                                                                                                                                                                                                                                                                                         | Criterio literal; umbrales iniciales ajustables tras la aceptación.                                         |
-| D15 | **Entorno de la medición (tabla 8-1 de la arquitectura)**: el VPS-1 es el entorno «Pruebas» (`compose.prod` + `compose.monitoring`, Amoy) y mide la `v1.0.0` con `compose.evaluacion.yaml` encima (Prometheus cada 1 s y límite global de 1 800 solicitudes por minuto), con el mismo entorno de la tabla 3-4 del trabajo de titulación (VPS OVHcloud; k6 en un equipo externo). Todavía no hay datos reales —Oasis los carga en el S8 (HT-09)—, así que se mide en el mismo stack: antes de cada repetición, `infra/k6/sembrar-evaluacion.ts` deja la base con datos sintéticos (5 000 clientes, 8 000 pólizas, 40 000 pagos y sus recibos, válidos por RN-11), y al terminar el análisis se vacían los volúmenes (`down -v`) y se vuelve a aplicar `migrate deploy` para que Oasis cargue sus datos sobre una base limpia. Los recibos de la evaluación se anclan en Amoy con la cuenta operadora de D10 (en la cadena solo hay un identificador opaco y un hash con sal, ADR-004). k6 corre desde **otra máquina** (no el VPS) con `grafana/k6` en contenedor. | No mezcla datos reales con sintéticos porque aún no existen; respeta la tabla 8-1 sin duplicar el servidor. |
-| D16 | **Escenarios (capítulo III, tablas 3-5 y 3-6)**: E1, 5 solicitudes/s repartidas entre OP1, OP2, OP3 y OP6 y una validación (OP4) cada 10 s; E2, 20 solicitudes/s y una validación cada 5 s. Tasa de llegada constante sin rampa; cada repetición con 1 min de calentamiento (no se analiza) y 5 min de medición; cinco repeticiones por escenario en orden sorteado (`sortear_orden.py`). Antes, el **piloto**, en fecha por reprogramar, corre una repetición de cada escenario completa; sirve para ajustar la siembra y las exportaciones y **no se cuenta**. Los pagos que valida OP4 se crean en `setup()`; la verificación usa códigos de la base sembrada.                                                                                                                                                                                                                                                                                                                                                                                                 | Mismas condiciones que la operacionalización del trabajo de titulación.                                     |
-| D17 | **Medidas ISO/IEC 25023:2016 y umbrales** (fichas del Anexo B del trabajo de titulación): PTb-1-G descriptiva; PTb-2-G = p95 de `http_req_waiting` / 1 s ≤ 1 en cada operación síncrona (EC-01 y EC-02); PTb-4-G = media del anclaje / 30 s ≤ 1 y p95 ≤ 60 s (EC-03), a partir de PTb-3-G (`ancladoEn − creadoEn`); PTb-5-G ≥ 0,95 λ (4,85 y 19,19 solicitudes/s); PRu-1-G, PRu-2-G y PRu-3-G ≤ 0,70, y API + worker ≤ 1 GB (EC-09). Muestras aleatorias de 385 con semilla fija; puntaje P con los pesos del AHP (20, 10, 40, 5, 10 y 15 %) y nivel satisfactorio con P ≥ 60 y todas las medidas en su umbral. La capacidad (PCa-2-G) no forma parte de la evaluación. Además, gas medio por registro.                                                                                                                                                                                                                                                                                                                                                           | Fórmulas y umbrales trazables para el Capítulo IV (capítulo III, 23/11).                                    |
-| D18 | **Extracción y análisis**: k6 exporta `--out json` por repetición e `inicio.txt`; `infra/evaluacion/exportar_prometheus.py` lee de Prometheus (recolección cada 1 s) CPU y memoria de los cinco contenedores, memoria de API + worker y ocupación del disco; `recibos.sql` exporta los recibos; `infra/evaluacion/analisis_eficiencia.py` (Python 3.12, pandas 3.0.3 y SciPy 1.16.1) calcula medidas, intervalos de confianza del 95 %, puntaje, nivel e hipótesis y escribe los CSV en `docs/evaluacion/desempeno/`.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             | Datos exportados y contrastables; mismo script que el Anexo B.                                              |
-| D19 | **Ejecución remota**: la IA prepara y prueba en local todos los scripts y un procedimiento paso a paso en `docs/despliegue.md`. El desarrollador ejecuta cada comando remoto con `! ssh oasis@<vps> '…'` en esta sesión (o en la consola del proveedor, del DNS, de GitHub, de Brevo o de B2), la sesión principal verifica la salida y solo entonces propone el siguiente. Ninguna credencial del servidor pasa por la IA; los secretos los genera y los guarda el desarrollador.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                | Cada paso remoto queda confirmado y su salida sirve de evidencia (grilling del 24/10).                      |
-| D20 | **Pruebas:** TDD de la siembra determinista (semilla fija), del análisis (las ocho medidas sin nulos) y de los eventos de seguridad (sin datos personales); e2e `eventos-seguridad`; `permisos-bd` en `prod-local.sh`; prueba de humo en el VPS y el piloto de HT-10. No hay pruebas Playwright nuevas: el sprint no cambia la interfaz.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          | Evidencia por criterio (sección 12).                                                                        |
-| D21 | **Commits**: el commit 1 (T11) lleva HT-05, HT-06, el monitoreo de HT-07 y las herramientas de HT-10, antes de la etiqueta `v1.0.0` y del despliegue; el commit 2 (T22, `feat(api): …`) lleva los eventos de seguridad y las métricas, después del análisis (D1); el commit 3 (T24, `docs(docs): …`) lleva la evidencia del despliegue, los resultados de la evaluación y el informe. Un solo PR.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 | La evidencia llega después del código y el código evaluado no cambia durante la medición.                   |
-| D22 | **Punto de control antes del commit 1** (T10): la sesión principal se detiene, presenta el resultado de la Definición de Terminado local (`prod-local.sh`, Grype, `shellcheck`) y espera un «aprobado» explícito.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 | El commit 1 define lo que se despliega y se mide.                                                           |
-| D23 | **Horas:** el informe reporta solo las horas de backlog por historia (sección 13).                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                | Criterio del proyecto.                                                                                      |
+---
 
 ## 3. Estado de partida (a confirmar en T0)
 
-- **Contenedores:** `apps/api/Dockerfile` con destinos `migrator` y `runtime` y `USER oasis`; imagen
-  web con Caddy; `compose.dev.yaml` con PostgreSQL, Redis y Hardhat (y Mailpit desde S6);
-  `compose.prod.yaml` con redes `edge` e `internal`, límites, healthchecks y la clave solo en el
-  worker (`.env.worker`). Faltan D2, D3, D4 y Grype. `postgres:17-alpine` y `redis:7-alpine` corren
-  como root.
-- **Servidor:** `infra/scripts/bootstrap-vps.sh` (ssh, ufw, fail2ban), `deploy.sh`, `backup-db.sh`
-  (7 días) y `restore-db.sh`; `deploy.yml` con GHCR, SSH y prueba de humo. Faltan restic, B2, 30
-  días, la restauración probada y la reversión automática.
-- **Monitoreo:** `/metrics` excluido en Caddy, interceptor de histogramas por ruta,
-  `compose.monitoring.yaml` con los cuatro servicios, tablero provisionado y redacción de pino.
-  Faltan las reglas de alerta (D14) y los eventos de seguridad (D13); el monitoreo no está
-  desplegado en el VPS.
-- **Evaluación:** `infra/k6/evaluacion.js` (E1 y E2) y `infra/evaluacion/` con
-  `compose.evaluacion.yaml`, `sortear_orden.py`, `exportar_prometheus.py`, `recibos.sql` y
-  `analisis_eficiencia.py`. Falta `infra/k6/sembrar-evaluacion.ts` (D15).
-- **Precondición** del autor: VPS, dominio con DNS, Brevo y B2.
+- **Rama actual:** `feat/sprint-s7-liberacion-evaluacion` (con cambios locales sin commit que deben
+  preservarse). No existe etiqueta `v1.0.0`, no hay resultados de evaluación y el VPS/dominio/Brevo/B2
+  siguen pendientes.
+- **Base de datos (`apps/api/prisma/schema.prisma`):** `Pago` tiene 7 índices simples y ningún índice
+  compuesto `(poliza_id, estado)`. `Poliza.numero` es único manual sin tabla de secuencia.
+  `BitacoraAuditoria.usuarioId` es `NOT NULL`.
+- **API y worker:** `UsuariosRepository` filtra `ROLES_PERSONAL` en `listar()` y `buscarPorId()`;
+  `VencimientoCuotasTask` solo vence cuotas; `exigirPolizaVigente` solo comprueba `estado === 'VIGENTE'`
+  y no `fechaFin`; `GET /polizas` no filtra por vencimiento; `PagosController` solo valida un pago a la
+  vez; faltan eventos de seguridad y contador Prometheus.
+- **SPA:** `router.tsx` usa `lazy()` en casi todas las rutas, pero `AdminPage.tsx` importa sus 5
+  sub-vistas estáticamente y `vite.config.ts` carece de `manualChunks`. Las 3 pruebas intermitentes
+  tienen causas identificadas: timeout corto de 2 000 ms y `QueryClient` sin limpiar en
+  `FormularioPoliza.test.tsx`, carrera entre el efecto de monto sugerido y `llenar()` en
+  `FormularioPago.test.tsx`, y 6 consultas paralelas + debounce real sin limpiar `QueryClient` en
+  `PolizasPage.test.tsx`.
+- **Infra:** existen Dockerfiles, `compose.dev.yaml`, `compose.prod.yaml`, `compose.monitoring.yaml`,
+  `bootstrap-vps.sh`, `deploy.sh`, `backup-db.sh`, `restore-db.sh`, `ci.yml`, `deploy.yml`,
+  `infra/k6/evaluacion.js` e `infra/evaluacion/`. Faltan D13–D19 (`read_only`/no-root, `01-roles.sh`,
+  Redis con contraseña, Grype, `prod-local.sh`, restic/B2, reversión en `deploy.sh`, alertas Grafana,
+  `sembrar-evaluacion.ts` y ajustar OP2 en `evaluacion.js` por HU-65).
+
+---
 
 ## 4. Fase 0 — Preparación (sesión principal)
 
-### T0. Pendientes del S4 y del S6, rama, variables, precondición y línea base
-
-1. **Pendientes:** lee `docs/sprints/sprint-s6.md` (§9 a §11) y la sección 1.2; anota en el ledger
-   cuáles de las acciones del autor siguen abiertas. Si trae historias completas, detente e invoca
-   `grilling`.
-2. **Rama** `feat/sprint-s7-liberacion-evaluacion` desde `main` con el S6 fusionado. Si `main` tiene
-   cambios sin commit del desarrollador, detente y pregunta.
-3. **Variables:** `.env.example` (`REDIS_PASSWORD`, `MIGRATION_DATABASE_URL`) y `.env.worker.example`
-   (SMTP de Brevo como comentario); `GF_SMTP_*` y `GF_ALERT_EMAILS` en el ejemplo de entorno del
-   monitoreo. El correo de la gerencia de Oasis para las alertas lo da el desarrollador y no se
-   versiona.
-4. **Precondición:** pregunta al desarrollador si el VPS, el dominio con DNS, Brevo y B2 están listos
-   y si la máquina de carga (fuera del VPS) está disponible para la nueva fecha. Si no, aplica R1 y anótalo
-   en el ledger.
-5. **Línea base:** `pnpm install --frozen-lockfile`, `pnpm -r build`, `pnpm -r typecheck`,
-   `pnpm test`; totales en el ledger. Si algo está rojo, detente.
-
-## 5. Fase 1 — Contenedores, servidor, monitoreo y herramientas de carga
-
-Dos carriles en un mismo mensaje: `infra` (T1–T6) y `documentacion` (T7). Todo se prueba en local.
-Esta fase no cambia código de `apps/` ni de `packages/` (D1).
-
-### T1. Contenedores endurecidos (`infra`, HT-05)
-
-- **Archivos:** `compose.prod.yaml`, `compose.dev.yaml`, `apps/api/Dockerfile`, `apps/web/Dockerfile`
-  (o el de Caddy), `infra/postgres/init/01-roles.sh` (nuevo).
-- **Cambios:** D2, D3 y D4; servicio `migrate` con `MIGRATION_DATABASE_URL`;
-  imágenes base por digest.
-- **Verificación:** `docker.exe compose -f compose.prod.yaml config` sin errores; `docker inspect` de
-  cada contenedor muestra usuario no root, `ReadonlyRootfs: true`, `CapDrop: [ALL]` y
-  `no-new-privileges`; `redis-cli` sin contraseña → `NOAUTH`.
-
-**Ejemplo (orientativo):**
-
-```yaml
-x-endurecido: &endurecido
-  read_only: true
-  cap_drop: [ALL]
-  security_opt: [no-new-privileges:true]
-  tmpfs: [/tmp]
-
-services:
-  redis:
-    <<: *endurecido
-    image: redis:7-alpine@sha256:<digest>
-    user: '999:999'
-    command: ['redis-server', '--appendonly', 'yes', '--requirepass', '${REDIS_PASSWORD:?}']
-    volumes: [redis-data:/data]
-    networks: [internal]
-```
-
-```bash
-# infra/postgres/init/01-roles.sh (fragmento)
-psql -v ON_ERROR_STOP=1 --username "$POSTGRES_USER" <<SQL
-CREATE ROLE oasis_app LOGIN PASSWORD '${OASIS_APP_PASSWORD}';
-GRANT USAGE ON SCHEMA public TO oasis_app;
-ALTER DEFAULT PRIVILEGES FOR ROLE oasis_migrator IN SCHEMA public
-  GRANT SELECT, INSERT, UPDATE ON TABLES TO oasis_app;
-ALTER DEFAULT PRIVILEGES FOR ROLE oasis_migrator IN SCHEMA public
-  GRANT USAGE, SELECT ON SEQUENCES TO oasis_app;
-SQL
-```
-
-El `DELETE` sobre `cuota` lo concede `deploy.sh` después de `migrate`, porque la tabla ya existe y el esquema no cambia (D3).
-
-### T2. Prueba local de producción y Grype (`infra`, HT-05)
-
-- **Archivos:** `infra/scripts/prod-local.sh`, `compose.prod.local.yaml` (D6), `.github/workflows/ci.yml`
-  (job `imagenes`: construye las tres imágenes sin publicar y corre Grype) y `deploy.yml` (Grype antes
-  de publicar, D5).
-- **Prueba de permisos de base (D3):** `prod-local.sh` ejecuta, con `oasis_app`, `CREATE TABLE x()` y
-  `DELETE FROM "pago"` y exige que ambos fallen.
-- **Verificación:** `bash infra/scripts/prod-local.sh` termina en verde; Grype sin críticas (o con la
-  base actualizada hasta lograrlo).
-
-### T3. Scripts del servidor (`infra`, HT-06)
-
-- **Archivos:** `infra/scripts/bootstrap-vps.sh` (D7), `deploy.sh` (D8, con reversión y el `GRANT
-DELETE` de D3, y también despliega el monitoreo), `backup-restic.sh` y `restore-restic.sh` (D9),
-  `infra/systemd/oasis-backup.{service,timer}`, `.github/workflows/deploy.yml` (entorno `production`,
-  `workflow_dispatch`, etiquetas `v*`, Grype y prueba de humo).
-- Todos los scripts con `set -Eeuo pipefail`, `trap` de limpieza, `shellcheck` sin avisos,
-  idempotentes y con `--dry-run` donde tenga sentido; ninguno imprime secretos.
-- **Prueba local:** `bootstrap-vps.sh --dry-run` en un contenedor Debian; `deploy.sh` y la reversión
-  contra el compose de `prod-local.sh` (una imagen rota a propósito vuelve a la anterior);
-  `backup-restic.sh` y `restore-restic.sh` contra un repositorio restic local (`RESTIC_REPOSITORY`
-  en un directorio temporal).
-
-### T4. Monitoreo del servidor (`infra`, HT-07)
-
-- **Archivos:** `compose.monitoring.yaml` (D12: límites, retención de 15 días, `GF_SMTP_*` y
-  `GF_ALERT_EMAILS` desde un archivo de entorno del servidor, sin puertos publicados),
-  `infra/monitoring/grafana/provisioning/alerting/` (reglas y punto de contacto de D14),
-  `infra/scripts/deploy.sh` (despliega también el monitoreo).
-- **Verificación:** en `prod-local`, `docker compose port` de Grafana vacío; `curl` a `/metrics` por
-  Caddy → 404; Prometheus con los cuatro objetivos arriba; `promtool check rules` sin errores.
-
-### T5. Siembra y escenarios de carga (`infra`, HT-10)
-
-- **Ya en el repositorio:** `infra/k6/evaluacion.js` (E1 y E2, D16) y
-  `infra/evaluacion/compose.evaluacion.yaml` (Prometheus cada 1 s y límite global de 1 800
-  solicitudes por minuto).
-- **Falta:** `infra/k6/sembrar-evaluacion.ts` (D15), que carga los mismos datos sintéticos antes de
-  cada repetición, y la comprobación de que la cola de anclaje está vacía antes de medir.
-- **Prueba local:** `evaluacion.js` contra `prod-local` con `ESCENARIO=E1`; la siembra termina en
-  menos de 10 min y es determinista (semilla fija).
-
-### T6. Extracción y análisis (`infra`, HT-10)
-
-- **Ya en el repositorio:** `exportar_prometheus.py`, `recibos.sql`, `sortear_orden.py` y
-  `analisis_eficiencia.py` en `infra/evaluacion/` (D18).
-- **Verificación:** contra la corrida de humo, los CSV tienen las ocho medidas sin valores nulos y
-  `hipotesis.csv` marca «cumple» o «no cumple» por condición.
-
-### T7. Contraste de ADR y guía del VPS (`documentacion`, HT-06)
-
-- ADR-026 (respaldos) y ADR-009 (Caddy) se contrastan con D8, D9 y D12 y se ajustan solo si el plan
-  las precisó.
-- `docs/despliegue.md`: borrador del procedimiento paso a paso del VPS (D7 a D12, en el orden de T9
-  y T12 a T14) que el desarrollador ejecutará.
-
-**Cierre de la Fase 1 (sesión principal):** `pnpm -r build`, `lint`, `format:check`, `typecheck`,
-`deps:check`, `pnpm test`; `bash infra/scripts/prod-local.sh`; corrida de humo de k6.
-
-## 6. Fase 2 — Revisión, servidor y commit 1
-
-### T8. Revisión (`revisor` y dueños)
-
-- Contra la sección 2, los criterios, `AGENTS.md`, `ponytail-review` y `security-review`. Atención:
-  contenedores endurecidos sin excepciones injustificadas; permisos de `oasis_app`; secretos fuera del
-  repositorio y de los logs; reversión de `deploy.sh`; `shellcheck`; que la siembra y los escenarios
-  k6 nunca apunten a un entorno que no sea el de la evaluación; que los scripts de
-  `infra/evaluacion/` no tengan acciones destructivas; que no cambie código de `apps/` ni de
-  `packages/` (D1).
-- Una ronda de confirmación como máximo; después se repiten los cierres de la Fase 1.
-
-### T9. Preparación del VPS (sesión principal + desarrollador, HT-06)
-
-Sigue D19: la sesión principal propone cada comando, el desarrollador lo ejecuta y la salida se
-verifica antes del siguiente.
-
-1. **Acceso:** el desarrollador crea su clave SSH (si no la tiene) y entra al VPS con el usuario que
-   da el proveedor.
-2. **Endurecimiento:** copia y ejecuta `bootstrap-vps.sh` (D7). Comprobaciones: `ssh root@<vps>`
-   rechazado, acceso con contraseña rechazado, `sudo ufw status` (22, 80, 443),
-   `sudo fail2ban-client status sshd`, `systemctl is-enabled unattended-upgrades`, `docker version`.
-3. **DNS:** registro A del dominio al VPS; `dig +short <dominio>` devuelve su IP.
-4. **Secretos del servidor:** el desarrollador crea `/opt/oasis/.env.prod`, `/opt/oasis/.env.worker` y
-   `/etc/oasis/restic.env` con permisos 600 a partir de los `.example`; la sesión principal solo
-   verifica con `stat -c '%a %U' …` y `grep -c '=' …` (nunca con `cat`).
-5. **Cuenta operadora de producción (D10):** el desarrollador genera la cuenta nueva, la fondea con POL
-   de Amoy y, con la billetera fría, ejecuta `grant-registrador.ts`; guarda el txHash.
-6. **Brevo (D11):** dominio remitente verificado con SPF, DKIM y DMARC; `dig TXT` lo confirma.
-7. **GitHub:** entorno `production` con aprobación del desarrollador y sus secretos (`SSH_HOST`,
-   `SSH_USER`, `SSH_PRIVATE_KEY`, `SSH_KNOWN_HOSTS`).
-8. **Timers:** instala las unidades de `infra/systemd/` (se activan en T13).
-
-### T10. Definición de Terminado local y punto de control (sesión principal)
-
-```bash
-pnpm install --frozen-lockfile
-pnpm -r build && pnpm -r lint && pnpm format:check && pnpm -r typecheck
-pnpm deps:check && pnpm deps:check:negativo
-pnpm test
-docker.exe compose -f compose.dev.yaml up -d
-pnpm dev:chain
-pnpm --filter @oasis/api exec prisma migrate deploy
-pnpm --filter @oasis/api seed
-pnpm test:e2e
-bash infra/scripts/prod-local.sh
-shellcheck infra/scripts/*.sh
-```
-
-**Punto de control (D22):** presenta el resultado de la Definición de Terminado y de `prod-local.sh`
-(con los `docker inspect` y Grype). Espera «aprobado» o ajustes.
-
-### T11. Commit 1 y etiqueta (sesión principal)
-
-Revisa con `git status` que no entren `.env*` reales, `.superpowers/`, `.agents/`, `.claude/` ni
-`*.docx`. Solo con el «aprobado» de T10:
-
-```bash
-git add -A
-git commit -F - <<'EOF'
-feat(infra): completar contenedores, despliegue, monitoreo y herramientas de evaluación del S7
-
-- HT-05: contenedores sin root, de solo lectura y sin capacidades; usuarios de base separados;
-  Redis con contraseña; Grype en la CI.
-- HT-06: VPS endurecido, despliegue con reversión y respaldos cifrados con restic.
-- HT-07: monitoreo en el servidor con reglas de alerta provisionadas.
-- HT-10: siembra y escenarios de carga y análisis de la evaluación.
-
-Refs: HT-05, HT-06, HT-07, HT-10
-EOF
-```
-
-Pide al desarrollador el push de la rama, su fusión a `main` y la etiqueta `v1.0.0` (o el
-`workflow_dispatch`). La etiqueta apunta a un `main` cuyo código de `apps/` y `packages/` es el del
-cierre del S6 (D1).
-
-## 7. Fase 3 — Despliegue de `v1.0.0` (H4, fecha por reprogramar)
-
-### T12. Despliegue y TLS (sesión principal + desarrollador, HT-06)
-
-1. El desarrollador aprueba el despliegue en el entorno `production`; la sesión principal sigue la
-   ejecución (`gh run watch`) y anota el enlace.
-2. **TLS:** `curl -sI https://<dominio>` con HTTP/2 y certificado de Let's Encrypt
-   (`openssl s_client -connect <dominio>:443 -servername <dominio> | openssl x509 -noout -issuer -dates`).
-3. **Prueba de humo:** `/api/v1/health`, la SPA y el login.
-4. **Seed mínimo de producción:** solo el ADMIN inicial con contraseña temporal (S6 D2) y los
-   catálogos; ningún dato de prueba.
-5. **Correo real (D11):** crear una cuenta de cliente de prueba a la cuenta del desarrollador; llega
-   por Brevo, no a spam, con SPF y DKIM `pass` en las cabeceras.
-6. **Anclaje real:** validar un pago de prueba (luego se anula con HU-27) y ver el recibo ANCLADO en
-   Amoy y el saldo de la operadora sobre el umbral.
-
-**H4:** `v1.0.0` desplegada por HTTPS con la prueba de humo en verde.
-
-### T13. Respaldos y restauración (sesión principal + desarrollador, HT-06)
-
-- Activa los timers de D9; ejecuta un respaldo manual; `restic snapshots` muestra el snapshot en B2.
-- Restaura el **respaldo cifrado** en un entorno limpio (otra máquina o un contenedor nuevo sin
-  volúmenes) con `restore-restic.sh` y compara los conteos por tabla; prueba también `restore-db.sh`
-  con el respaldo local de 7 días.
-
-### T14. Monitoreo en el VPS (sesión principal + desarrollador, HT-07)
-
-- Levanta `compose.monitoring` junto a producción (D12); `curl https://<dominio>/metrics` → 404;
-  `docker compose port` de Grafana vacío.
-- Túnel SSH (`ssh -L 3001:localhost:3001`): Prometheus con los cuatro objetivos arriba, tablero con
-  datos y reglas de alerta cargadas (sin datos del contador hasta la `v1.1.0`).
-
-## 8. Fase 4 — Evaluación de la eficiencia de desempeño (HT-10)
-
-Sigue D15 a D18 paso a paso; cada comando lo propone la sesión principal y lo ejecuta el
-desarrollador. El código no cambia entre el piloto y el análisis (D1).
-
-### T15. Piloto (sesión principal + desarrollador, fecha por reprogramar)
-
-1. Respaldo del día verificado (`restic snapshots`).
-2. Levanta `compose.evaluacion.yaml` sobre `compose.prod` y `compose.monitoring`; comprueba que
-   Prometheus recolecta cada 1 s.
-3. Siembra (`sembrar-evaluacion.ts`) y conteos; cola de anclaje vacía.
-4. Desde la máquina externa, una repetición de E1 y una de E2 con `evaluacion.js`;
-   `exportar_prometheus.py` y `recibos.sql`; `analisis_eficiencia.py` sobre ese piloto para validar
-   que los CSV salen completos.
-5. Ajusta la siembra o las exportaciones si hace falta. **El piloto no se cuenta.**
-
-### T16. Diez repeticiones (sesión principal + desarrollador, fechas por reprogramar)
-
-1. Orden: `python infra/evaluacion/sortear_orden.py` (una sola vez, semilla fija).
-2. Por repetición y en ese orden: siembra y conteos → cola de anclaje vacía → `evaluacion.js` desde la
-   máquina externa → esperar a que los recibos pendientes se anclen → `exportar_prometheus.py` y
-   `recibos.sql`.
-3. Cinco repeticiones de E1 y cinco de E2. Una repetición fallida se repite y el informe lo declara.
-
-### T17. Análisis (sesión principal + desarrollador, fecha por reprogramar, H6)
-
-1. `analisis_eficiencia.py` con resultados en `docs/evaluacion/desempeno/`.
-2. Vacía los volúmenes de la evaluación (`down -v`), vuelve a levantar `compose.prod` y
-   `compose.monitoring` sin `compose.evaluacion.yaml`, aplica `migrate deploy` y repite la prueba de
-   humo: la base queda limpia para los datos reales del S8.
-3. A partir de aquí se levanta el congelamiento (D1).
-
-**H6:** evaluación ISO/IEC 25023 concluida con las ocho medidas, el puntaje y la hipótesis.
-
-### T18. Informe de desempeño (`documentacion`, HT-10)
-
-- `docs/evaluacion/desempeno/informe-desempeno.md`: entorno (VPS-1, versión `v1.0.0`, datos
-  sintéticos y su volumen), método (escenarios, piloto, repeticiones, fórmulas de D17), resultados por
-  métrica y escenario contra su umbral (cumple o no), latencia de anclaje y gas medio, gráficas,
-  amenazas a la validez (una sola máquina de carga, red pública, Amoy compartida) y conclusiones. Es
-  el insumo del Capítulo IV.
-
-## 9. Fase 5 — Eventos de seguridad y cierre (09–11/12)
-
-### T19. Eventos de seguridad y métricas (`backend-api`, HT-07; TDD)
-
-- **Archivos:** `common/seguridad/eventos-seguridad.ts` (registro y contador),
-  `common/filters/all-exceptions.filter.ts` (401, 403, 429), los casos de uso de login y de cambios
-  de contraseña y de rol, `MetricsModule`, la configuración de redacción de pino.
-- **Comportamiento:** D13.
-- **Pruebas primero:** un login fallido registra `LOGIN_FALLIDO` con `requestId` y sin el correo; un
-  403 registra `PROHIBIDO`; la IP sale truncada (`190.152.10.0/24`); el contador sube; un cuerpo con
-  `token` sale como `[Redacted]`.
-- **Cierre de carril:** `lint`, `typecheck`, `test`, `deps:check`; coberturas de `@Roles` y
-  `@Auditar`.
-
-### T20. e2e de los eventos (`verificador`)
-
-- `eventos-seguridad.e2e-spec.ts`: login fallido, 401, 403 y 429 producen su evento y su contador sin
-  datos personales; `rutas-declaradas` sin cambios.
-
-### T21. Revisión final (`revisor` y dueños)
-
-- Con `security-review` sobre el diff de T19 y T20: datos personales fuera de los eventos, redacción
-  de pino, contador sin cardinalidad abierta. Una ronda de confirmación como máximo.
-
-### T22. Commit 2 (sesión principal)
-
-```bash
-git add -A
-git commit -m "feat(api): registrar eventos de seguridad sin datos personales y exponer su contador"
-```
-
-La etiqueta de esta versión la crea el autor con el S8 (`v1.1.0`); en el S7 el código no se despliega.
-
-### T23. Documentación (`documentacion`)
-
-- **`docs/despliegue.md`:** puesta en marcha del VPS paso a paso (D7 a D12, en el orden de T9 y T12 a
-  T14), variables por archivo, usuarios de PostgreSQL, respaldos y restauración, reversión de un
-  despliegue, monitoreo y túnel a Grafana, rotación de secretos (enlaza el plan de incidentes de
-  HT-16), y la evaluación (§7) con las fechas del sprint.
-- **`CLAUDE.md`:** endurecimiento de compose, dos usuarios de base, Redis con contraseña, eventos de
-  seguridad y las herramientas de la evaluación.
-- **`docs/proteccion-datos/encargados.md`:** datos reales de los encargados (proveedor del VPS,
-  Brevo, Backblaze y RPC).
-- **ADR:** ajustes que T7 o la ejecución hayan dejado pendientes.
-- **`docs/sprints/README.md`:** estado del S7.
-
-### T24. Informe y commit 3 (sesión principal)
-
-`docs/sprints/sprint-s7.md` con la estructura de `sprint-s6.md`: criterios con evidencia (sección
-12), DoD, decisiones y discrepancias (versión evaluada y congelamiento, ejecución remota, tres
-commits, eventos de seguridad con la `v1.1.0`), **horas de backlog** (sección 13), pendientes
-heredados cerrados o abiertos (sección 1.2), deuda con su destino, acciones del autor, «Cómo
-verificar», el despliegue (URL, certificado, ejecución de `deploy.yml`, prueba de humo, correo,
-anclaje, txHash del `grantRole`, snapshots y restauración, con las salidas recortadas y sin secretos)
-y el resumen de la evaluación. Solo documentación:
-
-```bash
-git add docs/
-git commit -m "docs(docs): registrar la evidencia del despliegue y la evaluación de desempeño del S7"
-```
-
-Sin push. Mensaje final: resumen de la verificación, acciones del autor pendientes, título y cuerpo
-del PR.
-
-## 10. Acciones del autor
-
-- Los pasos remotos de T9 y T12 a T17; guardar el txHash del `grantRole` de producción.
-- Los pendientes de la sección 1.2 (HT-15.1, aceptación del Product Owner del S6, política de datos,
-  pruebas manuales del S6 y contratación del VPS, el dominio, Brevo y B2).
-- Push de la rama, su fusión y la etiqueta `v1.0.0` cuando el código esté listo; push posterior de
-  los demás commits.
-- Conducir la medición desde la máquina de carga en las fechas que se reprogramen y trasladar el
-  informe real de desempeño al Capítulo IV de la tesis.
-- Avisar a Oasis la URL del servidor y coordinar la carga de sus datos reales y la sesión de
-  aceptación del S8 (18/12).
-- Aprobar el punto de control, el PR y la aceptación del Product Owner.
-
-## 11. Hitos
-
-| Hito | Fecha           | Condición                                                            |
-| ---- | --------------- | -------------------------------------------------------------------- |
-| H4   | Por reprogramar | `v1.0.0` desplegada por HTTPS en el VPS, con la prueba de humo       |
-| H6   | Por reprogramar | Evaluación ISO/IEC 25023 concluida: ocho medidas, puntaje, hipótesis |
-
-H0 a H3 no cambian. H5, H7 y H8 conservan como objetivo el 18 y el 23/12, sujetos a cerrar antes la
-evaluación; si el VPS no está disponible, se reprograman y se registra el desvío.
-
-## 12. Trazabilidad criterio → evidencia
-
-| Criterio                                         | Evidencia esperada                                                                    |
-| ------------------------------------------------ | ------------------------------------------------------------------------------------- |
-| HT-05.1 Dockerfile y web Caddy                   | `apps/api/Dockerfile`; imagen web; `prod-local.sh`                                    |
-| HT-05.2 compose.dev                              | `compose.dev.yaml`                                                                    |
-| HT-05.3 redes, healthchecks, límites             | `compose.prod.yaml`; `docker compose config`                                          |
-| HT-05.4 clave solo en el worker                  | `compose.prod.yaml` (`env_file` del worker); `docker exec api env` sin la clave       |
-| HT-05.5 prod en local                            | `prod-local.sh` en verde                                                              |
-| HT-05.6 sin root, solo lectura, sin capacidades  | `docker inspect` en el ledger                                                         |
-| HT-05.7 usuarios de base y Redis con contraseña  | `01-roles.sh`; prueba de permisos; `redis-cli` sin contraseña rechazado               |
-| HT-05.8 Grype                                    | jobs de `ci.yml` y `deploy.yml`                                                       |
-| HT-06.1 VPS endurecido                           | salidas de T9 en el informe                                                           |
-| HT-06.2 TLS automático                           | `curl -I` y `openssl` de T12; `Caddyfile`                                             |
-| HT-06.3 GHCR y prueba de humo                    | ejecución de `deploy.yml` (enlace en el informe)                                      |
-| HT-06.4 pg_dump 7 días y restauración            | `backup-db.sh`; `restore-db.sh`; evidencia de T13                                     |
-| HT-06.5 REGISTRADOR_ROLE en Amoy                 | txHash del `grantRole` (T9)                                                           |
-| HT-06.6 restic, S3, 30 días, restauración limpia | `backup-restic.sh`; `restore-restic.sh`; evidencia de T13                             |
-| HT-07.1 /metrics interno                         | `Caddyfile`; `curl https://<dominio>/metrics` → 404 (T14)                             |
-| HT-07.2 compose.monitoring                       | `compose.monitoring.yaml`; servicios en el VPS (T14)                                  |
-| HT-07.3 tablero sin puertos                      | provisión; `docker compose port` vacío (T14)                                          |
-| HT-07.4 eventos de seguridad                     | specs de T19; `eventos-seguridad.e2e-spec.ts` (T20); desplegados con la `v1.1.0` (S8) |
-| HT-07.5 alertas por correo                       | reglas provisionadas (T4); correo de prueba con la `v1.1.0` (S8)                      |
-| HT-10.1 E1 y E2 sobre OP1–OP6                    | `infra/k6/evaluacion.js`; `k6.json` e `inicio.txt` por repetición                     |
-| HT-10.2 ocho medidas ISO                         | `medidas_y_puntaje.csv`; `informe-desempeno.md`                                       |
-| HT-10.3 anclaje y gas                            | `recibos.csv`; `analisis_eficiencia.py`; `informe-desempeno.md`                       |
-| HT-10.4 exportados y contrastados                | `docs/evaluacion/desempeno/` (commit 3)                                               |
-
-## 13. Horas de backlog
+### T0. Verificación de entorno, pendientes, variables y línea base
+
+- **Agente:** sesión principal.
+- **Depende de:** inicio del sprint.
+- **Archivos:** `.env.example`, `.env.worker.example`, `.superpowers/sdd/sprint-s7-plan/ledger.md`.
+- **Comportamiento:**
+  1. Confirmar rama `feat/sprint-s7-liberacion-evaluacion` y anotar los archivos modificados sin commit
+     (preservarlos intactos; sin `reset`/`clean`/`checkout`).
+  2. Registrar en el ledger los pendientes heredados de la sección 1.1 y el estado de la precondición
+     remota (VPS, dominio, Brevo, B2). Si faltan, activar R1 y continuar con las fases locales 1–5.
+  3. Completar `.env.example` (`REDIS_PASSWORD`, `MIGRATION_DATABASE_URL`, `OASIS_APP_PASSWORD`) y
+     `.env.worker.example` (ejemplo comentado de SMTP Brevo).
+  4. Correr línea base: `pnpm install --frozen-lockfile`, `pnpm -r build`, `pnpm -r typecheck`,
+     `pnpm test`. Anotar totales en el ledger.
+- **Casos borde:** si un test de la línea base falla por las 3 pruebas intermitentes de HT-19,
+  registrarlo como evidencia inicial de HT-19 sin bloquear Fase 1; cualquier otro fallo detiene T0.
+- **Verificación:** `git status -s` limpio de cambios accidentales y línea base registrada en el ledger.
+
+---
+
+## 5. Fase 1 — Contratos compartidos (`@oasis/shared`)
+
+### T1. Esquemas de pólizas, importación y validación en lote (`contrato-shared`; HU-65, HU-67, HU-71)
+
+- **Agente:** `contrato-shared`.
+- **Depende de:** T0.
+- **Archivos:**
+  - `packages/shared/src/schemas/poliza.schema.ts`
+  - `packages/shared/src/schemas/importacion.schema.ts`
+  - `packages/shared/src/schemas/pago.schema.ts`
+  - `packages/shared/src/schemas/indicadores.schema.ts` (o donde viva el esquema de `/indicadores`)
+  - `apps/web/src/contratos/poliza.schema.test.ts`, `importacion.schema.test.ts`, `pago.schema.test.ts`
+- **Comportamiento:**
+  - **HU-65:** quitar `numero` de `crearPolizaSchema`, `actualizarPolizaSchema` (rechazar explícitamente
+    si llega con `.strict()` o validación) y `filaPolizaImportacionSchema`; mantener `numero` en los
+    esquemas de respuesta (`polizaSchema`, `polizaDetalleSchema`). Exportar constante/regex
+    `FORMATO_NUMERO_POLIZA = /^POL-\d{4}-\d{5}$/`.
+  - **HU-67:** agregar `venceEnDias: z.coerce.number().int().refine((v) => v === 30 || v === 60).optional()`,
+    `venceDesde` y `venceHasta` (fechas ISO `YYYY-MM-DD`, con refinamiento `venceHasta >= venceDesde`) a
+    `listarPolizasQuerySchema`; agregar `diasParaVencer: z.number().int().nullable()` a `polizaSchema` y
+    `polizasPorVencer30Dias: z.number().int().nonnegative()` al esquema de indicadores del personal.
+  - **HU-71:** crear `validarPagosLoteSchema` (`{ pagoIds: z.array(z.string().uuid()).min(1).max(50), confirmado: z.literal(true) }`)
+    y `validarPagosLoteRespuestaSchema` (`{ validados: [{ pagoId, reciboId, codigo }], fallidos: [{ pagoId, motivo, mensaje }] }`).
+- **Casos borde:** `crearPolizaSchema` con `numero` ignorado o rechazado según contrato estricto;
+  `venceEnDias` distinto de 30/60 rechazado; `venceDesde > venceHasta` rechazado; `pagoIds` vacío o > 50
+  rechazado; `confirmado: false` rechazado.
+- **Pruebas primero (TDD):** pruebas Vitest en `apps/web/src/contratos/` cubriendo cada rechazo y caso
+  válido anterior.
+- **Verificación:** `pnpm --filter @oasis/shared build && pnpm --filter @oasis/web test src/contratos/`.
+
+### T2. Esquemas de cuentas de clientes y bitácora del sistema (`contrato-shared`; HU-60, HU-66)
+
+- **Agente:** `contrato-shared`.
+- **Depende de:** T1.
+- **Archivos:**
+  - `packages/shared/src/schemas/usuario.schema.ts`
+  - `packages/shared/src/schemas/auditoria.schema.ts` (y `packages/shared/src/constants/notificaciones.ts` si declara plantillas)
+  - `apps/web/src/contratos/usuario.schema.test.ts`, `auditoria.schema.test.ts`
+- **Comportamiento:**
+  - **HU-60:** definir `listarCuentasClienteQuerySchema` (`page`, `pageSize`, `q`, `activo`),
+    `cuentaClienteItemSchema` (`id`, `email`, `nombre`, `activo`, `debeCambiarContrasena`, `clienteId`,
+    `clienteNombre`, `clienteIdentificacion`, `clienteActivo`, `createdAt`) y
+    `restablecerContrasenaClienteRespuestaSchema` (`{ contrasenaTemporal, correoEnviado }`). No incluir
+    `ultimoIngresoEn` (corresponde a HU-62 en S8). Agregar plantilla `contrasena-restablecida` y acción
+    `RESTABLECER` en `ACCIONES_AUDITORIA` si aún no existe.
+  - **HU-66:** en el esquema de respuesta de bitácora, permitir `usuarioId: z.string().uuid().nullable()`
+    y `usuario: z.object({ id, nombre, email, rol }).nullable()`.
+- **Casos borde:** `q` vacío o solo espacios normalizado a `undefined`; bitácora con `usuario: null`
+  válida.
+- **Pruebas primero (TDD):** specs en `apps/web/src/contratos/` validando listado de cuentas cliente,
+  respuesta de restablecimiento y fila de bitácora sin usuario (sistema).
+- **Verificación:** `pnpm --filter @oasis/shared build`, limpiar `apps/web/node_modules/.vite`,
+  `pnpm --filter @oasis/web test src/contratos/`.
+
+---
+
+## 6. Fase 2 — API, migración y worker (`backend-api`)
+
+### T3. Migración de base de datos del S7 (`backend-api`; HT-17, HU-65, HU-66)
+
+- **Agente:** `backend-api`.
+- **Depende de:** T2.
+- **Archivos:**
+  - `apps/api/prisma/schema.prisma`
+  - `apps/api/prisma/migrations/<timestamp>_s7_indice_secuencia_bitacora/migration.sql`
+  - `apps/api/prisma/seed.ts` (ajustar creación de pólizas si usa el repositorio o asegurar compatibilidad)
+- **Comportamiento:**
+  1. **HT-17:** añadir `@@index([polizaId, estado], map: "idx_pago_poliza_estado")` al modelo `Pago`.
+  2. **HU-65:** añadir modelo `SecuenciaPoliza` (`anio Int @id`, `ultimoNumero Int @default(0) @map("ultimo_numero")`, `@@map("secuencia_poliza")`).
+  3. **HU-66:** cambiar `BitacoraAuditoria.usuarioId` a `String?` y relación `usuario Usuario?`.
+  4. Generar migración SQL limpia sin pérdida de datos; conservar pólizas históricas y trigger
+     `bitacora_solo_insercion`.
+- **Casos borde:** migración idempotente sobre base con datos existentes del seed; verificar que
+  `secuencia_poliza` no requiere `DELETE` ni DDL en tiempo de ejecución.
+- **Pruebas primero (TDD):** prueba de integración o verificación SQL de `EXPLAIN` sobre
+  `SELECT * FROM pago WHERE poliza_id = $1 AND estado = 'VALIDADO'` usando `idx_pago_poliza_estado`
+  (con `enable_seqscan = off` si la tabla tiene pocas filas, más verificación real con datos sembrados
+  en T19).
+- **Verificación:** `pnpm --filter @oasis/api exec prisma migrate deploy && pnpm --filter @oasis/api exec prisma generate && pnpm --filter @oasis/api seed`.
+
+### T4. Numeración automática de pólizas e importación sin número (`backend-api`; HU-65, HU-34)
+
+- **Agente:** `backend-api`.
+- **Depende de:** T3.
+- **Archivos:**
+  - `apps/api/src/modules/polizas/domain/numero-poliza.ts` (formateador `POL-AAAA-NNNNN`, validación)
+  - `apps/api/src/modules/polizas/application/use-cases/polizas.use-cases.ts`
+  - `apps/api/src/modules/polizas/infrastructure/persistence/prisma-polizas.repository.ts`
+  - `apps/api/src/modules/polizas/presentation/http/polizas.controller.ts`
+  - `apps/api/src/modules/importaciones/domain/columnas.ts`, `reglas-importacion.ts`
+  - `apps/api/src/modules/importaciones/application/use-cases/vista-previa-importacion.use-case.ts`, `confirmar-importacion.use-case.ts`, `plantilla-importacion.use-case.ts`
+  - `apps/api/src/modules/importaciones/infrastructure/persistence/prisma-importaciones.repository.ts`
+  - Specs unitarios correspondientes (`*.spec.ts`).
+- **Comportamiento:**
+  - `PrismaPolizasRepository.crear()` abre `$transaction`, obtiene el siguiente correlativo de
+    `secuencia_poliza` para el año actual en `America/Guayaquil` con `INSERT … ON CONFLICT (anio) DO UPDATE SET ultimo_numero = secuencia_poliza.ultimo_numero + 1 RETURNING ultimo_numero`, formatea
+    `POL-AAAA-NNNNN` (5 dígitos con ceros a la izquierda; si supera 99 999 mantiene el número completo
+    sin truncar) y crea la póliza + cuota inicial.
+  - `ActualizarPolizaUseCase` nunca modifica `numero` (si llegara en el DTO es rechazado por el esquema).
+  - En `importaciones` (HU-34): retirar la columna `numero` de la plantilla y de las cabeceras
+    obligatorias de `POLIZAS`; `confirmar-importacion` asigna el número correlativo atómicamente a cada
+    fila válida dentro de su transacción de lote sin huecos por carreras.
+- **Casos borde:** dos `POST /polizas` concurrentes reciben correlativos consecutivos sin duplicado ni
+  hueco; cambio de año reinicia en `00001`; pólizas históricas con otro formato siguen legibles y
+  editables (excepto su `numero`); archivo de importación de pólizas que aún traiga columna `numero`
+  devuelve `ENCABEZADOS_INVALIDOS`.
+- **Pruebas primero (TDD):** specs de `numero-poliza.ts`, `CrearPolizaUseCase`, `ActualizarPolizaUseCase`,
+  reglas de importación de pólizas y concurrencia en `prisma-polizas.repository.spec.ts`.
+- **Verificación:** `pnpm --filter @oasis/api test polizas && pnpm --filter @oasis/api test importaciones`.
+
+### T5. Vencimiento automático, guarda RN-01 y pólizas por vencer (`backend-api`; HU-66, HU-67)
+
+- **Agente:** `backend-api`.
+- **Depende de:** T4.
+- **Archivos:**
+  - `apps/api/src/modules/polizas/application/use-cases/marcar-polizas-vencidas.use-case.ts` (nuevo)
+  - `apps/api/src/modules/polizas/infrastructure/schedule/vencimiento-polizas.task.ts` (nuevo, o ampliando el scheduler del worker)
+  - `apps/api/src/modules/polizas/infrastructure/persistence/prisma-polizas.repository.ts`
+  - `apps/api/src/modules/polizas/application/use-cases/polizas.use-cases.ts`
+  - `apps/api/src/modules/polizas/presentation/http/polizas.controller.ts`
+  - `apps/api/src/modules/pagos/application/use-cases/pagos.use-cases.ts` y `prisma-pagos.repository.ts`
+  - `apps/api/src/modules/reportes/infrastructure/persistence/prisma-indicadores.repository.ts`
+  - `apps/api/src/modules/auditoria/infrastructure/persistence/prisma-auditoria.repository.ts`
+  - `apps/api/src/worker.module.ts`
+  - Specs unitarios correspondientes (`*.spec.ts`).
+- **Comportamiento:**
+  - **HU-66 (cron):** `@Cron('5 0 * * *', { name: 'vencimiento-polizas', timeZone: 'America/Guayaquil' })`
+    ejecuta `MarcarPolizasVencidasUseCase`: en una `$transaction` selecciona los `id` de pólizas
+    `VIGENTE` con `fechaFin < hoy` (Guayaquil), las actualiza a `VENCIDA` e inserta una fila en
+    `bitacora_auditoria` (`usuarioId: null`, `accion: 'CAMBIAR_ESTADO'`, `entidad: 'Poliza'`,
+    `entidadId: id`, `detalle: { estadoAnterior: 'VIGENTE', estadoNuevo: 'VENCIDA', origen: 'SISTEMA' }`)
+    por cada póliza vencida. Es idempotente: correrlo dos veces el mismo día actualiza 0 filas en la
+    segunda ejecución. Registra log estructurado `{ tarea: 'vencimiento-polizas', actualizadas, duracionMs }`.
+  - **HU-66 (RN-01):** `exigirPolizaVigente` verifica `estado === 'VIGENTE'` **y** `fechaFin >= hoy`
+    (Guayaquil) tanto en `CrearPagoUseCase` como en `ValidarPagoUseCase`; si `fechaFin < hoy`, responde
+    `422 POLIZA_NO_VIGENTE`.
+  - **HU-67:** `PrismaPolizasRepository.listar()` soporta `venceEnDias` (`30 | 60`) y
+    `venceDesde`/`venceHasta`, forzando `estado: 'VIGENTE'` cuando se aplican filtros de vencimiento, y
+    calcula `diasParaVencer` en días calendario respecto a hoy en Guayaquil (`null` si no es `VIGENTE`).
+    `PrismaIndicadoresRepository` agrega `polizasPorVencer30Dias` (`estado = VIGENTE` y
+    `hoy <= fechaFin <= hoy + 30`).
+  - **Bitácora:** `PrismaAuditoriaRepository` admite `usuarioId: null` al listar y devuelve `usuario: null`.
+- **Casos borde:** póliza que vence hoy (`fechaFin === hoy`) sigue vigente y acepta pagos; póliza con
+  `fechaFin === ayer` rechaza pago y validación aunque `estado` siga `VIGENTE`; póliza ya `VENCIDA` o
+  `CANCELADA` no genera filas duplicadas en bitácora; `GET /polizas?venceEnDias=30` ordena por
+  `fechaFin` ascendente por defecto.
+- **Pruebas primero (TDD):** specs de `MarcarPolizasVencidasUseCase`, `exigirPolizaVigente` con fecha
+  vencida en registro y validación, `ListarPolizasUseCase` con 30/60 días y rango, e indicadores.
+- **Verificación:** `pnpm --filter @oasis/api test polizas && pnpm --filter @oasis/api test pagos && pnpm --filter @oasis/api test reportes`.
+
+### T6. Gestión de cuentas de clientes (`backend-api`; HU-60)
+
+- **Agente:** `backend-api`.
+- **Depende de:** T3.
+- **Archivos:**
+  - `apps/api/src/modules/usuarios/application/use-cases/cuentas-cliente.use-cases.ts` (nuevo)
+  - `apps/api/src/modules/usuarios/application/ports/usuarios.repository.port.ts`
+  - `apps/api/src/modules/usuarios/infrastructure/persistence/prisma-usuarios.repository.ts`
+  - `apps/api/src/modules/usuarios/presentation/http/usuarios.controller.ts`
+  - `apps/api/src/modules/usuarios/usuarios.module.ts`
+  - `apps/api/src/modules/notificaciones/domain/plantillas/contrasena-restablecida.ts` (nuevo) y registro en el procesador de notificaciones
+  - Specs unitarios correspondientes (`*.spec.ts`).
+- **Comportamiento:**
+  - `GET /usuarios/clientes` (`@Roles('ADMIN')`): lista paginada de usuarios con `rol = CLIENTE`
+    incluyendo datos del cliente (`clienteNombre`, `clienteIdentificacion`, `clienteActivo`), filtro
+    `activo` y búsqueda `q` (por correo, nombre, identificación o `cliente.busqueda`).
+  - `POST /usuarios/clientes/:id/restablecer-contrasena` (`@Roles('ADMIN')`,
+    `@Auditar('RESTABLECER', 'Usuario')`): verifica que el usuario existe y tiene `rol = CLIENTE` (si no,
+    404), genera contraseña temporal segura, actualiza `passwordHash` con argon2 y
+    `debeCambiarContrasena = true`, ejecuta `sesiones.cerrarTodas(id)`, encola correo
+    `contrasena-restablecida` (si falla al encolar, responde `correoEnviado: false` sin revertir) y
+    devuelve `{ contrasenaTemporal, correoEnviado }`.
+  - `POST /usuarios/clientes/:id/desactivar` (`@Roles('ADMIN')`, `@Auditar('DESACTIVAR', 'Usuario')`):
+    pone `usuario.activo = false` **sin modificar `cliente.activo`** y ejecuta `sesiones.cerrarTodas(id)`.
+  - `POST /usuarios/clientes/:id/reactivar` (`@Roles('ADMIN')`, `@Auditar('REACTIVAR', 'Usuario')`):
+    verifica que el cliente asociado esté activo (si el cliente está inactivo → `422 CLIENTE_INACTIVO`) y
+    pone `usuario.activo = true`.
+- **Casos borde:** intentar usar las rutas `/usuarios/clientes/:id/*` con el ID de un `ADMIN` u
+  `OPERADOR` devuelve 404; un `OPERADOR` o `CLIENTE` recibe 403; desactivar una cuenta ya inactiva es
+  idempotente o controlado; reactivar cuenta de cliente inactivo → 422 `CLIENTE_INACTIVO`.
+- **Pruebas primero (TDD):** specs de los 4 casos de uso de cuentas de clientes y de la plantilla
+  `contrasena-restablecida` (HTML + texto plano escapado).
+- **Verificación:** `pnpm --filter @oasis/api test usuarios && pnpm --filter @oasis/api test notificaciones`.
+
+### T7. Validación de pagos en lote (`backend-api`; HU-71)
+
+- **Agente:** `backend-api`.
+- **Depende de:** T5.
+- **Archivos:**
+  - `apps/api/src/modules/pagos/application/use-cases/validar-pagos-lote.use-case.ts` (nuevo)
+  - `apps/api/src/modules/pagos/presentation/http/pagos.controller.ts`
+  - `apps/api/src/modules/pagos/pagos.module.ts`
+  - `apps/api/src/modules/auditoria/auditoria-cobertura.spec.ts` (verificar cobertura `@Auditar`)
+  - `apps/api/src/modules/pagos/application/use-cases/validar-pagos-lote.use-case.spec.ts` (nuevo)
+- **Comportamiento:**
+  - `POST /pagos/validar-lote` (`@Roles('ADMIN', 'OPERADOR')`, `@Auditar('VALIDAR', 'Pago')` o exención
+    documentada si la auditoría individual se escribe en el caso de uso; preferiblemente escribir una
+    entrada `VALIDAR`/`Pago` con `entidadId = pagoId` por cada pago validado mediante
+    `AuditoriaRepositoryPort` y dejar constancia en el spec de cobertura).
+  - Deduplica `pagoIds` conservando el orden recibido.
+  - Por cada `pagoId`, invoca `ValidarPagoUseCase.ejecutar(...)` dentro de un `try/catch` que captura
+    `DomainError` (sin tragar errores inesperados de infraestructura si corresponden, o registrando fallo
+    controlado por pago): cada pago corre en su propia `$transaction`, genera su recibo, encola su
+    anclaje y su correo `pago-validado`.
+  - Si un pago falla (por ejemplo ya validado, póliza vencida por RN-01, supera saldo por RN-02 o no
+    existe), se agrega a `fallidos: [{ pagoId, motivo, mensaje }]` y el bucle continúa con los demás.
+- **Casos borde:** lote mixto (2 válidos de la misma póliza donde el 2.º excede el saldo restante tras
+  validar el 1.º → 1 validado y 1 fallido `MONTO_SUPERA_SALDO`); IDs duplicados en el mismo arreglo se
+  procesan una sola vez; lote con 100 % fallidos responde `200` con `validados: []` y todos los motivos;
+  `CLIENTE` recibe 403.
+- **Pruebas primero (TDD):** spec unitario de `ValidarPagosLoteUseCase` cubriendo lote exitoso, lote
+  parcial con RN-01/RN-02, deduplicación y escritura de auditoría individual por pago validado.
+- **Verificación:** `pnpm --filter @oasis/api test pagos`.
+
+### T8. Eventos de seguridad y contador Prometheus (`backend-api`; HT-07)
+
+- **Agente:** `backend-api`.
+- **Depende de:** T6, T7.
+- **Archivos:**
+  - `apps/api/src/common/seguridad/eventos-seguridad.ts` (nuevo: logger estructurado + truncado de IP + contador Prometheus `oasis_eventos_seguridad_total{tipo}`)
+  - `apps/api/src/common/filters/all-exceptions.filter.ts` (registrar 401 `NO_AUTENTICADO`, 403 `PROHIBIDO`, 429 `LIMITE`)
+  - `apps/api/src/modules/auth/application/use-cases/login.use-case.ts` (`LOGIN_FALLIDO`) y `cambiar-contrasena.use-case.ts` (`CAMBIO_CONTRASENA`)
+  - `apps/api/src/modules/usuarios/application/use-cases/` (`CAMBIO_ROL`)
+  - `apps/api/src/modules/metrics/metrics.module.ts`
+  - Configuración de redacción de `nestjs-pino` en `apps/api/src/app.module.ts` (añadir `req.body.token`)
+  - `apps/api/src/common/seguridad/eventos-seguridad.spec.ts` (nuevo)
+- **Comportamiento:** D12. Ningún dato personal (correo, nombre, cédula/RUC) ni secreto viaja en los
+  eventos; la IP se trunca a `/24` (IPv4) o `/48` (IPv6); el contador usa solo la etiqueta cerrada
+  `tipo` (sin cardinalidad abierta).
+- **Casos borde:** IPv4 mapeada (`::ffff:190.152.10.45` → `190.152.10.0/24`), IPv6 completa, petición sin
+  IP (`desconocida`), cuerpo con `token` redactado como `[Redacted]`.
+- **Pruebas primero (TDD):** spec unitario verificando formato JSON, ausencia de correo/contraseña/token,
+  truncado IPv4/IPv6 e incremento del contador Prometheus.
+- **Verificación:** `pnpm --filter @oasis/api lint && pnpm --filter @oasis/api typecheck && pnpm --filter @oasis/api test && pnpm deps:check`.
+
+---
+
+## 7. Fase 3 — SPA Claroscuro v2 (`frontend-spa`)
+
+### T9. Estabilización de pruebas intermitentes y división de paquete (`frontend-spa`; HT-19, HT-18)
+
+- **Agente:** `frontend-spa`.
+- **Depende de:** T2.
+- **Archivos:**
+  - `apps/web/src/features/polizas/components/FormularioPoliza.test.tsx`
+  - `apps/web/src/features/pagos/components/FormularioPago.tsx` y `FormularioPago.test.tsx`
+  - `apps/web/src/features/polizas/pages/PolizasPage.test.tsx`
+  - `apps/web/src/features/admin/pages/AdminPage.tsx`
+  - `apps/web/src/app/router.tsx` (verificar `Suspense` accesible en lazy routes)
+  - `apps/web/vite.config.ts`
+- **Comportamiento:**
+  - **HT-19:** usar `systematic-debugging` sobre los 3 archivos:
+    1. `FormularioPoliza.test.tsx`: eliminar `{ timeout: 2000 }` en `findByRole`, usar `QueryClient` con
+       `gcTime: 0` y `queryClient.clear()` en `afterEach`, evitar dependencia de timers reales en el
+       debounce donde corresponda.
+    2. `FormularioPago.tsx` / `FormularioPago.test.tsx`: blindar el `useEffect` de monto sugerido para
+       no sobreescribir un campo ya editado o ensuciado por el usuario (`dirtyFields.monto`) y limpiar
+       `QueryClient` en `afterEach`.
+    3. `PolizasPage.test.tsx`: aislar y limpiar `QueryClient` en `afterEach`, estabilizar la aserción de
+       consultas sin depender de re-renders residuales entre tests.
+    4. **Prohibido** añadir `retry` en Vitest ni subir `testTimeout` como parche.
+  - **HT-18:** convertir las sub-vistas de `AdminPage.tsx` (`UsuariosPage`, `BitacoraPage`,
+    `AseguradorasPage`, `RecibosAnclaje`, `SaludAnclaje`) a `React.lazy` envueltas en un `<Suspense>` con
+    fallback accesible (`role="status"`, `aria-live="polite"`). Configurar
+    `build.rollupOptions.output.manualChunks` en `apps/web/vite.config.ts` agrupando vendors principales
+    sin subir `chunkSizeWarningLimit`.
+- **Casos borde:** cambiar de pestaña en `/admin` muestra el estado de carga accesible sin romper el
+  foco ni `diseno.spec.ts`.
+- **Pruebas primero (TDD):** prueba de carga de pestañas lazy en `AdminPage.test.tsx` y prueba de que
+  escribir un monto antes de resolverse `cuotas` en `FormularioPago` no es sobreescrito.
+- **Verificación:**
+  - `for i in $(seq 1 20); do pnpm --filter @oasis/web test FormularioPago.test.tsx FormularioPoliza.test.tsx PolizasPage.test.tsx || exit 1; done`
+  - `pnpm --filter @oasis/web build` sin aviso de tamaño de chunk.
+
+### T10. Numeración automática, pólizas por vencer y validación en lote (`frontend-spa`; HU-65, HU-67, HU-71)
+
+- **Agente:** `frontend-spa`.
+- **Depende de:** T8, T9.
+- **Archivos:**
+  - `apps/web/src/features/polizas/components/FormularioPoliza.tsx` y `FormularioPoliza.test.tsx`
+  - `apps/web/src/features/polizas/pages/PolizasPage.tsx`, `PolizasPage.test.tsx`, `api.ts`, `hooks.ts`
+  - `apps/web/src/features/dashboard/components/PanelPersonal.tsx` y su test
+  - `apps/web/src/features/importaciones/pages/ImportarPage.tsx` y `ImportarPage.test.tsx`
+  - `apps/web/src/features/pagos/pages/PagosPage.tsx`, `PagosPage.test.tsx`, `api.ts`, `hooks.ts`
+  - `apps/web/src/features/pagos/components/ValidarLoteDialog.tsx` (nuevo) y `ValidarLoteDialog.test.tsx`
+- **Comportamiento:**
+  - **HU-65:** retirar el campo editable «Número» del alta de póliza (mostrar nota breve «El número
+    `POL-AAAA-NNNNN` se asigna automáticamente al guardar») y mostrarlo solo lectura en edición.
+    Actualizar textos/ayuda de `ImportarPage` para pólizas (sin columna de número).
+  - **HU-67:** en `PolizasPage`, añadir filtros de vencimiento («Por vencer en 30 días», «Por vencer en
+    60 días» y rango de fechas) persistidos en la URL (`?venceEnDias=30|60`, `?venceDesde=`,
+    `?venceHasta=`), mostrar los días restantes en cada fila vigente (ej. «En 12 días», «Vence hoy») y
+    añadir en `PanelPersonal` la cifra «Pólizas por vencer (30 días)» con enlace a
+    `/polizas?venceEnDias=30`.
+  - **HU-71:** en `PagosPage`, añadir casillas de selección accesibles (`aria-label`) para pagos
+    `REGISTRADO` y «Seleccionar todos en esta página», barra de acción contextual con cantidad y suma
+    total (`formatearMoneda`), y `ValidarLoteDialog` (confirmación con casilla, cantidad y monto total;
+    al confirmar llama a `POST /pagos/validar-lote`, invalida `pagos`/`polizas`/`recibos`/`indicadores` y
+    muestra resumen de validados y lista de fallidos con su motivo).
+- **Casos borde:** cambiar de página o filtro limpia la selección de pagos; pagos ya `VALIDADO` o
+  `RECHAZADO` no tienen casilla seleccionable; en `ValidarLoteDialog` si todos fallan muestra el detalle
+  sin cerrar silenciosamente; vista móvil 360 px sin desborde.
+- **Pruebas primero (TDD):** tests Vitest de `FormularioPoliza` (sin input de número), `PolizasPage`
+  (filtros 30/60 y días restantes), `PanelPersonal` (enlace a 30 días) y `ValidarLoteDialog` +
+  `PagosPage` (selección múltiple y resultado parcial).
+- **Verificación:** `pnpm --filter @oasis/web test polizas && pnpm --filter @oasis/web test pagos && pnpm --filter @oasis/web test dashboard`.
+
+### T11. Gestión de cuentas de clientes y bitácora «Sistema» (`frontend-spa`; HU-60, HU-66)
+
+- **Agente:** `frontend-spa`.
+- **Depende de:** T8, T9.
+- **Archivos:**
+  - `apps/web/src/features/usuarios/api.ts`, `hooks.ts`
+  - `apps/web/src/features/usuarios/components/CuentasClientesTab.tsx` (nuevo) y `CuentasClientesTab.test.tsx`
+  - `apps/web/src/features/usuarios/pages/UsuariosPage.tsx` (selector «Personal» / «Cuentas de clientes»)
+  - `apps/web/src/features/clientes/pages/ClienteDetallePage.tsx` (acciones rápidas de cuenta si existe)
+  - `apps/web/src/features/auditoria/pages/BitacoraPage.tsx` y `BitacoraPage.test.tsx` (renderizar «Sistema» cuando `usuario` es `null`)
+- **Comportamiento:**
+  - **HU-60:** en `/admin?pestana=usuarios`, vista paginada «Cuentas de clientes» con búsqueda por nombre,
+    identificación o correo, filtro de estado y acciones por fila: «Restablecer contraseña» (diálogo de
+    confirmación que muestra la contraseña temporal una sola vez con botón de copiar y aviso si
+    `correoEnviado === false`) y «Desactivar cuenta» / «Reactivar cuenta» (aclarando que no desactiva al
+    cliente). En `/clientes/:id`, mostrar también esas acciones en la tarjeta de cuenta del cliente para
+    el `ADMIN`.
+  - **HU-66:** en `BitacoraPage`, cuando `fila.usuario === null`, mostrar «Sistema» en la columna de
+    usuario sin errores de referencia nula.
+- **Casos borde:** no mostrar «Último ingreso» (es HU-62 en S8); si el cliente está inactivo, deshabilitar
+  o informar al intentar reactivar la cuenta; navegación por teclado y contraste Claroscuro v2.
+- **Pruebas primero (TDD):** tests Vitest de `CuentasClientesTab` (búsqueda, restablecer con temporal
+  única, desactivar/reactivar) y `BitacoraPage` con entrada del sistema.
+- **Verificación:** `pnpm --filter @oasis/web lint && pnpm --filter @oasis/web typecheck && pnpm --filter @oasis/web test && pnpm --filter @oasis/web build`.
+
+---
+
+## 8. Fase 4 — Verificación e2e, revisión y Commit 1
+
+### T12. Pruebas e2e del API y Playwright (`verificador`; HU-60, HU-65, HU-66, HU-67, HU-71, HT-07, HT-18)
+
+- **Agente:** `verificador`.
+- **Depende de:** T10, T11.
+- **Archivos:**
+  - `apps/api/test/polizas-s7.e2e-spec.ts` (HU-65 concurrencia + importación sin número, HU-66 cron idempotente + RN-01 por `fechaFin` + bitácora Sistema, HU-67 filtros 30/60/rango + indicador)
+  - `apps/api/test/cuentas-cliente-gestion.e2e-spec.ts` (HU-60 listado, restablecer cierra sesiones, desactivar solo cuenta sin desactivar cliente, RBAC 403/404)
+  - `apps/api/test/pagos-lote.e2e-spec.ts` (HU-71 lote exitoso y parcial con RN-01/RN-02, auditoría por pago)
+  - `apps/api/test/eventos-seguridad.e2e-spec.ts` (HT-07 eventos 401/403/429/login fallido sin PII + contador `/metrics`)
+  - `apps/api/test/acceso-por-rol.e2e-spec.ts` (actualizar con las nuevas rutas)
+  - `apps/web/e2e/sprint-s7.spec.ts` (flujos de HU-60, HU-65, HU-67 y HU-71 en navegador real)
+  - `apps/web/e2e/diseno.spec.ts` (añadir vista de cuentas de clientes y filtros de pólizas a `PANTALLAS`)
+- **Comportamiento:** convertir cada criterio de aceptación de las historias de código del S7 en evidencia
+  e2e automatizada contra la infraestructura local real (`compose.dev` + Hardhat + Mailpit).
+- **Verificación:** `pnpm test:e2e && pnpm --filter @oasis/web test:e2e`.
+
+### T13. Revisión del bloque de código oficial (`revisor` y dueños)
+
+- **Agente:** `revisor`.
+- **Depende de:** T12.
+- **Comportamiento:** auditar el diff de Fases 1–4 contra `AGENTS.md`, `apps/api/src/modules/README.md`,
+  sección 2 (D2–D12), `ponytail-review`, `security-review` y `accessibility`. Confirmar cero fugas de
+  PII en eventos de seguridad, cero `any`, `@Roles` + `@Auditar` cubiertos, y que no se adelantó nada
+  del S8. Máximo una ronda de corrección por dueños.
+
+### T14. DoD del bloque de código oficial y T15. Commit 1 (`sesión principal`)
+
+- **Agente:** sesión principal.
+- **Depende de:** T13.
+- **Verificación (T14):**
+  ```bash
+  pnpm -r build && pnpm -r lint && pnpm format:check && pnpm -r typecheck
+  pnpm deps:check && pnpm deps:check:negativo
+  pnpm test
+  pnpm test:e2e
+  pnpm --filter @oasis/web test:e2e
+  ```
+- **Commit 1 (T15):** verificar con `git status` que no entren `.env*`, `.superpowers/`, `SESION_ANTERIOR.md`
+  ni archivos fuera del alcance, y crear el commit de código oficial del S7 (`feat(srpp): …`, sin push
+  ni etiquetas).
+
+---
+
+## 9. Fase 5 — Contenedores, servidor, monitoreo y herramientas locales de evaluación
+
+Dos carriles en paralelo: `infra` (T16–T19) y `documentacion` (T20).
+
+### T16. Contenedores endurecidos, usuarios BD y Redis con contraseña (`infra`; HT-05)
+
+- **Agente:** `infra`.
+- **Depende de:** T15.
+- **Archivos:** `compose.prod.yaml`, `compose.dev.yaml`, `apps/api/Dockerfile`, `apps/web/Dockerfile`,
+  `infra/postgres/init/01-roles.sh` (nuevo).
+- **Comportamiento:** aplicar D13 y D14 (imágenes base por digest, `read_only: true`, `cap_drop: [ALL]`,
+  `no-new-privileges`, usuarios no root, `tmpfs` mínimos documentados, `oasis_migrator` y `oasis_app`,
+  `REDIS_PASSWORD` obligatoria en prod y dev).
+- **Casos borde:** verificar que `oasis_app` tiene `INSERT`/`UPDATE`/`SELECT` en `secuencia_poliza` y
+  `bitacora_auditoria` y `DELETE` únicamente en `cuota`; verificar que Prisma y Caddy no fallen con
+  `read_only: true`.
+- **Verificación:** `docker compose -f compose.prod.yaml config` limpio; `docker inspect` confirma
+  `ReadonlyRootfs: true`, usuario no root, `CapDrop: [ALL]`; `redis-cli` sin contraseña → `NOAUTH`.
+
+### T17. Prueba local de producción y Grype (`infra`; HT-05)
+
+- **Agente:** `infra`.
+- **Depende de:** T16.
+- **Archivos:** `infra/scripts/prod-local.sh` (nuevo), `compose.prod.local.yaml` (nuevo),
+  `.github/workflows/ci.yml`, `.github/workflows/deploy.yml`.
+- **Comportamiento:** D15. `prod-local.sh` construye las 3 imágenes (`api`, `migrator`, `web`), levanta
+  `compose.prod.yaml` + `compose.prod.local.yaml`, ejecuta prueba de permisos de `oasis_app` (`CREATE
+TABLE` y `DELETE FROM "pago"` deben fallar), verifica que `api` no tiene `OPERATOR_PRIVATE_KEY`, corre
+  prueba de humo (`/api/v1/health`, `/`, login) y limpia con `down -v`. Añadir job de Grype fijado por
+  SHA en `ci.yml` y `deploy.yml` (`severity-cutoff: critical`, `fail-build: true`).
+- **Verificación:** `bash infra/scripts/prod-local.sh` en verde; `shellcheck infra/scripts/*.sh` sin
+  avisos.
+
+### T18. Scripts del servidor, respaldos restic y monitoreo con alertas (`infra`; HT-06, HT-07)
+
+- **Agente:** `infra`.
+- **Depende de:** T17.
+- **Archivos:** `infra/scripts/bootstrap-vps.sh`, `infra/scripts/deploy.sh`,
+  `infra/scripts/backup-restic.sh` (nuevo), `infra/scripts/restore-restic.sh` (nuevo),
+  `infra/systemd/oasis-backup.service` (nuevo), `infra/systemd/oasis-backup.timer` (nuevo),
+  `compose.monitoring.yaml`, `infra/monitoring/grafana/provisioning/alerting/` (nuevo),
+  `.github/workflows/deploy.yml`.
+- **Comportamiento:** D16 y D18. Scripts con `set -Eeuo pipefail`, `trap`, idempotentes y sin imprimir
+  secretos. `deploy.sh` aplica `GRANT DELETE ON TABLE cuota TO oasis_app` tras `migrate`, despliega
+  monitoreo y revierte a la etiqueta anterior si falla el humo. Reglas de alerta Grafana provisionadas
+  para `oasis_eventos_seguridad_total` (`LOGIN_FALLIDO > 20` y `PROHIBIDO|LIMITE > 50` en 5 min).
+- **Pruebas locales:** `bootstrap-vps.sh --dry-run` en contenedor Debian; reversión de `deploy.sh` con
+  imagen rota; `backup-restic.sh` + `restore-restic.sh` contra repo restic temporal comparando conteos;
+  `docker compose port` de Grafana vacío; `curl` a `/metrics` por Caddy → `404`; `promtool check rules`
+  limpio.
+
+### T19. Siembra de evaluación, ajuste de k6 a HU-65 y verificación del análisis (`infra`; HT-10, HT-17)
+
+- **Agente:** `infra`.
+- **Depende de:** T18.
+- **Archivos:** `infra/k6/sembrar-evaluacion.ts` (nuevo), `infra/k6/evaluacion.js` (actualizar OP2 para
+  no enviar `numero` tras HU-65), `infra/evaluacion/analisis_eficiencia.py`, `exportar_prometheus.py`.
+- **Comportamiento:** D19 y D20. `sembrar-evaluacion.ts` siembra de forma determinista (semilla fija)
+  5 000 clientes, 8 000 pólizas y 40 000 pagos + recibos válidos por RN-11, y verifica que la cola de
+  anclaje está vacía. En la corrida de humo local contra `prod-local`, comprobar también `EXPLAIN ANALYZE`
+  de `GET /pagos` (HT-17) con los 40 000 pagos sembrados para confirmar uso real de `idx_pago_poliza_estado`.
+- **Verificación:** siembra en < 10 min y determinista; corrida de humo `ESCENARIO=E1` de `evaluacion.js`
+  en verde; `analisis_eficiencia.py` genera los CSV con las 8 medidas sin nulos y `hipotesis.csv`.
+
+### T20. Contraste de ADRs y guía paso a paso del VPS (`documentacion`; HT-06)
+
+- **Agente:** `documentacion` (en paralelo con T16–T19).
+- **Depende de:** T15.
+- **Archivos:** `docs/despliegue.md`, `docs/adr/ADR-009-*.md` y `docs/adr/ADR-026-*.md` (solo si el plan
+  precisó algún detalle).
+- **Comportamiento:** actualizar `docs/despliegue.md` con el procedimiento exacto de T23–T27 (usuario
+  `oasis`, `.env.prod`/`.env.worker`/`/etc/oasis/restic.env`, `oasis_migrator`/`oasis_app`, restic/B2,
+  Brevo, monitoreo sin puertos y evaluación HT-10).
+
+### T20b. Revisión de infraestructura (`revisor`)
+
+- **Agente:** `revisor`.
+- **Depende de:** T19, T20.
+- **Comportamiento:** revisar el diff de Fase 5 contra D13–D20, `security-review` y `ponytail-review`:
+  contenedores endurecidos, permisos de `oasis_app`, ausencia de secretos, `shellcheck`, reversión de
+  `deploy.sh` y OP2 de k6 alineado a HU-65.
+
+### T21. Definición de Terminado local y punto de control previo a `v1.0.0` (`sesión principal`)
+
+- **Agente:** sesión principal.
+- **Depende de:** T20b.
+- **Verificación completa:**
+  ```bash
+  pnpm install --frozen-lockfile
+  pnpm -r build && pnpm -r lint && pnpm format:check && pnpm -r typecheck
+  pnpm deps:check && pnpm deps:check:negativo
+  pnpm test
+  pnpm test:e2e
+  pnpm --filter @oasis/web test:e2e
+  bash infra/scripts/prod-local.sh
+  shellcheck infra/scripts/*.sh
+  ```
+- **Punto de control (D24):** presentar al autor la evidencia de todas las comprobaciones (incluidos
+  `EXPLAIN` de HT-17, build sin avisos de HT-18, 20 corridas de HT-19, `docker inspect` y Grype de HT-05)
+  y esperar **«aprobado» explícito**.
+
+### T22. Commit 2 (`sesión principal`)
+
+- **Agente:** sesión principal.
+- **Depende de:** aprobación explícita de T21.
+- **Comportamiento:** crear Commit 2 (`feat(infra): …`) con todo el trabajo de Fase 5. Pedir al autor el
+  push de la rama, su fusión a `main` y la creación de la etiqueta `v1.0.0`. **A partir de la etiqueta
+  `v1.0.0` comienza el congelamiento (D1).**
+
+---
+
+## 10. Fases remotas (condicionadas a VPS, dominio, Brevo y B2)
+
+> **Criterio de parada:** si el VPS, el dominio con DNS, Brevo o Backblaze B2 aún no están disponibles,
+> el sprint se detiene tras T22. Se registra R1 en el ledger y **el S7 no se declara cerrado** hasta
+> completar las Fases 6 y 7.
+
+### Fase 6 — Despliegue de `v1.0.0` (H4 · por reprogramar)
+
+#### T23. Preparación del VPS (`sesión principal + desarrollador`; HT-06)
+
+- Seguir D21: ejecutar `bootstrap-vps.sh` (D16), verificar SSH sin root/contraseña, `ufw`, `fail2ban`,
+  `unattended-upgrades`, `docker`, registro DNS A, archivos `/opt/oasis/.env.prod`, `.env.worker` y
+  `/etc/oasis/restic.env` (permisos `600`, verificados solo con `stat` y `grep -c`), cuenta operadora de
+  producción con `grant-registrador.ts` en Amoy (guardar txHash), SPF/DKIM/DMARC en Brevo, entorno
+  `production` en GitHub y unidades `systemd`.
+
+#### T24. Despliegue por HTTPS, TLS y prueba de humo (`sesión principal + desarrollador`; HT-06)
+
+- Aprobar `deploy.yml` sobre `v1.0.0`, verificar certificado TLS Let's Encrypt (`curl -sI` + `openssl`),
+  humo de `/api/v1/health`, SPA y login, seed mínimo de producción, envío real de correo por Brevo
+  (SPF/DKIM `pass`) y anclaje real de un pago de prueba en Amoy (anulado después con HU-27).
+- **H4 (por reprogramar):** `v1.0.0` desplegada por HTTPS con humo en verde.
+
+#### T25. Respaldos y monitoreo en el VPS (`sesión principal + desarrollador`; HT-06, HT-07)
+
+- Activar timer de respaldos, ejecutar respaldo manual (`restic snapshots` en B2) y probar restauración
+  del respaldo cifrado en contenedor limpio + restauración del `pg_dump` local de 7 días.
+- Levantar `compose.monitoring.yaml`, verificar `curl https://<dominio>/metrics` → `404`, `docker compose
+port` de Grafana vacío, y comprobar por túnel SSH (`ssh -L 3001:localhost:3001`) los 4 objetivos de
+  Prometheus, el tablero y las alertas con el contador `oasis_eventos_seguridad_total` activo.
+
+### Fase 7 — Evaluación ISO/IEC 25023 y cierre (H6 · por reprogramar)
+
+#### T26. Piloto y diez repeticiones (`sesión principal + desarrollador`; HT-10)
+
+- **Piloto (no contabilizado):** respaldo previo verificado, levantar `compose.evaluacion.yaml`
+  (Prometheus 1 s, 1 800 req/min), correr `sembrar-evaluacion.ts`, ejecutar 1 repetición de E1 y 1 de E2
+  desde máquina externa con `grafana/k6:1.0.0`, exportar Prometheus y `recibos.sql` y validar CSVs.
+- **Diez repeticiones:** ejecutar `python infra/evaluacion/sortear_orden.py` una vez; correr las 5 de E1
+  y 5 de E2 en ese orden (siembra → cola vacía → k6 → esperar anclaje → exportar Prometheus y recibos).
+  Cualquier repetición fallida se repite y se declara en el informe.
+
+#### T27. Análisis y limpieza del entorno (`sesión principal + desarrollador`; HT-10)
+
+- Ejecutar `analisis_eficiencia.py` hacia `docs/evaluacion/desempeno/`.
+- Vaciar volúmenes de evaluación (`down -v`), levantar `compose.prod` + `compose.monitoring` sin
+  `compose.evaluacion.yaml`, aplicar `migrate deploy` y repetir humo (base limpia para datos reales S8).
+- Levantar el congelamiento (D1). **H6 (por reprogramar):** evaluación concluida.
+
+#### T28. Informe de desempeño y documentación final (`documentacion`; HT-10, HT-06, HT-07)
+
+- Redactar `docs/evaluacion/desempeno/informe-desempeno.md` (entorno VPS-1, `v1.0.0`, método, 8 medidas
+  frente a umbrales, OP5 y gas medio, gráficas, amenazas a la validez y contraste de hipótesis).
+- Actualizar `CLAUDE.md`, `docs/despliegue.md`, `docs/proteccion-datos/encargados.md` y
+  `docs/sprints/README.md`.
+
+#### T29. Informe del sprint y Commit 3 (`sesión principal`)
+
+- Redactar `docs/sprints/sprint-s7.md` con evidencia real de las 12 historias, DoD, decisiones, horas de
+  backlog (56 h), pendientes heredados y acciones del autor.
+- Crear Commit 3 (`docs(docs): …`) solo con documentación y evidencia, sin push.
+
+---
+
+## 11. Trazabilidad criterio → prueba → evidencia (12 historias oficiales)
+
+| Historia | Criterio clave                                                                                                                        | Prueba automatizada / verificación                                                                                             | Evidencia final                                           |
+| -------- | ------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------ | --------------------------------------------------------- |
+| HT-05    | Dockerfiles, `compose.dev`/`prod`, redes, límites, clave solo en worker                                                               | `docker compose config`, `prod-local.sh`                                                                                       | `compose.*.yaml`, `Dockerfile`s, ledger                   |
+| HT-05    | Sin root, `read_only`, `cap_drop: ALL`, `no-new-privileges`, roles BD, Redis con contraseña, Grype                                    | `docker inspect`, prueba `oasis_app` y `NOAUTH` en `prod-local.sh`, job Grype                                                  | `01-roles.sh`, `prod-local.sh`, `ci.yml`/`deploy.yml`     |
+| HT-06    | VPS endurecido, TLS automático, GHCR + humo + reversión, `REGISTRADOR_ROLE` Amoy                                                      | `bootstrap-vps.sh --dry-run`, prueba reversión local, ejecución remota T23–T24                                                 | `servidor.md`, enlace `deploy.yml`, txHash                |
+| HT-06    | `pg_dump` 7 días + restic B2 30 días con restauración probada                                                                         | prueba local restic (T18) y restauración limpia remota (T25)                                                                   | `backup-restic.sh`, `restore-restic.sh`, `servidor.md`    |
+| HT-07    | `/metrics` interno, `compose.monitoring`, Grafana sin puertos                                                                         | `curl /metrics → 404`, `docker compose port`, `promtool`                                                                       | `compose.monitoring.yaml`, `servidor.md`                  |
+| HT-07    | Eventos de seguridad sin PII + alertas por correo                                                                                     | `eventos-seguridad.spec.ts`, `eventos-seguridad.e2e-spec.ts`, reglas provisionadas                                             | `eventos-seguridad.ts`, `alerting/`, `servidor.md`        |
+| HT-10    | E1 y E2 sobre OP1–OP6 (5 rep c/u), 8 medidas ISO, OP5, gas, puntaje e hipótesis                                                       | humo local T19 + piloto y 10 repeticiones (T26–T27)                                                                            | `docs/evaluacion/desempeno/*.csv`, `informe-desempeno.md` |
+| HT-17    | Índice `idx_pago_poliza_estado` en `(poliza_id, estado)` antes de `v1.0.0`                                                            | `EXPLAIN` en T3 y `EXPLAIN ANALYZE` con 40 000 pagos en T19                                                                    | migración Prisma, salida `EXPLAIN` en ledger              |
+| HT-18    | `React.lazy` accesible, sin aviso de chunk en build, tests en verde                                                                   | `AdminPage.test.tsx`, `pnpm --filter @oasis/web build`, Vitest + Playwright                                                    | `AdminPage.tsx`, `vite.config.ts`, salida build           |
+| HT-19    | Causa raíz corregida en 3 pruebas intermitentes, 20 corridas sin reintentos                                                           | bucle de 20 corridas consecutivas en T9                                                                                        | diff de los 3 specs + `FormularioPago.tsx`, ledger        |
+| HU-60    | Lista paginada cuentas `CLIENTE`, restablecer temporal + correo + cerrar sesiones, desactivar/reactivar solo cuenta, bitácora         | `cuentas-cliente.use-cases.spec.ts`, `CuentasClientesTab.test.tsx`, `cuentas-cliente-gestion.e2e-spec.ts`, `sprint-s7.spec.ts` | endpoints `/usuarios/clientes*`, UI `/admin`, e2e         |
+| HU-65    | `POL-AAAA-NNNNN` secuencial sin huecos, no editable, HU-34 sin número, históricas intactas                                            | `numero-poliza.spec.ts`, concurrencia en repo, `polizas-s7.e2e-spec.ts`, `FormularioPoliza.test.tsx`                           | tabla `secuencia_poliza`, API/SPA/importación, e2e        |
+| HU-66    | Cron diario Guayaquil idempotente, RN-01 bloquea pagos fuera de vigencia, bitácora Sistema                                            | `marcar-polizas-vencidas.use-case.spec.ts`, `pagos.use-cases.spec.ts`, `polizas-s7.e2e-spec.ts`, `BitacoraPage.test.tsx`       | `vencimiento-polizas.task.ts`, `usuarioId` nullable, e2e  |
+| HU-67    | Filtros 30/60 días y rango, contador en panel con enlace, días restantes por fila                                                     | `polizas.use-cases.spec.ts`, `PolizasPage.test.tsx`, `PanelPersonal.test.tsx`, `polizas-s7.e2e-spec.ts`, `sprint-s7.spec.ts`   | `GET /polizas`, `GET /indicadores`, `PolizasPage.tsx`     |
+| HU-71    | Selección múltiple `REGISTRADO`, confirmación con cantidad y total, transacción por pago sin detener lote, resumen validados/fallidos | `validar-pagos-lote.use-case.spec.ts`, `ValidarLoteDialog.test.tsx`, `pagos-lote.e2e-spec.ts`, `sprint-s7.spec.ts`             | `POST /pagos/validar-lote`, `ValidarLoteDialog.tsx`, e2e  |
+
+---
+
+## 12. Horas de backlog oficial
 
 | Historia  |  Horas |
 | --------- | -----: |
@@ -671,20 +870,46 @@ evaluación; si el VPS no está disponible, se reprograman y se registra el desv
 | HU-71     |      4 |
 | **Total** | **56** |
 
-## 14. Riesgos
+---
 
-| #   | Riesgo                                           | Respuesta                                                                                                                                                             |
-| --- | ------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| R1  | VPS, dominio, Brevo o B2 no disponibles          | El trabajo local continúa; H4, HT-06 y HT-10 quedan pendientes y sus fechas se reprograman. El S7 no se declara cerrado mientras esas historias sigan abiertas.       |
-| R2  | `read_only` rompe algún proceso (Prisma, Caddy)  | `tmpfs` puntual documentado por servicio; ninguna excepción sin motivo escrito.                                                                                       |
-| R3  | Correos de Brevo en spam                         | SPF, DKIM y DMARC antes del primer envío; prueba con mail-tester.                                                                                                     |
-| R4  | Un secreto aparece en una salida remota          | Las verificaciones usan `stat` y conteos, nunca `cat`; si aparece, se rota (plan de incidentes de HT-16) y se recorta del ledger.                                     |
-| R5  | Una medida no alcanza su umbral en E2            | Es un resultado válido: el nivel de aceptación (marginal o insatisfactorio) y la hipótesis lo reflejan; no se cambia el hardware ni el código a mitad de la medición. |
-| R6  | La medición se reprograma                        | Las fechas nuevas se acuerdan al disponer del VPS; no se cambia el código entre el piloto y el análisis y el desvío queda en el informe.                              |
-| R7  | HT-15.1 y las acciones del autor siguen abiertas | No bloquean la evaluación; se anotan en el informe y siguen como acciones del autor en el S8.                                                                         |
+## 13. Riesgos y criterios de parada
 
-## 15. Prompt de arranque
+| #   | Riesgo                                               | Respuesta y criterio de parada                                                                                                                   |
+| --- | ---------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------ |
+| R1  | VPS, dominio, Brevo o B2 siguen sin contratar        | Completar Fases 0–5 y Commit 2 en local. **Parada obligatoria** antes de Fase 6; H4 y H6 quedan «por reprogramar» y el S7 no se declara cerrado. |
+| R2  | Contradicción con `docs/referencia/` o cifras 68/405 | **Parada inmediata:** reportar la contradicción al autor sin modificar las cifras aprobadas ni `PRODUCT_BACKLOG.md`.                             |
+| R3  | `read_only: true` rompe Prisma, Caddy o worker       | Añadir `tmpfs` mínimo y documentar la excepción junto al servicio en `compose.prod.yaml`.                                                        |
+| R4  | HU-65 rompe pruebas antiguas o `k6/evaluacion.js`    | Actualizar fixtures/helpers de pólizas en T4/T12 y OP2 de `evaluacion.js` en T19 antes del congelamiento de `v1.0.0`.                            |
+| R5  | Una medida ISO/IEC 25023 no alcanza su umbral en E2  | Resultado científico válido: reportar el nivel real y el contraste de hipótesis sin alterar código ni hardware durante la medición (D1).         |
+| R6  | Secreto expuesto en salida remota                    | Usar solo `stat` y conteos (nunca `cat`); si se expone un secreto, **parada**, rotar según plan de incidentes (HT-16) y limpiar el ledger.       |
+| R7  | Alguna prueba de HT-19 falla en las 20 corridas      | **Parada en T9:** volver a `systematic-debugging` hasta eliminar la causa raíz; prohibido añadir reintentos.                                     |
 
-**Suspendido.** El prompt anterior correspondía al alcance de cuatro historias y al calendario del
-04/12/2026. Se redactará uno nuevo junto con el desglose operativo de las doce historias, después de
-esta replanificación documental.
+---
+
+## 14. Prompt de arranque definitivo
+
+```text
+Ejecuta el Sprint 7 del SRPP – Oasis Seguros siguiendo estrictamente `docs/sprints/sprint-s7-plan.md`,
+`AGENTS.md`, `CLAUDE.md` y `apps/api/src/modules/README.md`.
+
+Contexto y reglas obligatorias:
+- Rama actual: `feat/sprint-s7-liberacion-evaluacion`. Preserva todos los cambios locales sin commit;
+  prohibido ejecutar `git reset`, `git clean` o `git checkout` destructivo.
+- Alcance oficial: 12 historias, 56 h (HT-05, HT-06, HT-07, HT-10, HT-17, HT-18, HT-19, HU-60, HU-65,
+  HU-66, HU-67, HU-71). No adelantes historias del S8 (HU-50, HU-31, HU-52, HU-62, HU-68, HT-08, HT-09,
+  HT-11) ni edites `docs/referencia/PRODUCT_BACKLOG.md`, la tesis ni los documentos Word.
+- Orquestación: usa `subagent-driven-development`, `ponytail` y `verification-before-completion`; delega
+  cada tarea T0–T29 al agente de área indicado en la sección 0.1 y guarda el ledger en
+  `.superpowers/sdd/sprint-s7-plan/`.
+- TDD estricto en toda lógica nueva (prueba roja antes del código). En HT-19 exige 20 corridas seguidas
+  en verde sin reintentos. En HT-17 verifica el uso de `idx_pago_poliza_estado` con `EXPLAIN`.
+- Respeta Claroscuro v2 (`apps/web/DESIGN.md`) y todas las decisiones D1–D25.
+- Puntos de control: detente en T21 con el DoD completo local (`build`, `lint`, `format:check`,
+  `typecheck`, `deps:check`, `test`, `test:e2e`, Playwright, `prod-local.sh`, Grype y `shellcheck`) y
+  espera mi «aprobado» antes del Commit 2.
+- Nunca hagas `git push`, PR ni etiquetas; nunca inventes fechas, credenciales, evidencia ni aceptación.
+- Si al terminar Fase 5 el VPS, dominio, Brevo o Backblaze B2 aún no están disponibles, detente en el
+  criterio R1 dejando H4 y H6 «por reprogramar» y el S7 abierto hasta completar Fases 6 y 7.
+
+Empieza por la Fase 0 (T0) y repórtame el estado inicial antes de lanzar la Fase 1.
+```

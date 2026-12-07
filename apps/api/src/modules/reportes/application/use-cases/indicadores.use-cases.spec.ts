@@ -35,6 +35,7 @@ const personal: DatosIndicadoresPersonal = {
     cuotasVencidas: 0,
   },
   polizas: { vigentes: 0, enMora: 0, primaVigente: '0.00', clientesActivos: 0 },
+  polizasPorVencer30Dias: 0,
   recibos: { anclados: 0, enProceso: 0, fallidos: 0 },
   porAseguradora: [],
   porRamo: [],

@@ -2,12 +2,57 @@ import type { ActualizarUsuarioInput, CrearUsuarioInput } from '@oasis/shared';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
 
-import { usuariosApi } from './api';
+import { usuariosApi, type FiltrosCuentasCliente } from './api';
 
 export function useUsuarios(pagina: number) {
   return useQuery({
     queryKey: ['usuarios', pagina],
     queryFn: () => usuariosApi.listar(pagina, 8),
+  });
+}
+
+export function useCuentasCliente(filtros: FiltrosCuentasCliente, habilitada = true) {
+  return useQuery({
+    queryKey: ['usuarios', 'clientes', filtros],
+    queryFn: () => usuariosApi.listarCuentasCliente(filtros),
+    enabled: habilitada,
+    placeholderData: (anterior) => anterior,
+  });
+}
+
+export function useRestablecerContrasenaCliente() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (id: string) => usuariosApi.restablecerContrasenaCliente(id),
+    onSuccess: () => {
+      toast.success('Contraseña temporal generada; se cerraron sus sesiones');
+      void queryClient.invalidateQueries({ queryKey: ['usuarios', 'clientes'] });
+      void queryClient.invalidateQueries({ queryKey: ['clientes'] });
+    },
+  });
+}
+
+export function useDesactivarCuentaCliente() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (id: string) => usuariosApi.desactivarCuentaCliente(id),
+    onSuccess: () => {
+      toast.success('Cuenta de cliente desactivada; se cerraron sus sesiones');
+      void queryClient.invalidateQueries({ queryKey: ['usuarios', 'clientes'] });
+      void queryClient.invalidateQueries({ queryKey: ['clientes'] });
+    },
+  });
+}
+
+export function useReactivarCuentaCliente() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (id: string) => usuariosApi.reactivarCuentaCliente(id),
+    onSuccess: () => {
+      toast.success('Cuenta de cliente reactivada');
+      void queryClient.invalidateQueries({ queryKey: ['usuarios', 'clientes'] });
+      void queryClient.invalidateQueries({ queryKey: ['clientes'] });
+    },
   });
 }
 

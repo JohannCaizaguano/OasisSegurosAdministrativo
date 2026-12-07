@@ -43,6 +43,7 @@ export class PrismaIndicadoresRepository implements IndicadoresRepositoryPort {
         this.proximasCuotas(hoy),
       ]);
 
+    const { porVencer30Dias, ...resumenPolizas } = polizas;
     return {
       porValidar: { ...porValidar, antiguos },
       cobranza: {
@@ -59,7 +60,8 @@ export class PrismaIndicadoresRepository implements IndicadoresRepositoryPort {
         cuotasPorVencer: cuotas.cuotasPorVencer,
         cuotasVencidas: cuotas.cuotasVencidas,
       },
-      polizas,
+      polizas: resumenPolizas,
+      polizasPorVencer30Dias: porVencer30Dias,
       recibos,
       porAseguradora: aseguradoras,
       porRamo: ramos,
@@ -240,7 +242,13 @@ export class PrismaIndicadoresRepository implements IndicadoresRepositoryPort {
 
   private async resumenPolizas(hoy: string) {
     const [fila] = await this.prisma.$queryRaw<
-      Array<{ vigentes: number; enMora: number; primaVigente: string; clientesActivos: number }>
+      Array<{
+        vigentes: number;
+        enMora: number;
+        primaVigente: string;
+        clientesActivos: number;
+        porVencer30Dias: number;
+      }>
     >`
       SELECT COUNT(*)::int AS "vigentes",
              (COUNT(*) FILTER (WHERE EXISTS (
@@ -250,7 +258,10 @@ export class PrismaIndicadoresRepository implements IndicadoresRepositoryPort {
                       OR (q."estado" <> 'PAGADA' AND q."fecha_vencimiento" < ${hoy}::date))
              )))::int AS "enMora",
              ${DOS(Prisma.sql`COALESCE(SUM(p."prima_total"), 0)`)} AS "primaVigente",
-             COUNT(DISTINCT p."cliente_id")::int AS "clientesActivos"
+             COUNT(DISTINCT p."cliente_id")::int AS "clientesActivos",
+             (COUNT(*) FILTER (
+               WHERE p."fecha_fin" BETWEEN ${hoy}::date AND ${hoy}::date + 30
+             ))::int AS "porVencer30Dias"
       FROM "poliza" p
       WHERE p."estado" = 'VIGENTE'`;
     return fila;

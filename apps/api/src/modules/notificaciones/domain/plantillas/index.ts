@@ -1,4 +1,5 @@
 import type { Correo, CorreoAEnviar } from '../correo';
+import { contrasenaRestablecida } from './contrasena-restablecida';
 import { cuentaCreada } from './cuenta-creada';
 import { pagoRechazado } from './pago-rechazado';
 import { pagoValidado } from './pago-validado';
@@ -15,6 +16,14 @@ export function componerCorreo(trabajo: CorreoAEnviar, appPublicUrl: string): Co
   switch (trabajo.plantilla) {
     case 'cuenta-creada':
       return cuentaCreada(
+        {
+          ...trabajo.datos,
+          enlaceInicioSesion: `${appPublicUrl}${RUTA_INICIO_SESION}`,
+        },
+        appPublicUrl,
+      );
+    case 'contrasena-restablecida':
+      return contrasenaRestablecida(
         {
           ...trabajo.datos,
           enlaceInicioSesion: `${appPublicUrl}${RUTA_INICIO_SESION}`,

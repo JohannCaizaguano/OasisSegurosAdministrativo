@@ -11,7 +11,6 @@ export const IMPORTACIONES_REPOSITORY = Symbol('ImportacionesRepositoryPort');
 export interface EntradaReferencias {
   /** Identificaciones de clientes que hay que resolver (clientes o pólizas). */
   identificaciones: readonly string[];
-  numeros: readonly string[];
 }
 
 export interface ResultadoInsercion {

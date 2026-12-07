@@ -124,7 +124,7 @@ export function FormularioPago({
   const cuotas = useCuotas(campoPoliza.value || undefined);
   const sugerido = cuotas.data ? montoSugerido(cuotas.data) : null;
   const montoEscrito = formulario.formState.dirtyFields.monto;
-  const { setValue } = formulario;
+  const { getFieldState, getValues, setValue } = formulario;
 
   useEffect(() => {
     if (preseleccion) {
@@ -134,11 +134,15 @@ export function FormularioPago({
 
   // Al elegir la póliza, el monto propone lo pendiente de la próxima cuota si nadie lo escribió.
   useEffect(() => {
-    if (sugerido && !montoEscrito) {
-      setValue('monto', sugerido, { shouldValidate: true });
-      destellar('pago-monto');
+    if (!sugerido) {
+      return;
     }
-  }, [sugerido, montoEscrito, setValue]);
+    if (montoEscrito || getFieldState('monto').isDirty || getValues('monto').trim() !== '') {
+      return;
+    }
+    setValue('monto', sugerido, { shouldValidate: true });
+    destellar('pago-monto');
+  }, [sugerido, montoEscrito, getFieldState, getValues, setValue]);
   const numeroSugerido =
     sugerido && monto === sugerido && vista?.tipo === 'aplicacion'
       ? vista.pasos[0]?.numero

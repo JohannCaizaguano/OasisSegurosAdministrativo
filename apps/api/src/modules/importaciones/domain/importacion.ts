@@ -21,7 +21,6 @@ export interface ClienteAImportar {
 /** Fila de pólizas con el cliente, la aseguradora y el ramo ya resueltos. */
 export interface PolizaAImportar {
   fila: number;
-  numero: string;
   clienteId: string;
   aseguradoraId: string;
   ramoId: string;
@@ -36,7 +35,6 @@ export interface PolizaAImportar {
 /** Lo que el repositorio consulta una sola vez para revalidar todas las filas. */
 export interface ReferenciasImportacion {
   clientesPorIdentificacion: ReadonlyMap<string, { id: string; activo: boolean }>;
-  numerosDePoliza: ReadonlySet<string>;
   aseguradorasPorRuc: ReadonlyMap<string, string>;
   /** Código y nombre normalizados del ramo activo. */
   ramosPorCodigoONombre: ReadonlyMap<string, string>;

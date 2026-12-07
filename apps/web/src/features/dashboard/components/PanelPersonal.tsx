@@ -108,6 +108,7 @@ export function PanelPersonal() {
       <div className="lg:col-span-12">
         <CifrasPanel
           polizas={datos.polizas}
+          polizasPorVencer30Dias={datos.polizasPorVencer30Dias}
           cartera={datos.cartera}
           aseguradoras={datos.porAseguradora.length}
           ramos={datos.porRamo.length}

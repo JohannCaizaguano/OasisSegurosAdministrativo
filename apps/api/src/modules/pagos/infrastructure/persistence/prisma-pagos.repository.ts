@@ -172,12 +172,15 @@ export class PrismaPagosRepository implements PagosRepositoryPort {
     return fila ? { id: fila.id, codigo: fila.codigo as MetodoPago } : null;
   }
 
-  async estadoPoliza(polizaId: string): Promise<EstadoPoliza | null> {
+  async vigenciaPoliza(
+    polizaId: string,
+  ): Promise<{ estado: EstadoPoliza; fechaFin: string } | null> {
     const fila = await this.prisma.poliza.findUnique({
       where: { id: polizaId },
-      select: { estado: true },
+      select: { estado: true, fechaFin: true },
     });
-    return fila?.estado ?? null;
+    if (!fila) return null;
+    return { estado: fila.estado, fechaFin: fila.fechaFin.toISOString().slice(0, 10) };
   }
 
   async saldoPoliza(polizaId: string): Promise<string | null> {

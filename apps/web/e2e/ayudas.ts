@@ -87,11 +87,9 @@ export async function crearPolizaPropia(
   }>;
   const hoy = new Date();
   const dia = (fecha: Date) => fecha.toISOString().slice(0, 10);
-  const numero = `POL-E2E-${randomUUID().slice(0, 8)}`;
   const poliza = await request.post('/api/v1/polizas', {
     headers,
     data: {
-      numero,
       clienteId,
       aseguradoraId: aseguradoras.data[0].id,
       ramoId: ramos[0].id,
@@ -103,7 +101,8 @@ export async function crearPolizaPropia(
     },
   });
   expect(poliza.ok(), await poliza.text()).toBeTruthy();
-  return { id: ((await poliza.json()) as { id: string }).id, numero, clienteId };
+  const creada = (await poliza.json()) as { id: string; numero: string };
+  return { id: creada.id, numero: creada.numero, clienteId };
 }
 
 /** Enlace «Pagos» del riel: con pagos por validar se llama «Pagos, N por validar» (D26 c). */

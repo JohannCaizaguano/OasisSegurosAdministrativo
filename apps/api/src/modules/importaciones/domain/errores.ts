@@ -21,14 +21,20 @@ export function encabezadosInvalidos(faltantes: readonly string[]): ReglaNegocio
   });
 }
 
+export function columnasProhibidas(columnas: readonly string[]): ReglaNegocioError {
+  return new ReglaNegocioError(
+    `El número de póliza se genera automáticamente; retire la columna: ${columnas.join(', ')}`,
+    {
+      motivo: 'ENCABEZADOS_INVALIDOS',
+      columnas,
+    },
+  );
+}
+
 export function errorDeFila(fila: number, columna: string, mensaje: string): ErrorImportacion {
   return { fila, columna, mensaje };
 }
 
 export function yaExisteCliente(fila: number): ErrorImportacion {
   return errorDeFila(fila, 'identificacion', 'Ya existe un cliente con esta identificación');
-}
-
-export function yaExistePoliza(fila: number): ErrorImportacion {
-  return errorDeFila(fila, 'numero', 'Ya existe una póliza con este número');
 }

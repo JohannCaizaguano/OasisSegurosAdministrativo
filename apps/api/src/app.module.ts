@@ -10,6 +10,7 @@ import { JwtAuthGuard } from './common/auth/jwt-auth.guard';
 import { PoliticaPendienteGuard } from './common/auth/politica-pendiente.guard';
 import { RolesGuard } from './common/auth/roles.guard';
 import { sinCache } from './common/middleware/sin-cache.middleware';
+import { SeguridadModule } from './common/seguridad/seguridad.module';
 import { AppConfig } from './config/app.config';
 import { AppConfigModule } from './config/config.module';
 import { BlockchainModule } from './infrastructure/blockchain/blockchain.module';
@@ -37,6 +38,14 @@ import { UsuariosModule } from './modules/usuarios/usuarios.module';
 /** Acepta un `x-request-id` entrante solo si es un UUID válido. */
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
+/** Rutas redactadas en los logs de pino (HT-07: incluye `req.body.token`). */
+export const PINO_REDACT_PATHS = [
+  'req.headers.authorization',
+  'req.headers.cookie',
+  'res.headers["set-cookie"]',
+  'req.body.token',
+] as const;
+
 /**
  * Logger de pino en JSON con `requestId` por solicitud; `LOG_PRETTY=true`
  * (solo desarrollo) habilita la salida legible.
@@ -56,7 +65,7 @@ export function opcionesLogger() {
           return id;
         },
         redact: {
-          paths: ['req.headers.authorization', 'req.headers.cookie', 'res.headers["set-cookie"]'],
+          paths: [...PINO_REDACT_PATHS],
           censor: '[REDACTADO]',
         },
         transport: config.logPretty
@@ -90,6 +99,7 @@ export function opcionesLogger() {
     QueueModule,
     BlockchainModule,
     MetricsModule.forRoot('oasis-api'),
+    SeguridadModule,
     HealthModule,
     AuthModule,
     UsuariosModule,

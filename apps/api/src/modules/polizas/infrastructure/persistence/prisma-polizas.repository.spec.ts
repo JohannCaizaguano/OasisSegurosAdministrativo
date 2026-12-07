@@ -9,7 +9,6 @@ const crearRepositorio = (prisma: Record<string, unknown>) =>
   new PrismaPolizasRepository(prisma as unknown as PrismaService, RELOJ);
 
 const DATOS = {
-  numero: 'POL-001',
   clienteId: '22222222-2222-2222-2222-222222222222',
   aseguradoraId: '33333333-3333-3333-3333-333333333333',
   ramoId: '44444444-4444-4444-4444-444444444444',
@@ -32,32 +31,27 @@ function enTransaccion(tx: Record<string, unknown>) {
   };
 }
 
-function p2002(): Prisma.PrismaClientKnownRequestError {
-  return new Prisma.PrismaClientKnownRequestError('único', {
-    code: 'P2002',
-    clientVersion: 'test',
-  });
-}
-
 describe('PrismaPolizasRepository', () => {
-  it('traduce el P2002 al crear en un 409 NUMERO_DUPLICADO (D9)', async () => {
-    const prisma = { poliza: { create: jest.fn().mockRejectedValue(p2002()) } };
+  it('genera el número POL-AAAA-NNNNN atómicamente desde secuencia_poliza al crear (HU-65)', async () => {
+    const create = jest.fn().mockResolvedValue({ ...FILA, numero: 'POL-2026-00007' });
+    const tx = {
+      $queryRaw: jest.fn().mockResolvedValue([{ ultimoNumero: 7 }]),
+      poliza: { create },
+    };
+    const prisma = enTransaccion(tx);
     const repositorio = crearRepositorio(prisma);
 
-    await expect(repositorio.crear(DATOS)).rejects.toMatchObject({
-      codigo: 'CONFLICTO',
-      detalles: { campo: 'numero', motivo: 'NUMERO_DUPLICADO' },
-    });
-  });
+    const poliza = await repositorio.crear(DATOS);
 
-  it('traduce el P2002 al actualizar el número en el mismo 409 (D11)', async () => {
-    const prisma = { poliza: { updateMany: jest.fn().mockRejectedValue(p2002()) } };
-    const repositorio = crearRepositorio(prisma);
-
-    await expect(repositorio.actualizar('1', { numero: 'POL-002' })).rejects.toMatchObject({
-      codigo: 'CONFLICTO',
-      detalles: { campo: 'numero', motivo: 'NUMERO_DUPLICADO' },
-    });
+    expect(poliza.numero).toBe('POL-2026-00007');
+    const [plantilla, ...valores] = tx.$queryRaw.mock.calls[0] as [TemplateStringsArray, unknown[]];
+    expect(plantilla.join('?')).toMatch(/INSERT INTO "secuencia_poliza"/);
+    expect(valores).toEqual([2026]);
+    expect(create).toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: expect.objectContaining({ numero: 'POL-2026-00007' }),
+      }),
+    );
   });
 
   it('409 POLIZA_MODIFICADA si la póliza dejó de estar vigente antes de escribir', async () => {
@@ -113,14 +107,20 @@ describe('PrismaPolizasRepository', () => {
   });
 
   it('crea la póliza con su cuota única por la prima, en la misma escritura (D11)', async () => {
-    const prisma = { poliza: { create: jest.fn().mockResolvedValue(FILA) } };
+    const create = jest.fn().mockResolvedValue(FILA);
+    const tx = {
+      $queryRaw: jest.fn().mockResolvedValue([{ ultimoNumero: 1 }]),
+      poliza: { create },
+    };
+    const prisma = enTransaccion(tx);
     const repositorio = crearRepositorio(prisma);
 
     await repositorio.crear(DATOS);
 
-    expect(prisma.poliza.create).toHaveBeenCalledWith(
+    expect(create).toHaveBeenCalledWith(
       expect.objectContaining({
         data: expect.objectContaining({
+          numero: 'POL-2026-00001',
           cuotas: {
             create: {
               numero: 1,
@@ -330,10 +330,10 @@ describe('PrismaPolizasRepository', () => {
     };
     const repositorio = crearRepositorio(prisma);
 
-    await repositorio.actualizar('1', { cobertura: null, numero: 'POL-009' });
+    await repositorio.actualizar('1', { cobertura: null, condiciones: 'Nuevas' });
 
     const { data } = prisma.poliza.updateMany.mock.calls[0][0] as { data: object };
-    expect(data).toEqual({ cobertura: null, numero: 'POL-009' });
+    expect(data).toEqual({ cobertura: null, condiciones: 'Nuevas' });
   });
 
   it('expone cobertura y condiciones guardadas (HU-51)', async () => {
@@ -753,5 +753,123 @@ describe('PrismaPolizasRepository y el reloj del avance (D25)', () => {
       fechaVencimiento: '2000-06-01',
     });
     expect(pagina.items[0].cuotaVencida).toBeNull();
+  });
+});
+
+describe('PrismaPolizasRepository: vencimiento automático (HU-66) y por vencer (HU-67)', () => {
+  it('marcarPolizasVencidas marca VENCIDA y registra bitacora_auditoria con usuarioId null', async () => {
+    const updateManyAndReturn = jest.fn().mockResolvedValue([{ id: 'p-1' }, { id: 'p-2' }]);
+    const createMany = jest.fn().mockResolvedValue({ count: 2 });
+    const tx = {
+      poliza: { updateManyAndReturn },
+      bitacoraAuditoria: { createMany },
+    };
+    const prisma = enTransaccion(tx);
+    const repositorio = crearRepositorio(prisma);
+
+    await expect(repositorio.marcarPolizasVencidas('2026-12-06')).resolves.toBe(2);
+    expect(updateManyAndReturn).toHaveBeenCalledWith({
+      where: { estado: 'VIGENTE', fechaFin: { lt: new Date('2026-12-06T00:00:00.000Z') } },
+      data: { estado: 'VENCIDA' },
+      select: { id: true },
+    });
+    expect(createMany).toHaveBeenCalledWith({
+      data: [
+        {
+          usuarioId: null,
+          accion: 'CAMBIAR_ESTADO',
+          entidad: 'Poliza',
+          entidadId: 'p-1',
+          detalle: { estadoAnterior: 'VIGENTE', estadoNuevo: 'VENCIDA', origen: 'SISTEMA' },
+        },
+        {
+          usuarioId: null,
+          accion: 'CAMBIAR_ESTADO',
+          entidad: 'Poliza',
+          entidadId: 'p-2',
+          detalle: { estadoAnterior: 'VIGENTE', estadoNuevo: 'VENCIDA', origen: 'SISTEMA' },
+        },
+      ],
+    });
+  });
+
+  it('marcarPolizasVencidas es idempotente: con 0 vencidas no escribe en bitacora_auditoria', async () => {
+    const createMany = jest.fn();
+    const tx = {
+      poliza: { updateManyAndReturn: jest.fn().mockResolvedValue([]) },
+      bitacoraAuditoria: { createMany },
+    };
+    const prisma = enTransaccion(tx);
+    const repositorio = crearRepositorio(prisma);
+
+    await expect(repositorio.marcarPolizasVencidas('2026-12-06')).resolves.toBe(0);
+    expect(createMany).not.toHaveBeenCalled();
+  });
+
+  it('listar con venceEnDias=30 fuerza estado VIGENTE, filtra [hoy, hoy+30] y ordena por fechaFin asc', async () => {
+    const findMany = jest.fn().mockReturnValue([FILA]);
+    const count = jest.fn().mockReturnValue(1);
+    const prisma = {
+      poliza: { findMany, count },
+      pago: { groupBy: jest.fn().mockResolvedValue([]) },
+      $transaction: jest.fn((consultas: unknown[]) => Promise.all(consultas)),
+    };
+    const repositorio = crearRepositorio(prisma);
+
+    const pagina = await repositorio.listar({
+      venceEnDias: 30,
+      orden: 'recientes',
+      pagina: 1,
+      porPagina: 20,
+    });
+
+    const consulta = findMany.mock.calls[0][0] as {
+      where: { estado?: string; fechaFin?: { gte?: Date; lte?: Date } };
+      orderBy: unknown[];
+    };
+    expect(consulta.where.estado).toBe('VIGENTE');
+    expect(consulta.where.fechaFin).toEqual({
+      gte: new Date('2026-12-03T00:00:00.000Z'),
+      lte: new Date('2027-01-02T00:00:00.000Z'),
+    });
+    expect(consulta.orderBy).toEqual([{ fechaFin: 'asc' }, { numero: 'asc' }]);
+    // RELOJ es 2026-12-03, FILA.fechaFin es 2026-12-31 → 28 días
+    expect(pagina.items[0].diasParaVencer).toBe(28);
+  });
+
+  it('diasParaVencer es null cuando la póliza no está VIGENTE', async () => {
+    const prisma = {
+      poliza: {
+        findUnique: jest.fn().mockResolvedValue({ ...FILA, estado: 'VENCIDA' }),
+      },
+      pago: pagoSinValidados(),
+    };
+    const repositorio = crearRepositorio(prisma);
+
+    const poliza = await repositorio.buscarPorId('1');
+
+    expect(poliza?.diasParaVencer).toBeNull();
+  });
+
+  it('listar con filtro de vencimiento fuerza estado VIGENTE incluso si se envió otro estado (HU-67)', async () => {
+    const findMany = jest.fn().mockReturnValue([]);
+    const count = jest.fn().mockReturnValue(0);
+    const prisma = {
+      poliza: { findMany, count },
+      pago: { groupBy: jest.fn().mockResolvedValue([]) },
+      $transaction: jest.fn((consultas: unknown[]) => Promise.all(consultas)),
+    };
+    const repositorio = crearRepositorio(prisma);
+
+    await repositorio.listar({
+      venceEnDias: 30,
+      estado: 'VENCIDA',
+      orden: 'recientes',
+      pagina: 1,
+      porPagina: 20,
+    });
+
+    const consulta = findMany.mock.calls[0][0] as { where: { estado?: string } };
+    expect(consulta.where.estado).toBe('VIGENTE');
   });
 });

@@ -18,6 +18,11 @@ export type CorreoAEnviar =
       datos: Omit<DatosPlantilla<'cuenta-creada'>, 'enlaceInicioSesion'>;
     }
   | {
+      plantilla: 'contrasena-restablecida';
+      para: string;
+      datos: Omit<DatosPlantilla<'contrasena-restablecida'>, 'enlaceInicioSesion'>;
+    }
+  | {
       plantilla: 'pago-validado';
       para: string;
       datos: Omit<DatosPlantilla<'pago-validado'>, 'enlaceVerificacion'>;

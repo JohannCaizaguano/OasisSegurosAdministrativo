@@ -45,6 +45,11 @@ export const ACCIONES: Record<AccionAuditoria, PresentacionAccion> = {
   REACTIVAR: { texto: 'Reactivación', icono: UserCheck, tono: 'exito' },
   RESOLVER: { texto: 'Resolución', icono: CheckCheck, tono: 'exito' },
   ANONIMIZAR: { texto: 'Anonimización', icono: UserX, tono: 'error' },
+  RESTABLECER: {
+    texto: 'Restablecimiento de contraseña',
+    icono: KeyRound,
+    tono: 'aviso',
+  },
   RESTABLECER_CONTRASENA: {
     texto: 'Restablecimiento de contraseña',
     icono: KeyRound,

@@ -1,4 +1,9 @@
-import type { CrearPagoInput, RechazarPagoInput, ValidarPagoInput } from '@oasis/shared';
+import type {
+  CrearPagoInput,
+  RechazarPagoInput,
+  ValidarPagoInput,
+  ValidarPagosLoteInput,
+} from '@oasis/shared';
 import { fechaEnGuayaquil } from '@oasis/shared';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useNavigate } from 'react-router-dom';
@@ -70,6 +75,36 @@ export function useValidarPago() {
     },
     onError: (error) => {
       toast.error(error instanceof ApiError ? error.message : 'No fue posible validar el pago');
+    },
+  });
+}
+
+export function useValidarPagosLote() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (entrada: ValidarPagosLoteInput) => pagosApi.validarLote(entrada),
+    onSuccess: (respuesta) => {
+      if (respuesta.validados.length > 0 && respuesta.fallidos.length === 0) {
+        toast.success(
+          respuesta.validados.length === 1
+            ? '1 pago validado y recibo emitido'
+            : `${respuesta.validados.length} pagos validados y recibos emitidos`,
+        );
+      } else if (respuesta.validados.length > 0) {
+        toast.success(
+          `${respuesta.validados.length} validados · ${respuesta.fallidos.length} con error`,
+        );
+      }
+      void queryClient.invalidateQueries({ queryKey: ['pagos'] });
+      void queryClient.invalidateQueries({ queryKey: ['indicadores'] });
+      void queryClient.invalidateQueries({ queryKey: ['recibos'] });
+      void queryClient.invalidateQueries({ queryKey: ['polizas'] });
+      void queryClient.invalidateQueries({ queryKey: ['cartera'] });
+    },
+    onError: (error) => {
+      toast.error(
+        error instanceof ApiError ? error.message : 'No fue posible validar los pagos en lote',
+      );
     },
   });
 }

@@ -87,13 +87,13 @@ beforeEach(() => {
 afterEach(cleanup);
 
 describe('AdminPage', () => {
-  it('abre con «Admin.» y la pestaña Usuarios por defecto, incrustada en el hub', () => {
+  it('abre con «Admin.» y la pestaña Usuarios por defecto, incrustada en el hub', async () => {
     montar();
 
     expect(screen.getByRole('heading', { level: 1, name: 'Admin.' })).toBeInTheDocument();
     expect(pestana('Usuarios')).toHaveAttribute('aria-current', 'page');
     expect(pestana('Bitácora')).not.toHaveAttribute('aria-current');
-    expect(screen.getByText('Cuentas del personal (en el hub)')).toBeInTheDocument();
+    expect(await screen.findByText('Cuentas del personal (en el hub)')).toBeInTheDocument();
     expect(screen.queryByText('Registros de auditoría')).not.toBeInTheDocument();
   });
 
@@ -128,43 +128,44 @@ describe('AdminPage', () => {
     expect(pestana('Usuarios')).toHaveAccessibleName('Usuarios');
   });
 
-  it('respeta la pestaña de la URL', () => {
+  it('respeta la pestaña de la URL', async () => {
     montar('/admin?pestana=aseguradoras');
 
     expect(pestana('Aseguradoras')).toHaveAttribute('aria-current', 'page');
-    expect(screen.getByText('Catálogo de aseguradoras')).toBeInTheDocument();
+    expect(await screen.findByText('Catálogo de aseguradoras')).toBeInTheDocument();
   });
 
-  it('cambia de pestaña, la deja en la URL y «atrás» vuelve a la anterior', () => {
+  it('cambia de pestaña, la deja en la URL y «atrás» vuelve a la anterior', async () => {
     montar();
+    await screen.findByText(/Cuentas del personal/);
 
     fireEvent.click(pestana('Bitácora'));
 
-    expect(screen.getByText('Registros de auditoría')).toBeInTheDocument();
+    expect(await screen.findByText('Registros de auditoría')).toBeInTheDocument();
     expect(screen.queryByText(/Cuentas del personal/)).not.toBeInTheDocument();
     expect(pestana('Bitácora')).toHaveAttribute('aria-current', 'page');
     expect(screen.getByTestId('ubicacion')).toHaveTextContent('/admin?pestana=bitacora');
 
     fireEvent.click(screen.getByRole('button', { name: 'Atrás' }));
 
-    expect(screen.getByText(/Cuentas del personal/)).toBeInTheDocument();
+    expect(await screen.findByText(/Cuentas del personal/)).toBeInTheDocument();
   });
 
-  it('con una pestaña desconocida vuelve a Usuarios', () => {
+  it('con una pestaña desconocida vuelve a Usuarios', async () => {
     montar('/admin?pestana=seguridad');
 
     expect(pestana('Usuarios')).toHaveAttribute('aria-current', 'page');
-    expect(screen.getByText(/Cuentas del personal/)).toBeInTheDocument();
+    expect(await screen.findByText(/Cuentas del personal/)).toBeInTheDocument();
   });
 });
 
 describe('AdminPage · anclaje', () => {
-  it('monta la salud del anclaje y los recibos de la cadena', () => {
+  it('monta la salud del anclaje y los recibos de la cadena', async () => {
     montar('/admin?pestana=anclaje');
 
     expect(pestana('Anclaje')).toHaveAttribute('aria-current', 'page');
-    expect(screen.getByText('Salud del anclaje')).toBeInTheDocument();
-    expect(screen.getByText('Recibos en la cadena')).toBeInTheDocument();
+    expect(await screen.findByText('Salud del anclaje')).toBeInTheDocument();
+    expect(await screen.findByText('Recibos en la cadena')).toBeInTheDocument();
   });
 
   it('dice sus alertas en el texto de la píldora, no solo con color', () => {

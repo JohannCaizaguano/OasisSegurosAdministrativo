@@ -1,21 +1,51 @@
 import type { IndicadoresPersonal } from '@oasis/shared';
 import { Anchor, Building2, ScrollText, UsersRound, type LucideIcon } from 'lucide-react';
-import type { ReactNode } from 'react';
+import { lazy, Suspense, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 
 import { AvisoError, EsqueletoTabla } from '@/components/DataState';
 import { Encabezado } from '@/components/layout/Encabezado';
 import { useIndicador } from '@/components/layout/use-indicador';
-import { AseguradorasPage } from '@/features/aseguradoras/pages/AseguradorasPage';
-import { BitacoraPage } from '@/features/auditoria/pages/BitacoraPage';
-import { RecibosAnclaje } from '@/features/dashboard/components/RecibosAnclaje';
-import { SaludAnclaje } from '@/features/dashboard/components/SaludAnclaje';
 import { useIndicadores, useSaldoOperadora } from '@/features/dashboard/hooks';
-import { UsuariosPage } from '@/features/usuarios/pages/UsuariosPage';
 import { useFiltrosEnUrl } from '@/lib/use-filtros-url';
 import { cn } from '@/lib/utils';
 
 import { useResumenAdmin, type ResumenAdmin } from '../hooks';
+
+const AseguradorasPage = lazy(() =>
+  import('@/features/aseguradoras/pages/AseguradorasPage').then((modulo) => ({
+    default: modulo.AseguradorasPage,
+  })),
+);
+const BitacoraPage = lazy(() =>
+  import('@/features/auditoria/pages/BitacoraPage').then((modulo) => ({
+    default: modulo.BitacoraPage,
+  })),
+);
+const RecibosAnclaje = lazy(() =>
+  import('@/features/dashboard/components/RecibosAnclaje').then((modulo) => ({
+    default: modulo.RecibosAnclaje,
+  })),
+);
+const SaludAnclaje = lazy(() =>
+  import('@/features/dashboard/components/SaludAnclaje').then((modulo) => ({
+    default: modulo.SaludAnclaje,
+  })),
+);
+const UsuariosPage = lazy(() =>
+  import('@/features/usuarios/pages/UsuariosPage').then((modulo) => ({
+    default: modulo.UsuariosPage,
+  })),
+);
+
+function CargandoPestana() {
+  return (
+    <div role="status" aria-live="polite" className="rounded-lg bg-card p-4 shadow-sm">
+      <span className="sr-only">Cargando sección de administración…</span>
+      <EsqueletoTabla filas={4} />
+    </div>
+  );
+}
 
 type Pestana = 'usuarios' | 'bitacora' | 'aseguradoras' | 'anclaje';
 
@@ -177,10 +207,12 @@ export function AdminPage() {
         aria-label={PESTANAS.find(({ id }) => id === activa)?.texto}
         className="min-w-0 animate-panel"
       >
-        {activa === 'usuarios' ? <UsuariosPage incrustada /> : null}
-        {activa === 'bitacora' ? <BitacoraPage incrustada /> : null}
-        {activa === 'aseguradoras' ? <AseguradorasPage incrustada /> : null}
-        {activa === 'anclaje' ? <PestanaAnclaje /> : null}
+        <Suspense fallback={<CargandoPestana />}>
+          {activa === 'usuarios' ? <UsuariosPage incrustada /> : null}
+          {activa === 'bitacora' ? <BitacoraPage incrustada /> : null}
+          {activa === 'aseguradoras' ? <AseguradorasPage incrustada /> : null}
+          {activa === 'anclaje' ? <PestanaAnclaje /> : null}
+        </Suspense>
       </section>
     </div>
   );

@@ -1,17 +1,20 @@
-import { Injectable } from '@nestjs/common';
-import { proponerPlanCuotas, type ResumenImportacion } from '@oasis/shared';
+import { Inject, Injectable } from '@nestjs/common';
+import { fechaEnGuayaquil, proponerPlanCuotas, type ResumenImportacion } from '@oasis/shared';
 
 import { Prisma } from '../../../../generated/prisma/client';
 import { esConflictoUnico } from '../../../../infrastructure/prisma/errores-prisma';
 import { PrismaService } from '../../../../infrastructure/prisma/prisma.service';
+import type { ClockPort } from '../../../../shared-kernel/clock.port';
+import { TOKENS_TRANSVERSALES } from '../../../../shared-kernel/tokens';
 import { textoDeBusqueda } from '../../../clientes/domain/busqueda-cliente';
+import { formatearNumeroPoliza } from '../../../polizas/domain/numero-poliza';
 import type {
   DatosImportacionConfirmada,
   EntradaReferencias,
   ImportacionesRepositoryPort,
   ResultadoInsercion,
 } from '../../application/ports/importaciones.repository.port';
-import { errorDeFila, yaExisteCliente, yaExistePoliza } from '../../domain/errores';
+import { errorDeFila, yaExisteCliente } from '../../domain/errores';
 import type {
   ClienteAImportar,
   PolizaAImportar,
@@ -31,20 +34,18 @@ const aFecha = (fecha: string) => new Date(`${fecha}T00:00:00.000Z`);
 
 @Injectable()
 export class PrismaImportacionesRepository implements ImportacionesRepositoryPort {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    @Inject(TOKENS_TRANSVERSALES.CLOCK) private readonly clock: ClockPort,
+  ) {}
 
   async buscarReferencias(entrada: EntradaReferencias): Promise<ReferenciasImportacion> {
     const identificaciones = [...new Set(entrada.identificaciones)];
-    const numeros = [...new Set(entrada.numeros)];
 
-    const [clientes, polizas, aseguradoras, ramos] = await Promise.all([
+    const [clientes, aseguradoras, ramos] = await Promise.all([
       this.prisma.cliente.findMany({
         where: { identificacion: { in: identificaciones } },
         select: { id: true, identificacion: true, activo: true },
-      }),
-      this.prisma.poliza.findMany({
-        where: { numero: { in: numeros } },
-        select: { numero: true },
       }),
       this.prisma.aseguradora.findMany({
         where: { activo: true },
@@ -69,7 +70,6 @@ export class PrismaImportacionesRepository implements ImportacionesRepositoryPor
           { id: cliente.id, activo: cliente.activo },
         ]),
       ),
-      numerosDePoliza: new Set(polizas.map((poliza) => poliza.numero)),
       aseguradorasPorRuc: new Map(
         aseguradoras.map((aseguradora) => [aseguradora.ruc, aseguradora.id]),
       ),
@@ -124,38 +124,37 @@ export class PrismaImportacionesRepository implements ImportacionesRepositoryPor
     const errores: ResultadoInsercion['errores'] = [];
 
     for (const lote of enLotes(filas, TAMANO_LOTE)) {
+      if (lote.length === 0) continue;
       try {
-        const resultado = await this.prisma.$transaction(
+        const anio = Number(fechaEnGuayaquil(this.clock.ahora()).slice(0, 4));
+        const cantidad = await this.prisma.$transaction(
           async (tx) => {
-            const existentes = new Set(
-              (
-                await tx.poliza.findMany({
-                  where: { numero: { in: lote.map((fila) => fila.numero) } },
-                  select: { numero: true },
-                })
-              ).map((poliza) => poliza.numero),
+            // HU-65: reserva un rango contiguo de correlativos en la misma transacción del lote.
+            const [{ ultimoNumero }] = await tx.$queryRaw<Array<{ ultimoNumero: number }>>`
+              INSERT INTO "secuencia_poliza" ("anio", "ultimo_numero")
+              VALUES (${anio}, ${lote.length})
+              ON CONFLICT ("anio")
+              DO UPDATE SET "ultimo_numero" = "secuencia_poliza"."ultimo_numero" + ${lote.length}
+              RETURNING "ultimo_numero" AS "ultimoNumero"`;
+            const inicio = ultimoNumero - lote.length + 1;
+            const numeradas = lote.map((fila, indice) => ({
+              fila,
+              numero: formatearNumeroPoliza(anio, inicio + indice),
+            }));
+            const creadas = await tx.poliza.createManyAndReturn({
+              data: numeradas.map(({ fila, numero }) => aDatosPoliza(fila, numero)),
+              select: { id: true, numero: true },
+            });
+            const ids = new Map(creadas.map((poliza) => [poliza.numero, poliza.id]));
+            const cuotas = numeradas.flatMap(({ fila, numero }) =>
+              planDeCuotas(ids.get(numero) ?? '', fila),
             );
-            const insertables = lote.filter((fila) => !existentes.has(fila.numero));
-            if (insertables.length > 0) {
-              const creadas = await tx.poliza.createManyAndReturn({
-                data: insertables.map(aDatosPoliza),
-                select: { id: true, numero: true },
-              });
-              const ids = new Map(creadas.map((poliza) => [poliza.numero, poliza.id]));
-              const cuotas = insertables.flatMap((fila) =>
-                planDeCuotas(ids.get(fila.numero) ?? '', fila),
-              );
-              await tx.cuota.createMany({ data: cuotas });
-            }
-            return {
-              insertadas: insertables.length,
-              duplicadas: lote.filter((fila) => existentes.has(fila.numero)),
-            };
+            await tx.cuota.createMany({ data: cuotas });
+            return lote.length;
           },
           { timeout: TIEMPO_MAXIMO_TRANSACCION_MS },
         );
-        insertadas += resultado.insertadas;
-        errores.push(...resultado.duplicadas.map((fila) => yaExistePoliza(fila.fila)));
+        insertadas += cantidad;
       } catch {
         const resultado = await this.insertarPolizasUnaAUna(lote);
         insertadas += resultado.insertadas;
@@ -217,22 +216,26 @@ export class PrismaImportacionesRepository implements ImportacionesRepositoryPor
     const errores: ResultadoInsercion['errores'] = [];
     for (const fila of filas) {
       try {
+        const anio = Number(fechaEnGuayaquil(this.clock.ahora()).slice(0, 4));
         await this.prisma.$transaction(
           async (tx) => {
+            const [{ ultimoNumero }] = await tx.$queryRaw<Array<{ ultimoNumero: number }>>`
+              INSERT INTO "secuencia_poliza" ("anio", "ultimo_numero")
+              VALUES (${anio}, 1)
+              ON CONFLICT ("anio")
+              DO UPDATE SET "ultimo_numero" = "secuencia_poliza"."ultimo_numero" + 1
+              RETURNING "ultimo_numero" AS "ultimoNumero"`;
+            const numero = formatearNumeroPoliza(anio, ultimoNumero);
             // ADR-020: la póliza y su plan se escriben juntos también en el reintento individual.
             await tx.poliza.create({
-              data: { ...aDatosPoliza(fila), cuotas: { create: aCuotasDelPlan(fila) } },
+              data: { ...aDatosPoliza(fila, numero), cuotas: { create: aCuotasDelPlan(fila) } },
             });
           },
           { timeout: TIEMPO_MAXIMO_TRANSACCION_MS },
         );
         insertadas += 1;
-      } catch (error: unknown) {
-        errores.push(
-          esConflictoUnico(error)
-            ? yaExistePoliza(fila.fila)
-            : errorDeFila(fila.fila, '', MENSAJE_FALLO),
-        );
+      } catch {
+        errores.push(errorDeFila(fila.fila, '', MENSAJE_FALLO));
       }
     }
     return { insertadas, errores };
@@ -268,9 +271,9 @@ function aDatosCliente(fila: ClienteAImportar): Prisma.ClienteCreateManyInput {
   };
 }
 
-function aDatosPoliza(fila: PolizaAImportar): Prisma.PolizaCreateManyInput {
+function aDatosPoliza(fila: PolizaAImportar, numero: string): Prisma.PolizaCreateManyInput {
   return {
-    numero: fila.numero,
+    numero,
     clienteId: fila.clienteId,
     aseguradoraId: fila.aseguradoraId,
     ramoId: fila.ramoId,

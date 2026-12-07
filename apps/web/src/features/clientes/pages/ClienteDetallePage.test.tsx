@@ -15,6 +15,7 @@ import { pagosApi } from '@/features/pagos/api';
 import { polizasApi } from '@/features/polizas/api';
 import { recibosApi } from '@/features/recibos/api';
 import { titularesApi } from '@/features/titulares/api';
+import { usuariosApi } from '@/features/usuarios/api';
 import { useAuthStore } from '@/lib/auth-store';
 
 import { clientesApi } from '../api';
@@ -26,6 +27,14 @@ vi.mock('@/features/pagos/api', () => ({ pagosApi: { listar: vi.fn(), obtener: v
 vi.mock('@/features/recibos/api', () => ({ recibosApi: { listar: vi.fn() } }));
 vi.mock('@/features/titulares/api', () => ({
   titularesApi: { listar: vi.fn(), crear: vi.fn(), resolver: vi.fn(), exportacion: vi.fn() },
+}));
+vi.mock('@/features/usuarios/api', () => ({
+  usuariosApi: {
+    listarCuentasCliente: vi.fn(),
+    restablecerContrasenaCliente: vi.fn(),
+    desactivarCuentaCliente: vi.fn(),
+    reactivarCuentaCliente: vi.fn(),
+  },
 }));
 vi.mock('sonner', () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
 
@@ -119,6 +128,10 @@ function montar(rol: Rol = 'ADMIN') {
 
 beforeEach(() => {
   vi.mocked(clientesApi.obtener).mockResolvedValue({ ...CLIENTE, cuenta: null });
+  vi.mocked(usuariosApi.listarCuentasCliente).mockResolvedValue({
+    data: [],
+    meta: { page: 1, pageSize: 5, total: 0, totalPages: 0 },
+  });
   vi.mocked(polizasApi.listar).mockResolvedValue({ data: [POLIZA], meta: meta(1) });
   vi.mocked(pagosApi.listar).mockResolvedValue({ data: [PAGO], meta: meta(1) });
   vi.mocked(pagosApi.obtener).mockResolvedValue({
@@ -317,5 +330,45 @@ describe('ClienteDetallePage', () => {
       'href',
       '/recibos/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
     );
+  });
+
+  it('el ADMIN ve acciones rápidas de cuenta del portal cuando el cliente tiene cuenta (HU-60)', async () => {
+    const cuentaId = 'cccccccc-cccc-4ccc-8ccc-cccccccccccc';
+    vi.mocked(clientesApi.obtener).mockResolvedValue({
+      ...CLIENTE,
+      cuenta: { estado: 'ACTIVA', email: 'luis@example.com' },
+    });
+    vi.mocked(usuariosApi.listarCuentasCliente).mockResolvedValue({
+      data: [
+        {
+          id: cuentaId,
+          email: 'luis@example.com',
+          nombre: 'Luis Mora',
+          activo: true,
+          debeCambiarContrasena: false,
+          clienteId: CLIENTE.id,
+          clienteNombre: 'Luis Mora',
+          clienteIdentificacion: CLIENTE.identificacion,
+          clienteActivo: true,
+          createdAt: '2026-10-01T12:00:00.000Z',
+        },
+      ],
+      meta: { page: 1, pageSize: 5, total: 1, totalPages: 1 },
+    });
+    vi.mocked(usuariosApi.restablecerContrasenaCliente).mockResolvedValue({
+      contrasenaTemporal: 'Rapida.Temp1',
+      correoEnviado: true,
+    });
+    montar('ADMIN');
+
+    const btnRestablecer = await screen.findByRole('button', { name: 'Restablecer contraseña' });
+    expect(screen.getByRole('button', { name: 'Desactivar cuenta' })).toBeInTheDocument();
+
+    fireEvent.click(btnRestablecer);
+    const confirmacion = await screen.findByRole('alertdialog');
+    fireEvent.click(within(confirmacion).getByRole('button', { name: 'Restablecer' }));
+
+    expect(await screen.findByText('Rapida.Temp1')).toBeInTheDocument();
+    expect(usuariosApi.restablecerContrasenaCliente).toHaveBeenCalledWith(cuentaId);
   });
 });

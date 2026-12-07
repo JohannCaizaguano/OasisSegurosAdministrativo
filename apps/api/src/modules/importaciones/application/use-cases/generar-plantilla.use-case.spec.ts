@@ -47,7 +47,6 @@ describe('GenerarPlantillaUseCase (HU-34, D11)', () => {
     const hojas = jest.mocked(lector.escribir).mock.calls[0][0] as HojaPlantilla[];
     expect(hojas).toHaveLength(1);
     expect(hojas[0].filas[0]).toEqual([
-      'numero',
       'identificacionCliente',
       'rucAseguradora',
       'ramo',

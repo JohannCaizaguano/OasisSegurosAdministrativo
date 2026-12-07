@@ -243,7 +243,6 @@ describe('Pagos: registrar, validar y rechazar (e2e)', () => {
       clienteId = cliente.body.id as string;
       const poliza = await como(tokenOperador, 'post', '/api/v1/polizas')
         .send({
-          numero: `POL-HU20-${sufijo}`,
           clienteId,
           aseguradoraId: (await prisma.aseguradora.findFirstOrThrow()).id,
           ramoId: (await prisma.ramo.findUniqueOrThrow({ where: { codigo: 'VIDA' } })).id,

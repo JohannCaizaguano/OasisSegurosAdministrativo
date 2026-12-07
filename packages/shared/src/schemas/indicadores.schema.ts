@@ -80,6 +80,8 @@ export const indicadoresPersonalSchema = z.object({
     primaVigente: montoDecimalSchema,
     clientesActivos: z.number().int().nonnegative(),
   }),
+  /** HU-67: pólizas VIGENTES cuya `fechaFin` cae dentro de los próximos 30 días en Guayaquil. */
+  polizasPorVencer30Dias: z.number().int().nonnegative(),
   recibos: z.object({
     anclados: z.number().int().nonnegative(),
     enProceso: z.number().int().nonnegative(),

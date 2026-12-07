@@ -5,7 +5,6 @@ import { actualizarPolizaSchema, crearPolizaSchema, polizaSchema } from '@oasis/
 const ID = '7b1e3c2a-4d5f-4a6b-8c9d-0e1f2a3b4c5d';
 
 const nueva = {
-  numero: 'POL-2026-001',
   clienteId: ID,
   aseguradoraId: ID,
   ramoId: ID,
@@ -62,6 +61,7 @@ describe('cobertura y condiciones de la póliza (HU-51, D17)', () => {
     const respuesta = {
       ...nueva,
       id: ID,
+      numero: 'POL-2026-00001',
       saldo: '0.00',
       ramo: 'Vehículos',
       ramoCodigo: 'VEHICULOS',

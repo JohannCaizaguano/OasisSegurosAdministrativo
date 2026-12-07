@@ -50,7 +50,6 @@ describe('RN-01 en el registro de pagos (e2e)', () => {
 
     const creada = await conSesion('post', '/api/v1/polizas')
       .send({
-        numero: `POL-RN01-${sufijo}-${contadorPolizas}`,
         clienteId: cliente.body.id as string,
         aseguradoraId,
         ramoId,

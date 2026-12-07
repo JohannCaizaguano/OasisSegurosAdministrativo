@@ -1,5 +1,6 @@
 import type {
   CambiarEstadoPolizaInput,
+  ListarPolizasQuery,
   MiPolizaDetalle,
   MisPoliza,
   OrdenPoliza,
@@ -49,6 +50,7 @@ function aRespuesta(poliza: Poliza): PolizaRespuesta {
     aseguradoraNombre: poliza.aseguradoraNombre,
     tienePagosValidados: poliza.tienePagosValidados,
     enMora: poliza.enMora,
+    diasParaVencer: poliza.diasParaVencer,
     createdAt: poliza.createdAt,
     updatedAt: poliza.updatedAt,
   };
@@ -75,18 +77,7 @@ export class PolizasController {
 
   @Get()
   @ApiOperation({ summary: 'Lista pólizas con filtros, orden y paginación' })
-  async listar(
-    @ZodQuery(listarPolizasQuerySchema)
-    query: {
-      page: number;
-      pageSize: number;
-      clienteId?: string;
-      aseguradoraId?: string;
-      estado?: Poliza['estado'];
-      q?: string;
-      orden: OrdenPoliza;
-    },
-  ) {
+  async listar(@ZodQuery(listarPolizasQuerySchema) query: ListarPolizasQuery) {
     const pagina = await this.listarPolizas.ejecutar({
       pagina: query.page,
       porPagina: query.pageSize,
@@ -95,6 +86,10 @@ export class PolizasController {
       estado: query.estado,
       q: query.q,
       orden: query.orden,
+      venceEnDias:
+        query.venceEnDias === 30 || query.venceEnDias === 60 ? query.venceEnDias : undefined,
+      venceDesde: query.venceDesde,
+      venceHasta: query.venceHasta,
     });
     return {
       data: pagina.items.map((poliza) => aRespuesta(poliza)),

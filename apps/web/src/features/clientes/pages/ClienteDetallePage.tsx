@@ -9,22 +9,36 @@ import {
   CalendarDays,
   FileText,
   IdCard,
+  KeyRound,
   Mail,
   Pencil,
   Phone,
   Printer,
   TriangleAlert,
+  UserCheck,
   UserRound,
   UserRoundPlus,
+  UserX,
 } from 'lucide-react';
 import { useState, type CSSProperties, type ReactNode } from 'react';
 import { Link, useParams } from 'react-router-dom';
+import { toast } from 'sonner';
 
 import { AvisoError, AvisoVacio, EsqueletoTabla } from '@/components/DataState';
 import { EstadoInsignia } from '@/components/EstadoInsignia';
 import { BotonVolver } from '@/components/layout/BotonVolver';
 import { Encabezado } from '@/components/layout/Encabezado';
 import { Migas } from '@/components/layout/Migas';
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from '@/components/ui/alert-dialog';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import {
@@ -42,6 +56,14 @@ import { useRecibos } from '@/features/recibos/hooks';
 import { FilaSolicitud } from '@/features/titulares/components/FilaSolicitud';
 import { RegistrarSolicitudDialog } from '@/features/titulares/components/RegistrarSolicitudDialog';
 import { useSolicitudes } from '@/features/titulares/hooks';
+import { DialogoContrasenaTemporal } from '@/features/usuarios/components/DialogoContrasenaTemporal';
+import {
+  useCuentasCliente,
+  useDesactivarCuentaCliente,
+  useReactivarCuentaCliente,
+  useRestablecerContrasenaCliente,
+} from '@/features/usuarios/hooks';
+import { ApiError } from '@/lib/api-client';
 import { useAuthStore } from '@/lib/auth-store';
 import { formatearFecha, formatearMoneda, formatearSoloFecha } from '@/lib/format';
 import { cn } from '@/lib/utils';
@@ -232,43 +254,177 @@ function Contacto({ cliente }: { cliente: ClienteDetalle }) {
 }
 
 /**
- * HU-05 (D3): la cuenta del portal con su estado. La acción de crearla vive en el encabezado,
- * para no repetir el mismo botón dos veces en la vista.
+ * HU-05 (D3) y HU-60: la cuenta del portal con su estado y acciones rápidas para el ADMIN.
  */
 function CuentaDelCliente({ cliente, esAdmin }: { cliente: ClienteDetalle; esAdmin: boolean }) {
   const cuenta = cliente.cuenta;
+  const [accion, setAccion] = useState<'restablecer' | 'desactivar' | 'reactivar' | null>(null);
+  const [resultadoContrasena, setResultadoContrasena] = useState<{
+    contrasena: string;
+    correoEnviado: boolean;
+  } | null>(null);
+
+  const consultaCuenta = useCuentasCliente(
+    { q: cuenta?.email, page: 1, pageSize: 5 },
+    esAdmin && cuenta !== null,
+  );
+  const cuentaItem = consultaCuenta.data?.data.find((item) => item.clienteId === cliente.id);
+  const restablecer = useRestablecerContrasenaCliente();
+  const desactivar = useDesactivarCuentaCliente();
+  const reactivar = useReactivarCuentaCliente();
+  const enCurso = restablecer.isPending || desactivar.isPending || reactivar.isPending;
+
+  function mostrarError(error: unknown) {
+    toast.error(error instanceof ApiError ? error.message : 'No fue posible completar la acción');
+  }
+
+  function confirmar() {
+    if (!accion || !cuentaItem) {
+      return;
+    }
+    if (accion === 'desactivar') {
+      desactivar.mutate(cuentaItem.id, {
+        onSuccess: () => setAccion(null),
+        onError: mostrarError,
+      });
+    } else if (accion === 'reactivar') {
+      reactivar.mutate(cuentaItem.id, {
+        onSuccess: () => setAccion(null),
+        onError: mostrarError,
+      });
+    } else {
+      restablecer.mutate(cuentaItem.id, {
+        onSuccess: (respuesta) => {
+          setAccion(null);
+          setResultadoContrasena({
+            contrasena: respuesta.contrasenaTemporal,
+            correoEnviado: respuesta.correoEnviado,
+          });
+        },
+        onError: mostrarError,
+      });
+    }
+  }
+
+  const esDesactivada = cuenta?.estado === 'DESACTIVADA';
 
   return (
-    <Card className="min-w-0">
-      <CardHeader className="flex-row flex-wrap items-center justify-between gap-2">
-        <CardTitle>Cuenta del portal</CardTitle>
-        <EstadoInsignia dominio="cuenta" estado={cuenta?.estado ?? 'SIN_CUENTA'} />
-      </CardHeader>
-      <CardContent className="grid gap-3">
-        {cuenta ? (
-          <p className="text-label">
-            Correo de acceso: <span className="break-all">{cuenta.email}</span>
-          </p>
-        ) : (
-          <p className="text-muted-foreground">
-            Todavía no tiene acceso al portal. Al crear la cuenta, el sistema genera una contraseña
-            temporal que el cliente debe cambiar en su primer ingreso.
-          </p>
-        )}
-        {cuenta?.estado === 'PENDIENTE_PRIMER_INGRESO' ? (
-          <p className="text-muted-foreground">
-            Tiene una contraseña temporal; debe cambiarla antes de usar el portal.
-          </p>
-        ) : null}
-        {!cuenta ? (
-          <p className="text-caption text-muted-foreground">
-            {esAdmin
-              ? 'Cree la cuenta con el botón «Crear cuenta» de arriba.'
-              : 'Solo el administrador puede crear la cuenta.'}
-          </p>
-        ) : null}
-      </CardContent>
-    </Card>
+    <>
+      <Card className="min-w-0">
+        <CardHeader className="flex-row flex-wrap items-center justify-between gap-2">
+          <CardTitle>Cuenta del portal</CardTitle>
+          <EstadoInsignia dominio="cuenta" estado={cuenta?.estado ?? 'SIN_CUENTA'} />
+        </CardHeader>
+        <CardContent className="grid gap-3">
+          {cuenta ? (
+            <p className="text-label">
+              Correo de acceso: <span className="break-all">{cuenta.email}</span>
+            </p>
+          ) : (
+            <p className="text-muted-foreground">
+              Todavía no tiene acceso al portal. Al crear la cuenta, el sistema genera una
+              contraseña temporal que el cliente debe cambiar en su primer ingreso.
+            </p>
+          )}
+          {cuenta?.estado === 'PENDIENTE_PRIMER_INGRESO' ? (
+            <p className="text-muted-foreground">
+              Tiene una contraseña temporal; debe cambiarla antes de usar el portal.
+            </p>
+          ) : null}
+          {!cuenta ? (
+            <p className="text-caption text-muted-foreground">
+              {esAdmin
+                ? 'Cree la cuenta con el botón «Crear cuenta» de arriba.'
+                : 'Solo el administrador puede crear la cuenta.'}
+            </p>
+          ) : null}
+          {esAdmin && cuenta && cuentaItem ? (
+            <div className="flex flex-wrap gap-2 pt-1">
+              <Button
+                type="button"
+                size="sm"
+                variant="secondary"
+                onClick={() => setAccion('restablecer')}
+              >
+                <KeyRound aria-hidden="true" />
+                Restablecer contraseña
+              </Button>
+              {esDesactivada ? (
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="secondary"
+                  onClick={() => setAccion('reactivar')}
+                >
+                  <UserCheck aria-hidden="true" />
+                  Reactivar cuenta
+                </Button>
+              ) : (
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="danger-outline"
+                  onClick={() => setAccion('desactivar')}
+                >
+                  <UserX aria-hidden="true" />
+                  Desactivar cuenta
+                </Button>
+              )}
+            </div>
+          ) : null}
+        </CardContent>
+      </Card>
+
+      <AlertDialog
+        open={accion !== null}
+        onOpenChange={(abierto) => {
+          if (!abierto && !enCurso) {
+            setAccion(null);
+          }
+        }}
+      >
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>
+              {accion === 'desactivar'
+                ? 'Desactivar cuenta de cliente'
+                : accion === 'reactivar'
+                  ? 'Reactivar cuenta de cliente'
+                  : 'Restablecer contraseña'}
+            </AlertDialogTitle>
+            <AlertDialogDescription>
+              {accion === 'desactivar'
+                ? 'Se cerrarán sus sesiones en el portal y no podrá iniciar sesión hasta reactivarla. Esto no desactiva al cliente ni afecta sus pólizas.'
+                : accion === 'reactivar'
+                  ? 'El cliente volverá a poder iniciar sesión en el portal con su contraseña actual.'
+                  : 'Se generará una contraseña temporal nueva y se cerrarán sus sesiones. La verá una sola vez.'}
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel disabled={enCurso}>Cancelar</AlertDialogCancel>
+            <AlertDialogAction
+              variant={accion === 'desactivar' ? 'danger' : 'primary'}
+              onClick={confirmar}
+              disabled={enCurso}
+            >
+              {enCurso
+                ? 'Procesando…'
+                : accion === 'desactivar'
+                  ? 'Desactivar cuenta'
+                  : accion === 'reactivar'
+                    ? 'Reactivar cuenta'
+                    : 'Restablecer'}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+
+      <DialogoContrasenaTemporal
+        contrasena={resultadoContrasena?.contrasena ?? null}
+        correoEnviado={resultadoContrasena?.correoEnviado}
+        alCerrar={() => setResultadoContrasena(null)}
+      />
+    </>
   );
 }
 

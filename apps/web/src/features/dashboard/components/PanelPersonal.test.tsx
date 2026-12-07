@@ -60,6 +60,7 @@ export function indicadores(cambios: Partial<IndicadoresPersonal> = {}): Indicad
       cuotasVencidas: 1,
     },
     polizas: { vigentes: 26, enMora: 3, primaVigente: '48200.00', clientesActivos: 20 },
+    polizasPorVencer30Dias: 4,
     recibos: { anclados: 10, enProceso: 2, fallidos: 1 },
     porAseguradora: [
       {
@@ -217,6 +218,13 @@ describe('PanelPersonal', () => {
     expect(screen.getByRole('link', { name: /Seguros Sucre/ })).toHaveAttribute(
       'href',
       '/cartera?aseguradoraId=22222222-2222-4222-8222-222222222222',
+    );
+    expect(screen.getByRole('link', { name: /Pólizas por vencer \(30 días\)/ })).toHaveAttribute(
+      'href',
+      '/polizas?venceEnDias=30',
+    );
+    expect(screen.getByRole('link', { name: /Pólizas por vencer \(30 días\)/ })).toHaveTextContent(
+      '4',
     );
   });
 

@@ -41,7 +41,7 @@ const INSTRUCCIONES: Record<TipoImportacion, string[][]> = {
     ['Montos: 1234.50 o 1.234,50.'],
     ['numeroCuotas: opcional; si se omite, la póliza se crea con una sola cuota.'],
     ['Máximo 5 MB y 5 000 filas por archivo.'],
-    ['Un número de póliza que ya existe no se actualiza: se informa como error de fila.'],
+    ['El número de póliza se asigna automáticamente con formato POL-AAAA-NNNNN.'],
   ],
 };
 

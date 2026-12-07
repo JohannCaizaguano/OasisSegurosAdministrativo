@@ -1,4 +1,4 @@
-import { Body, Controller, Get, HttpCode, Post, Req, Res } from '@nestjs/common';
+import { Body, Controller, Get, HttpCode, Optional, Post, Req, Res } from '@nestjs/common';
 import { ApiOperation, ApiTags } from '@nestjs/swagger';
 import { Throttle } from '@nestjs/throttler';
 import type { Request, Response } from 'express';
@@ -23,6 +23,7 @@ import {
   type UsuarioAutenticado,
 } from '../../../../common/auth/decorators';
 import { ZodValidationPipe } from '../../../../common/pipes/zod-validation.pipe';
+import { EventosSeguridadService } from '../../../../common/seguridad/eventos-seguridad.service';
 import { CerrarSesionUseCase } from '../../application/use-cases/cerrar-sesion.use-case';
 import { CambiarContrasenaUseCase } from '../../application/use-cases/cambiar-contrasena.use-case';
 import { LoginUseCase } from '../../application/use-cases/login.use-case';
@@ -40,6 +41,7 @@ export class AuthController {
     private readonly cerrar: CerrarSesionUseCase,
     private readonly sesion: ObtenerSesionUseCase,
     private readonly cambiar: CambiarContrasenaUseCase,
+    @Optional() private readonly eventosSeguridad?: EventosSeguridadService,
   ) {}
 
   @Public()
@@ -50,12 +52,25 @@ export class AuthController {
   @ApiOperation({ summary: 'Inicia sesión y entrega un access token + cookie de refresh' })
   async iniciarSesion(
     @Body(new ZodValidationPipe(loginSchema)) input: LoginInput,
-    @Req() peticion: Request,
+    @Req() peticion: Request & { id?: string | number },
     @Res({ passthrough: true }) respuesta: Response,
   ): Promise<LoginResponse> {
-    const { usuario, tokens } = await this.login.ejecutar(input.email, input.password);
-    escribirCookieRefresh(peticion, respuesta, tokens.refreshToken, tokens.familia.expiraEn);
-    return { accessToken: tokens.accessToken, usuario: this.aSesion(usuario) };
+    try {
+      const { usuario, tokens } = await this.login.ejecutar(input.email, input.password);
+      escribirCookieRefresh(peticion, respuesta, tokens.refreshToken, tokens.familia.expiraEn);
+      return { accessToken: tokens.accessToken, usuario: this.aSesion(usuario) };
+    } catch (error: unknown) {
+      if (error instanceof NoAutorizadoError) {
+        this.eventosSeguridad?.registrar({
+          tipo: 'LOGIN_FALLIDO',
+          requestId: peticion.id ? String(peticion.id) : null,
+          ruta: peticion.originalUrl ?? peticion.url,
+          metodo: peticion.method,
+          ip: peticion.ip,
+        });
+      }
+      throw error;
+    }
   }
 
   @Public()
@@ -113,7 +128,7 @@ export class AuthController {
   async cambiarContrasena(
     @UsuarioActual() usuario: UsuarioAutenticado,
     @Body(new ZodValidationPipe(cambiarContrasenaSchema)) input: CambiarContrasenaInput,
-    @Req() peticion: Request,
+    @Req() peticion: Request & { id?: string | number },
     @Res({ passthrough: true }) respuesta: Response,
   ): Promise<LoginResponse> {
     const { usuario: actualizado, tokens } = await this.cambiar.ejecutar(
@@ -122,6 +137,14 @@ export class AuthController {
       input.actual,
       input.nueva,
     );
+    this.eventosSeguridad?.registrar({
+      tipo: 'CAMBIO_CONTRASENA',
+      requestId: peticion.id ? String(peticion.id) : null,
+      ruta: peticion.originalUrl ?? peticion.url,
+      metodo: peticion.method,
+      usuarioId: usuario.id,
+      ip: peticion.ip,
+    });
     escribirCookieRefresh(peticion, respuesta, tokens.refreshToken, tokens.familia.expiraEn);
     return { accessToken: tokens.accessToken, usuario: this.aSesion(actualizado) };
   }

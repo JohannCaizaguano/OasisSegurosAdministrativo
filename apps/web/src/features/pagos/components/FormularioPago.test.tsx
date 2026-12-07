@@ -39,9 +39,14 @@ const POLIZA = {
   estado: 'VIGENTE',
 } as Poliza;
 
+let queryClientActual: QueryClient | null = null;
+
 function montar(polizaId?: string) {
   const alGuardar = vi.fn();
-  const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  const queryClient = new QueryClient({
+    defaultOptions: { queries: { retry: false, gcTime: 0 } },
+  });
+  queryClientActual = queryClient;
   render(
     <QueryClientProvider client={queryClient}>
       <FormularioPago alGuardar={alGuardar} polizaId={polizaId} />
@@ -54,7 +59,9 @@ async function elegirPoliza() {
   const combobox = screen.getByRole('combobox', { name: 'Póliza' });
   fireEvent.focus(combobox);
   fireEvent.change(combobox, { target: { value: 'POL' } });
-  fireEvent.click(await screen.findByRole('option', { name: /POL-2026-0001/ }));
+  const opcion = await screen.findByRole('option', { name: /POL-2026-0001/ });
+  fireEvent.click(opcion);
+  await waitFor(() => expect(combobox).toHaveValue('POL-2026-0001'));
 }
 
 function llenar(campos: { monto?: string; referencia?: string }) {
@@ -78,7 +85,11 @@ beforeEach(() => {
   });
 });
 
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  queryClientActual?.clear();
+  queryClientActual = null;
+});
 
 describe('FormularioPago — monto sugerido', () => {
   it('al elegir la póliza llena el monto con lo pendiente de la próxima cuota', async () => {
@@ -108,6 +119,25 @@ describe('FormularioPago — monto sugerido', () => {
 
     await waitFor(() => expect(cuotas).toHaveBeenCalled());
     expect(screen.getByLabelText('Monto')).toHaveValue('20.00');
+  });
+
+  it('no pisa el monto escrito por el usuario cuando cuotas resuelve después de elegir la póliza', async () => {
+    let resolverCuotas: ((valor: Cuota[]) => void) | undefined;
+    cuotas.mockImplementation(
+      () =>
+        new Promise<Cuota[]>((resolve) => {
+          resolverCuotas = resolve;
+        }),
+    );
+    montar();
+    await elegirPoliza();
+    llenar({ monto: '45.00' });
+
+    resolverCuotas?.([cuota(1, '85.40')]);
+
+    await waitFor(() => expect(cuotas).toHaveBeenCalledWith(POLIZA_ID));
+    expect(await screen.findByRole('list', { name: 'Cuotas que cubriría' })).toBeInTheDocument();
+    expect(screen.getByLabelText('Monto')).toHaveValue('45.00');
   });
 
   it('dibuja las cuotas que cubriría como una línea de tiempo', async () => {

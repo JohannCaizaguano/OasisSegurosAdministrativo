@@ -1,4 +1,4 @@
-import type { AccionAuditoria, EntidadAuditada } from '@oasis/shared';
+import type { AccionAuditoria, EntidadAuditada, UsuarioBitacora } from '@oasis/shared';
 
 /** Metadatos técnicos de la petición; nunca valores de datos personales (ADR-013). */
 export type DetalleAuditoria = {
@@ -8,10 +8,13 @@ export type DetalleAuditoria = {
   campos?: string[];
   /** D12: estado nuevo de la póliza, para poder encontrarlo en la bitácora. */
   estado?: string;
+  /** HU-71: marca la validación individual emitida desde un lote junto con su recibo. */
+  lote?: boolean;
+  reciboCodigo?: string;
 };
 
 export interface NuevoRegistroAuditoria {
-  usuarioId: string;
+  usuarioId: string | null;
   accion: AccionAuditoria;
   entidad: EntidadAuditada;
   entidadId: string | null;
@@ -21,8 +24,9 @@ export interface NuevoRegistroAuditoria {
 
 export interface RegistroAuditoria {
   id: string;
-  usuarioId: string;
-  usuarioEmail: string;
+  usuarioId: string | null;
+  usuarioEmail: string | null;
+  usuario: UsuarioBitacora | null;
   accion: string;
   entidad: string;
   entidadId: string | null;

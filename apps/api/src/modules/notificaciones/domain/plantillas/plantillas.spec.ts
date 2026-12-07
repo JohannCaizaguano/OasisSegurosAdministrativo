@@ -37,6 +37,16 @@ const RECHAZADO: CorreoAEnviar = {
   },
 };
 
+const RESTABLECIDA: CorreoAEnviar = {
+  plantilla: 'contrasena-restablecida',
+  para: 'cliente@correo.ec',
+  datos: {
+    nombre: 'José <Pérez>',
+    email: 'cliente@correo.ec',
+    contrasenaTemporal: 'Nueva.Temp99',
+  },
+};
+
 describe('componerCorreo (cuenta creada)', () => {
   const correo = componerCorreo(CUENTA, APP);
 
@@ -86,5 +96,24 @@ describe('componerCorreo (pago rechazado)', () => {
   it('escapa el motivo: un script escrito por el operador sale como texto', () => {
     expect(correo.html).not.toContain('<script>');
     expect(correo.html).toContain('&lt;script&gt;alert(1)&lt;/script&gt;');
+  });
+});
+
+describe('componerCorreo (contraseña restablecida)', () => {
+  const correo = componerCorreo(RESTABLECIDA, APP);
+
+  it('arma asunto, HTML y texto con la contraseña temporal y el enlace de inicio de sesión', () => {
+    expect(correo.asunto).toBe('Su contraseña de Oasis Seguros fue restablecida');
+    expect(correo.html).toContain('cliente@correo.ec');
+    expect(correo.html).toContain('Nueva.Temp99');
+    expect(correo.html).toContain(`${APP}/login`);
+    expect(correo.texto).toContain('Contraseña temporal: Nueva.Temp99');
+    expect(correo.texto).toContain(`${APP}/login`);
+  });
+
+  it('escapa el nombre en HTML y no incluye etiquetas en el texto plano', () => {
+    expect(correo.html).not.toContain('<Pérez>');
+    expect(correo.html).toContain('&lt;Pérez&gt;');
+    expect(correo.texto).not.toContain('<a');
   });
 });

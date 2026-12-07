@@ -8,16 +8,19 @@ import {
   Ban,
   CalendarRange,
   CalendarX,
+  Clock,
   MoreHorizontal,
   Plus,
   ShieldCheck,
   ShieldOff,
+  TriangleAlert,
   Upload,
 } from 'lucide-react';
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
 
 import { BarraFiltros, type ChipFiltro } from '@/components/BarraFiltros';
+import { Campo } from '@/components/Campo';
 import { AvisoError, AvisoVacio, EsqueletoTabla } from '@/components/DataState';
 import { EstadoInsignia } from '@/components/EstadoInsignia';
 import { FranjaCifras } from '@/components/FranjaCifras';
@@ -53,6 +56,7 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
+import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import {
   Select,
@@ -68,6 +72,8 @@ import { useIndicadores } from '@/features/dashboard/hooks';
 import { inicialesDe } from '@/features/clientes/nombre-cliente';
 import { formatearFecha, formatearMoneda } from '@/lib/format';
 import { useAbiertoDesdeUrl } from '@/lib/use-abierto-desde-url';
+import { useFiltrosEnUrl } from '@/lib/use-filtros-url';
+import { cn } from '@/lib/utils';
 
 import { FormularioPoliza } from '../components/FormularioPoliza';
 import { PlanCuotasDialog } from '../components/PlanCuotasDialog';
@@ -75,6 +81,42 @@ import { useCambiarEstadoPoliza, useCatalogoAseguradoras, usePolizas } from '../
 import { transcursoVigencia } from '../vigencia';
 
 const TODAS = 'TODAS';
+type ClaveFiltroUrl = 'venceEnDias' | 'venceDesde' | 'venceHasta';
+const ERROR_RANGO_VENCIMIENTO = '«Vence hasta» no puede ser anterior a «Vence desde»';
+
+/** HU-67: texto corto de días para vencer en filas vigentes. */
+function DiasParaVencer({ dias, className }: { dias: number; className?: string }) {
+  const texto =
+    dias === 0
+      ? 'Vence hoy'
+      : dias === 1
+        ? 'En 1 día'
+        : dias > 1
+          ? `En ${dias} días`
+          : dias === -1
+            ? 'Venció hace 1 día'
+            : `Venció hace ${Math.abs(dias)} días`;
+  const vencida = dias < 0;
+  const proxima = dias >= 0 && dias <= 30;
+  const Icono = vencida ? TriangleAlert : Clock;
+
+  return (
+    <span
+      className={cn(
+        'inline-flex items-center gap-1.5 text-caption whitespace-nowrap',
+        vencida
+          ? 'font-semibold text-estado-error'
+          : proxima
+            ? 'font-semibold text-estado-aviso'
+            : 'text-muted-foreground',
+        className,
+      )}
+    >
+      <Icono aria-hidden="true" className="size-[13px] shrink-0" />
+      {texto}
+    </span>
+  );
+}
 
 const CONFIRMACIONES: Record<
   'VENCIDA' | 'CANCELADA',
@@ -130,7 +172,11 @@ function Vigencia({ poliza, hoy }: { poliza: Poliza; hoy: string }) {
         />
       </span>
       {poliza.estado === 'VIGENTE' ? (
-        <Plazo fecha={poliza.fechaFin} />
+        typeof poliza.diasParaVencer === 'number' ? (
+          <DiasParaVencer dias={poliza.diasParaVencer} />
+        ) : (
+          <Plazo fecha={poliza.fechaFin} />
+        )
       ) : (
         <span className="text-caption text-muted-foreground">
           {presentacionDe('poliza', poliza.estado).texto}
@@ -147,6 +193,14 @@ function textoPorcentaje(parte: number, total: number): string | undefined {
 const ICONOS_ORDEN = { ascending: ArrowUp, descending: ArrowDown, none: ArrowUpDown } as const;
 
 export function PolizasPage() {
+  const filtrosUrl = useFiltrosEnUrl<ClaveFiltroUrl>();
+  const venceEnDiasParam = filtrosUrl.leer('venceEnDias');
+  const venceEnDias: 30 | 60 | undefined =
+    venceEnDiasParam === '30' ? 30 : venceEnDiasParam === '60' ? 60 : undefined;
+  const venceDesde = filtrosUrl.leer('venceDesde');
+  const venceHasta = filtrosUrl.leer('venceHasta');
+  const rangoVencimientoInvalido = !!venceDesde && !!venceHasta && venceDesde > venceHasta;
+
   const [clienteId, setClienteId] = useState<string | undefined>(undefined);
   const [generacionCliente, setGeneracionCliente] = useState(0);
   const [aseguradoraId, setAseguradoraId] = useState(TODAS);
@@ -166,11 +220,21 @@ export function PolizasPage() {
     clienteId,
     aseguradoraId: aseguradoraFiltro,
     estado: estado === TODAS ? undefined : estado,
+    venceEnDias,
+    venceDesde,
+    venceHasta: rangoVencimientoInvalido ? undefined : venceHasta,
     orden,
     page: pagina,
     pageSize: 8,
   });
-  const filtrosConteo = { clienteId, aseguradoraId: aseguradoraFiltro, pageSize: 1 };
+  const filtrosConteo = {
+    clienteId,
+    aseguradoraId: aseguradoraFiltro,
+    venceEnDias,
+    venceDesde,
+    venceHasta: rangoVencimientoInvalido ? undefined : venceHasta,
+    pageSize: 1,
+  };
   const vigentes = usePolizas({ ...filtrosConteo, estado: 'VIGENTE' });
   const vencidas = usePolizas({ ...filtrosConteo, estado: 'VENCIDA' });
   const canceladas = usePolizas({ ...filtrosConteo, estado: 'CANCELADA' });
@@ -183,13 +247,23 @@ export function PolizasPage() {
   const ariaSort =
     orden === 'fechaFinAsc' ? 'ascending' : orden === 'fechaFinDesc' ? 'descending' : 'none';
   const IconoOrden = ICONOS_ORDEN[ariaSort];
-  const hayFiltros = clienteId !== undefined || aseguradoraId !== TODAS || estado !== TODAS;
+  const hayFiltros =
+    clienteId !== undefined ||
+    aseguradoraId !== TODAS ||
+    estado !== TODAS ||
+    venceEnDias !== undefined ||
+    venceDesde !== undefined ||
+    venceHasta !== undefined;
   const hoy = fechaEnGuayaquil(new Date());
   const clienteElegido = useCliente(clienteId);
   // Las cifras globales del inicio solo valen sin filtro de cliente ni de aseguradora.
   const indicadores = useIndicadores();
   const resumenGlobal =
-    clienteId === undefined && aseguradoraFiltro === undefined
+    clienteId === undefined &&
+    aseguradoraFiltro === undefined &&
+    venceEnDias === undefined &&
+    venceDesde === undefined &&
+    venceHasta === undefined
       ? indicadores.data?.polizas
       : undefined;
   const totalVigentes = vigentes.data?.meta.total;
@@ -234,6 +308,30 @@ export function PolizasPage() {
             clave: 'estado',
             etiqueta: `Estado: ${presentacionDe('poliza', estado).texto}`,
             alQuitar: () => cambiarCifra(null),
+          },
+        ]
+      : []),
+    ...(venceEnDias !== undefined
+      ? [
+          {
+            clave: 'venceEnDias',
+            etiqueta: `Vencimiento: Por vencer en ${venceEnDias} días`,
+            alQuitar: () => {
+              filtrosUrl.cambiar({ venceEnDias: undefined });
+              setPagina(1);
+            },
+          },
+        ]
+      : []),
+    ...(venceDesde || venceHasta
+      ? [
+          {
+            clave: 'rangoVencimiento',
+            etiqueta: `Vence: ${venceDesde ? formatearFecha(venceDesde) : '…'} – ${venceHasta ? formatearFecha(venceHasta) : '…'}`,
+            alQuitar: () => {
+              filtrosUrl.cambiar({ venceDesde: undefined, venceHasta: undefined });
+              setPagina(1);
+            },
           },
         ]
       : []),
@@ -291,7 +389,11 @@ export function PolizasPage() {
         <span className="cifra text-caption whitespace-nowrap">
           Saldo {formatearMoneda(poliza.saldo)}
         </span>
-        <Plazo fecha={poliza.fechaFin} className="items-start whitespace-normal" />
+        {poliza.estado === 'VIGENTE' && typeof poliza.diasParaVencer === 'number' ? (
+          <DiasParaVencer dias={poliza.diasParaVencer} className="items-start whitespace-normal" />
+        ) : (
+          <Plazo fecha={poliza.fechaFin} className="items-start whitespace-normal" />
+        )}
       </div>
     ),
     celdas: [
@@ -380,6 +482,7 @@ export function PolizasPage() {
     setClienteId(undefined);
     setAseguradoraId(TODAS);
     setEstado(TODAS);
+    filtrosUrl.limpiar();
     setOrden('recientes');
     setPagina(1);
     // El combobox es no controlado: remontarlo vacía el texto y la selección.
@@ -464,7 +567,15 @@ export function PolizasPage() {
                 {meta ? `${meta.total} pólizas` : 'Pólizas'}
               </p>
             }
-            activos={[clienteId, aseguradoraFiltro, estado !== TODAS].filter(Boolean).length}
+            activos={
+              [
+                clienteId,
+                aseguradoraFiltro,
+                estado !== TODAS,
+                venceEnDias !== undefined,
+                venceDesde !== undefined || venceHasta !== undefined,
+              ].filter(Boolean).length
+            }
             hayFiltros={hayFiltros}
             resultados={meta?.total}
             alLimpiar={limpiarFiltros}
@@ -520,6 +631,73 @@ export function PolizasPage() {
                   ))}
                 </SelectContent>
               </Select>
+            </div>
+
+            <div className="grid w-full gap-1.5 sm:w-52">
+              <Label htmlFor="filtro-vencimiento-polizas">Vencimiento</Label>
+              <Select
+                value={venceEnDias ? String(venceEnDias) : TODAS}
+                onValueChange={(valor) => {
+                  filtrosUrl.cambiar({
+                    venceEnDias: valor === TODAS ? undefined : valor,
+                    venceDesde: undefined,
+                    venceHasta: undefined,
+                  });
+                  setPagina(1);
+                }}
+              >
+                <SelectTrigger id="filtro-vencimiento-polizas">
+                  <SelectValue placeholder="Vencimiento" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value={TODAS}>Cualquier vencimiento</SelectItem>
+                  <SelectItem value="30">Por vencer en 30 días</SelectItem>
+                  <SelectItem value="60">Por vencer en 60 días</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+
+            <div className="w-full sm:w-44">
+              <Campo id="filtro-vence-desde-polizas" label="Vence desde">
+                {(atributos) => (
+                  <Input
+                    {...atributos}
+                    type="date"
+                    value={venceDesde ?? ''}
+                    onChange={(evento) => {
+                      filtrosUrl.cambiar({
+                        venceEnDias: undefined,
+                        venceDesde: evento.target.value || undefined,
+                      });
+                      setPagina(1);
+                    }}
+                  />
+                )}
+              </Campo>
+            </div>
+
+            <div className="w-full sm:w-44">
+              <Campo
+                id="filtro-vence-hasta-polizas"
+                label="Vence hasta"
+                error={rangoVencimientoInvalido ? ERROR_RANGO_VENCIMIENTO : undefined}
+              >
+                {(atributos) => (
+                  <Input
+                    {...atributos}
+                    type="date"
+                    value={venceHasta ?? ''}
+                    min={venceDesde}
+                    onChange={(evento) => {
+                      filtrosUrl.cambiar({
+                        venceEnDias: undefined,
+                        venceHasta: evento.target.value || undefined,
+                      });
+                      setPagina(1);
+                    }}
+                  />
+                )}
+              </Campo>
             </div>
           </BarraFiltros>
         </CardHeader>

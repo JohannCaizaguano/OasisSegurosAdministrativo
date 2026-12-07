@@ -34,7 +34,6 @@ export class ConfirmarImportacionUseCase {
         vista.tipo === 'CLIENTES'
           ? vista.validas.map((fila) => fila.datos.identificacion)
           : vista.validas.map((fila) => fila.datos.identificacionCliente),
-      numeros: vista.tipo === 'POLIZAS' ? vista.validas.map((fila) => fila.datos.numero) : [],
     });
 
     let importadas: number;

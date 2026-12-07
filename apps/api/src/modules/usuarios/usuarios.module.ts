@@ -1,14 +1,24 @@
 import { Module } from '@nestjs/common';
+import { PinoLogger } from 'nestjs-pino';
 
 import { AuthModule } from '../auth/auth.module';
 import { ALMACEN_SESIONES } from '../auth/application/ports/almacen-sesiones.port';
 import { HASHER } from '../auth/application/ports/hasher.port';
 import type { AlmacenSesionesPort } from '../auth/application/ports/almacen-sesiones.port';
 import type { HasherPort } from '../auth/application/ports/hasher.port';
+import { COLA_NOTIFICACIONES_PORT } from '../notificaciones/application/ports/cola-notificaciones.port';
+import type { ColaNotificacionesPort } from '../notificaciones/application/ports/cola-notificaciones.port';
+import { NotificacionesModule } from '../notificaciones/notificaciones.module';
 import { GENERADOR_CONTRASENA } from './application/ports/generador-contrasena.port';
 import { USUARIOS_REPOSITORY } from './application/ports/usuarios.repository.port';
 import type { GeneradorContrasenaPort } from './application/ports/generador-contrasena.port';
 import { CrearUsuarioUseCase } from './application/use-cases/crear-usuario.use-case';
+import {
+  DesactivarCuentaClienteUseCase,
+  ListarCuentasClienteUseCase,
+  ReactivarCuentaClienteUseCase,
+  RestablecerContrasenaClienteUseCase,
+} from './application/use-cases/cuentas-cliente.use-cases';
 import { DesactivarUsuarioUseCase } from './application/use-cases/desactivar-usuario.use-case';
 import { EditarUsuarioUseCase } from './application/use-cases/editar-usuario.use-case';
 import { ListarUsuariosUseCase } from './application/use-cases/listar-usuarios.use-case';
@@ -19,7 +29,7 @@ import { CryptoGeneradorContrasenaAdapter } from './infrastructure/security/cryp
 import { UsuariosController } from './presentation/http/usuarios.controller';
 
 @Module({
-  imports: [AuthModule],
+  imports: [AuthModule, NotificacionesModule],
   controllers: [UsuariosController],
   providers: [
     { provide: USUARIOS_REPOSITORY, useClass: PrismaUsuariosRepository },
@@ -64,6 +74,41 @@ import { UsuariosController } from './presentation/http/usuarios.controller';
         hasher: HasherPort,
         sesiones: AlmacenSesionesPort,
       ) => new RestablecerContrasenaUseCase(repo, generador, hasher, sesiones),
+    },
+    {
+      provide: ListarCuentasClienteUseCase,
+      inject: [USUARIOS_REPOSITORY],
+      useFactory: (repo: PrismaUsuariosRepository) => new ListarCuentasClienteUseCase(repo),
+    },
+    {
+      provide: RestablecerContrasenaClienteUseCase,
+      inject: [
+        USUARIOS_REPOSITORY,
+        GENERADOR_CONTRASENA,
+        HASHER,
+        ALMACEN_SESIONES,
+        COLA_NOTIFICACIONES_PORT,
+        PinoLogger,
+      ],
+      useFactory: (
+        repo: PrismaUsuariosRepository,
+        generador: GeneradorContrasenaPort,
+        hasher: HasherPort,
+        sesiones: AlmacenSesionesPort,
+        cola: ColaNotificacionesPort,
+        logger: PinoLogger,
+      ) => new RestablecerContrasenaClienteUseCase(repo, generador, hasher, sesiones, cola, logger),
+    },
+    {
+      provide: DesactivarCuentaClienteUseCase,
+      inject: [USUARIOS_REPOSITORY, ALMACEN_SESIONES],
+      useFactory: (repo: PrismaUsuariosRepository, sesiones: AlmacenSesionesPort) =>
+        new DesactivarCuentaClienteUseCase(repo, sesiones),
+    },
+    {
+      provide: ReactivarCuentaClienteUseCase,
+      inject: [USUARIOS_REPOSITORY],
+      useFactory: (repo: PrismaUsuariosRepository) => new ReactivarCuentaClienteUseCase(repo),
     },
   ],
   // HU-05 reutiliza el generador de contraseñas y el repositorio de cuentas (D1).

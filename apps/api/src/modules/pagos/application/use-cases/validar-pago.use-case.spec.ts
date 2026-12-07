@@ -36,10 +36,15 @@ const PROPS: PropsPago = {
 const PAGO = Pago.reconstituir(PROPS);
 const RECIBO = { id: 'recibo-1', codigo: 'REC-1' };
 
-function crearDobles(estadoPoliza: EstadoPoliza, saldo = '380.50', pago: Pago = PAGO) {
+function crearDobles(
+  estadoPoliza: EstadoPoliza,
+  saldo = '380.50',
+  pago: Pago = PAGO,
+  fechaFin = '2026-12-31',
+) {
   const pagos = {
     buscarPorId: jest.fn().mockResolvedValue(pago),
-    estadoPoliza: jest.fn().mockResolvedValue(estadoPoliza),
+    vigenciaPoliza: jest.fn().mockResolvedValue({ estado: estadoPoliza, fechaFin }),
     saldoPoliza: jest.fn().mockResolvedValue(saldo),
     validarYCrearRecibo: jest.fn().mockResolvedValue({ pago: PAGO, recibo: RECIBO }),
   };
@@ -70,6 +75,17 @@ describe('ValidarPagoUseCase (RN-01 al validar)', () => {
     expect(pagos.validarYCrearRecibo).not.toHaveBeenCalled();
     expect(cola.encolarAnclaje).not.toHaveBeenCalled();
     expect(notificaciones.encolar).not.toHaveBeenCalled();
+  });
+
+  it('rechaza validar si la póliza sigue VIGENTE pero su fechaFin ya venció antes de hoy (HU-66)', async () => {
+    const { caso, pagos, cola } = crearDobles('VIGENTE', '380.50', PAGO, '2026-10-01');
+
+    await expect(caso.ejecutar(PAGO.id, 'usuario-1')).rejects.toMatchObject({
+      codigo: 'REGLA_NEGOCIO',
+      detalles: { campo: 'polizaId', motivo: 'POLIZA_NO_VIGENTE' },
+    });
+    expect(pagos.validarYCrearRecibo).not.toHaveBeenCalled();
+    expect(cola.encolarAnclaje).not.toHaveBeenCalled();
   });
 
   it('valida y encola el anclaje si la póliza sigue vigente', async () => {
@@ -116,7 +132,7 @@ describe('ValidarPagoUseCase (RN-02 y RN-03 al validar)', () => {
     await expect(caso.ejecutar(PAGO.id, 'usuario-1')).rejects.toMatchObject({
       codigo: 'REGLA_NEGOCIO',
     });
-    expect(pagos.estadoPoliza).not.toHaveBeenCalled();
+    expect(pagos.vigenciaPoliza).not.toHaveBeenCalled();
     expect(pagos.validarYCrearRecibo).not.toHaveBeenCalled();
   });
 });

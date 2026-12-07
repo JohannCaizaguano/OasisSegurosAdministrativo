@@ -1,9 +1,18 @@
-import { ArgumentsHost, Catch, ExceptionFilter, HttpException, HttpStatus } from '@nestjs/common';
+import {
+  ArgumentsHost,
+  Catch,
+  ExceptionFilter,
+  HttpException,
+  HttpStatus,
+  Optional,
+} from '@nestjs/common';
 import { HttpAdapterHost } from '@nestjs/core';
 import { ZodError } from 'zod';
 import { PinoLogger } from 'nestjs-pino';
 
 import { DomainError } from '../../shared-kernel/domain-error';
+import type { TipoEventoSeguridad } from '../seguridad/eventos-seguridad';
+import { EventosSeguridadService } from '../seguridad/eventos-seguridad.service';
 
 const MAPA_DOMINIO: Record<string, number> = {
   VALIDACION: HttpStatus.BAD_REQUEST,
@@ -35,6 +44,7 @@ export class AllExceptionsFilter implements ExceptionFilter {
   constructor(
     private readonly httpAdapterHost: HttpAdapterHost,
     private readonly logger: PinoLogger,
+    @Optional() private readonly eventosSeguridad?: EventosSeguridadService,
   ) {
     this.logger.setContext(AllExceptionsFilter.name);
   }
@@ -48,6 +58,8 @@ export class AllExceptionsFilter implements ExceptionFilter {
       id?: string;
       url?: string;
       method?: string;
+      ip?: string;
+      user?: { id?: string };
       headers?: Record<string, unknown>;
     }>();
     const response = ctx.getResponse<unknown>();
@@ -61,6 +73,18 @@ export class AllExceptionsFilter implements ExceptionFilter {
 
     const cuerpo = this.normalizar(exception);
     const path = adaptador.getRequestUrl(request);
+
+    const eventoSeguridad = this.tipoEventoSeguridad(cuerpo.statusCode, request?.method, path);
+    if (eventoSeguridad) {
+      this.eventosSeguridad?.registrar({
+        tipo: eventoSeguridad,
+        requestId,
+        ruta: path,
+        metodo: request?.method ?? 'DESCONOCIDO',
+        usuarioId: request?.user?.id,
+        ip: request?.ip,
+      });
+    }
 
     if (cuerpo.statusCode >= 500) {
       this.logger.error(
@@ -128,5 +152,27 @@ export class AllExceptionsFilter implements ExceptionFilter {
       code: 'ERROR_INTERNO',
       message: 'Error interno del servidor',
     };
+  }
+
+  private tipoEventoSeguridad(
+    statusCode: number,
+    method: string | undefined,
+    path: string,
+  ): TipoEventoSeguridad | null {
+    const rutaSinQuery = path.split('?')[0] ?? path;
+    if (statusCode === 401) {
+      // `POST /auth/login` ya emite `LOGIN_FALLIDO` en `AuthController`.
+      if (method === 'POST' && rutaSinQuery.endsWith('/auth/login')) {
+        return null;
+      }
+      return 'NO_AUTENTICADO';
+    }
+    if (statusCode === 403) {
+      return 'PROHIBIDO';
+    }
+    if (statusCode === 429) {
+      return 'LIMITE';
+    }
+    return null;
   }
 }

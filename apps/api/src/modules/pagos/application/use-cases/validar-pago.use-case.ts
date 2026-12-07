@@ -1,3 +1,5 @@
+import { fechaEnGuayaquil } from '@oasis/shared';
+
 import type { ClockPort } from '../../../../shared-kernel/clock.port';
 import { NoEncontradoError, ReglaNegocioError } from '../../../../shared-kernel/domain-error';
 import type { RegistroAplicacion } from '../../../../shared-kernel/registro';
@@ -42,10 +44,10 @@ export class ValidarPagoUseCase {
       throw new ReglaNegocioError(`El pago ya está ${pago.estado.toLowerCase()}`);
     }
 
-    await exigirPolizaVigente(this.pagos, pago.polizaId);
+    const ahora = this.clock.ahora();
+    await exigirPolizaVigente(this.pagos, pago.polizaId, fechaEnGuayaquil(ahora));
     await exigirMontoDentroDelSaldo(this.pagos, pago.polizaId, pago.monto);
 
-    const ahora = this.clock.ahora();
     const datosRecibo = this.emitirRecibo.ejecutar({
       pagoId: pago.id,
       numeroPoliza: pago.numeroPoliza ?? '',

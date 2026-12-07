@@ -6,7 +6,6 @@ import { resolverClientes, resolverPolizas } from './reglas-importacion';
 function referencias(parcial: Partial<ReferenciasImportacion> = {}): ReferenciasImportacion {
   return {
     clientesPorIdentificacion: new Map(),
-    numerosDePoliza: new Set(),
     aseguradorasPorRuc: new Map(),
     ramosPorCodigoONombre: new Map(),
     ...parcial,
@@ -37,7 +36,6 @@ function poliza(
   return {
     fila,
     datos: {
-      numero: 'POL-001',
       identificacionCliente: '1710034065',
       rucAseguradora: '1790000001001',
       ramo: 'VIDA',
@@ -100,7 +98,6 @@ describe('resolverPolizas (HU-34, D10)', () => {
     expect(resuelto.polizas).toEqual([
       {
         fila: 2,
-        numero: 'POL-001',
         clienteId: 'cliente-1',
         aseguradoraId: 'aseguradora-1',
         ramoId: 'ramo-1',
@@ -127,35 +124,12 @@ describe('resolverPolizas (HU-34, D10)', () => {
     expect(resuelto.polizas[0].ramoId).toBe('ramo-2');
   });
 
-  it('un número de póliza repetido en el archivo es error en la segunda fila', () => {
-    const resuelto = resolverPolizas([poliza(2), poliza(3)], REFERENCIAS_VALIDAS);
-
-    expect(resuelto.polizas.map((fila) => fila.fila)).toEqual([2]);
-    expect(resuelto.errores).toEqual([expect.objectContaining({ fila: 3, columna: 'numero' })]);
-  });
-
-  it('un número que ya existe en la base es error «Ya existe»', () => {
-    const resuelto = resolverPolizas([poliza(2)], {
-      ...REFERENCIAS_VALIDAS,
-      numerosDePoliza: new Set(['POL-001']),
-    });
-
-    expect(resuelto.polizas).toEqual([]);
-    expect(resuelto.errores).toEqual([
-      expect.objectContaining({
-        fila: 2,
-        mensaje: 'Ya existe una póliza con este número',
-      }),
-    ]);
-  });
-
   it('acumula los errores de cliente inexistente, inactivo, RUC y ramo', () => {
     const resuelto = resolverPolizas(
       [
         poliza(2, { identificacionCliente: '9999999999' }),
-        poliza(3, { numero: 'POL-002', identificacionCliente: '1710034065' }),
+        poliza(3, { identificacionCliente: '1710034065' }),
         poliza(4, {
-          numero: 'POL-003',
           identificacionCliente: '1710034065',
           rucAseguradora: '1790000002001',
           ramo: 'NO EXISTE',

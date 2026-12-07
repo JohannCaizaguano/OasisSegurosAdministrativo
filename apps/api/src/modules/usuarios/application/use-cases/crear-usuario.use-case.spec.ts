@@ -31,6 +31,8 @@ function crearDobles(usuario: Usuario | null = crearUsuario()) {
     cambiarHash: jest.fn().mockResolvedValue(usuario),
     actualizarSiNoEsUltimoAdmin: jest.fn().mockResolvedValue('ok'),
     crearCuentaCliente: jest.fn(),
+    listarCuentasCliente: jest.fn(),
+    buscarCuentaClientePorId: jest.fn(),
     buscarPorClienteId: jest.fn(),
     cambiarActivoDeCliente: jest.fn(),
   };

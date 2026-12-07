@@ -14,7 +14,7 @@ test('el operador gestiona clientes y pólizas de extremo a extremo', async ({ p
   const nombres = 'Cliente';
   const apellidos = `PW ${sufijo}`;
   const nombreCompleto = `${nombres} ${apellidos}`;
-  const numeroPoliza = `POL-PW-${sufijo}`;
+  let numeroPoliza = '';
   const filaCliente = () => page.getByRole('row', { name: new RegExp(nombreCompleto) });
   const accionesCliente = () => page.getByRole('button', { name: `Acciones de ${nombreCompleto}` });
   const filaPoliza = () => page.getByRole('row', { name: new RegExp(numeroPoliza) });
@@ -97,7 +97,7 @@ test('el operador gestiona clientes y pólizas de extremo a extremo', async ({ p
   await page.getByRole('link', { name: 'Pólizas' }).click();
   await page.getByTestId('boton-nueva-poliza').click();
   await expect(dialogoPoliza).toBeVisible();
-  await dialogoPoliza.getByLabel('Número').fill(numeroPoliza);
+  await expect(dialogoPoliza.getByText(/POL-AAAA-NNNNN/)).toBeVisible();
   await dialogoPoliza.getByRole('combobox', { name: 'Cliente' }).fill(nombreCompleto);
   await expect(
     page.getByRole('option', { name: new RegExp(`${nombreCompleto}.*${cedula}`) }),
@@ -116,6 +116,12 @@ test('el operador gestiona clientes y pólizas de extremo a extremo', async ({ p
   // 6. Filtra por cliente y por estado, y ordena por vigencia.
   await page.locator('#filtro-cliente-polizas').fill(nombreCompleto);
   await page.getByRole('option', { name: new RegExp(nombreCompleto) }).click();
+  const filaGenerada = page.locator('tbody tr', { hasText: nombreCompleto });
+  await expect(filaGenerada).toHaveCount(1);
+  const textoFila = (await filaGenerada.textContent()) ?? '';
+  const coincidencia = textoFila.match(/POL-\d{4}-\d{5}/);
+  expect(coincidencia).not.toBeNull();
+  numeroPoliza = coincidencia![0];
   await expect(filaPoliza()).toBeVisible();
 
   const encabezadoVigencia = page.locator('th', { has: page.getByTestId('orden-vigencia') });

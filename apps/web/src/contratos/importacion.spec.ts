@@ -21,7 +21,6 @@ import {
 const ID = '7b1e3c2a-4d5f-4a6b-8c9d-0e1f2a3b4c5d';
 
 const FILA_POLIZA = {
-  numero: 'POL-2026-100',
   identificacionCliente: '1710034065',
   rucAseguradora: '1790012345001',
   ramo: 'Vehículos',

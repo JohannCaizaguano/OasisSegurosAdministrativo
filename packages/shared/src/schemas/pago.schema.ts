@@ -119,3 +119,35 @@ export const rechazarPagoSchema = z.object({
     .max(300, 'El motivo no puede superar los 300 caracteres'),
 });
 export type RechazarPagoInput = z.infer<typeof rechazarPagoSchema>;
+
+/** HU-71: validación en lote de 1 a 50 pagos con confirmación explícita. */
+export const validarPagosLoteSchema = z.object({
+  pagoIds: z
+    .array(z.uuid('Identificador de pago inválido'))
+    .min(1, 'Seleccione al menos un pago')
+    .max(50, 'Solo se pueden validar hasta 50 pagos por lote'),
+  confirmado: z.literal(true, {
+    error: 'Debe confirmar la validación del lote para continuar',
+  }),
+});
+export type ValidarPagosLoteInput = z.infer<typeof validarPagosLoteSchema>;
+
+export const pagoLoteValidadoSchema = z.object({
+  pagoId: z.uuid(),
+  reciboId: z.uuid(),
+  codigo: z.string(),
+});
+export type PagoLoteValidado = z.infer<typeof pagoLoteValidadoSchema>;
+
+export const pagoLoteFallidoSchema = z.object({
+  pagoId: z.uuid(),
+  motivo: z.string(),
+  mensaje: z.string(),
+});
+export type PagoLoteFallido = z.infer<typeof pagoLoteFallidoSchema>;
+
+export const validarPagosLoteRespuestaSchema = z.object({
+  validados: z.array(pagoLoteValidadoSchema),
+  fallidos: z.array(pagoLoteFallidoSchema),
+});
+export type ValidarPagosLoteRespuesta = z.infer<typeof validarPagosLoteRespuestaSchema>;

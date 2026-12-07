@@ -82,7 +82,6 @@ describe('Plan de cuotas y vencimiento (e2e)', () => {
     const ramo = await prisma.ramo.findUniqueOrThrow({ where: { codigo: 'VIDA' } });
     const poliza = await como(tokenOperador, 'post', '/api/v1/polizas')
       .send({
-        numero: `POL-CUOTAS-${sufijo}`,
         clienteId: cliente.body.id as string,
         aseguradoraId: aseguradora.id,
         ramoId: ramo.id,
@@ -528,6 +527,7 @@ describe('Plan de cuotas y vencimiento (e2e)', () => {
     let cartera: NestExpressApplication;
     let clienteId: string;
     let polizaId: string;
+    let polizaNumero: string;
     let aseguradoraId: string;
     let otraAseguradoraId: string;
     let numeros: Record<number, string>;
@@ -579,7 +579,6 @@ describe('Plan de cuotas y vencimiento (e2e)', () => {
       clienteId = cliente.body.id as string;
       const poliza = await conSesion('post', '/api/v1/polizas')
         .send({
-          numero: `POL-CARTERA-${sufijo}`,
           clienteId,
           aseguradoraId,
           ramoId: (await prisma.ramo.findUniqueOrThrow({ where: { codigo: 'VIDA' } })).id,
@@ -589,6 +588,7 @@ describe('Plan de cuotas y vencimiento (e2e)', () => {
         })
         .expect(201);
       polizaId = poliza.body.id as string;
+      polizaNumero = poliza.body.numero as string;
       const fechas = [
         '2026-09-30',
         '2026-10-10',
@@ -641,7 +641,7 @@ describe('Plan de cuotas y vencimiento (e2e)', () => {
         fechaVencimiento: numeros[2],
         poliza: {
           id: polizaId,
-          numero: `POL-CARTERA-${sufijo}`,
+          numero: polizaNumero,
           ramo: 'Vida',
           ramoCodigo: 'VIDA',
           aseguradora: expect.any(String),
@@ -712,14 +712,9 @@ describe('Plan de cuotas y vencimiento (e2e)', () => {
         return respuesta.body.id as string;
       }
 
-      async function crearPoliza(
-        clienteId: string,
-        numero: string,
-        aseguradoraId: string,
-      ): Promise<string> {
+      async function crearPoliza(clienteId: string, aseguradoraId: string): Promise<string> {
         const respuesta = await conSesion('post', '/api/v1/polizas')
           .send({
-            numero,
             clienteId,
             aseguradoraId,
             ramoId,
@@ -745,9 +740,9 @@ describe('Plan de cuotas y vencimiento (e2e)', () => {
       it('muestra la VIGENTE con cuota impaga y excluye la CANCELADA y la VENCIDA (Q18)', async () => {
         const clienteId = await crearCliente(sufijo + 5_100, 'Cartera Q18');
         const { id: aseguradoraId } = await prisma.aseguradora.findFirstOrThrow();
-        const vigente = await crearPoliza(clienteId, `POL-Q18-VIG-${sufijo}`, aseguradoraId);
-        const cancelada = await crearPoliza(clienteId, `POL-Q18-CAN-${sufijo}`, aseguradoraId);
-        const vencida = await crearPoliza(clienteId, `POL-Q18-VEN-${sufijo}`, aseguradoraId);
+        const vigente = await crearPoliza(clienteId, aseguradoraId);
+        const cancelada = await crearPoliza(clienteId, aseguradoraId);
+        const vencida = await crearPoliza(clienteId, aseguradoraId);
 
         const antes = await listar(clienteId);
         expect(incluye(antes.body, vigente)).toBe(true);
@@ -774,9 +769,9 @@ describe('Plan de cuotas y vencimiento (e2e)', () => {
           orderBy: { nombre: 'asc' },
           take: 2,
         });
-        const vigente = await crearPoliza(clienteId, `POL-Q18-FIL-V-${sufijo}`, propia.id);
-        const cancelada = await crearPoliza(clienteId, `POL-Q18-FIL-C-${sufijo}`, propia.id);
-        const deOtra = await crearPoliza(clienteId, `POL-Q18-FIL-O-${sufijo}`, otra.id);
+        const vigente = await crearPoliza(clienteId, propia.id);
+        const cancelada = await crearPoliza(clienteId, propia.id);
+        const deOtra = await crearPoliza(clienteId, otra.id);
         await cambiarEstado(cancelada, 'CANCELADA');
 
         const respuesta = await listar(clienteId, { aseguradoraId: propia.id });

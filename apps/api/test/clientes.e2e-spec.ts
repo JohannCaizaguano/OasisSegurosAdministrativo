@@ -206,7 +206,6 @@ describe('Clientes (e2e)', () => {
 
     await conSesion('post', '/api/v1/polizas')
       .send({
-        numero: `POL-CLI-${sufijo}`,
         clienteId: id,
         aseguradoraId,
         ramoId,

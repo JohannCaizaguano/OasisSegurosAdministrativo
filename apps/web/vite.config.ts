@@ -16,6 +16,37 @@ export default defineConfig({
     // Recompilar el prebundle cuando cambia el paquete compartido.
     exclude: [],
   },
+  build: {
+    rollupOptions: {
+      output: {
+        manualChunks(id) {
+          if (!id.includes('node_modules')) {
+            return undefined;
+          }
+          if (
+            id.includes('/react/') ||
+            id.includes('/react-dom/') ||
+            id.includes('/react-router')
+          ) {
+            return 'vendor-react';
+          }
+          if (id.includes('/@tanstack/react-query')) {
+            return 'vendor-query';
+          }
+          if (id.includes('/@radix-ui/')) {
+            return 'vendor-radix';
+          }
+          if (id.includes('/lucide-react/')) {
+            return 'vendor-icons';
+          }
+          if (id.includes('/zod/')) {
+            return 'vendor-zod';
+          }
+          return undefined;
+        },
+      },
+    },
+  },
   server: {
     port: 5173,
     // Mismo origen que el API en desarrollo (proxy), igual que Caddy en producción.

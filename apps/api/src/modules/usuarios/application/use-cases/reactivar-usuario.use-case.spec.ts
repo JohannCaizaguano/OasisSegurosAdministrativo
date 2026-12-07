@@ -29,6 +29,8 @@ function crearDobles(usuario: Usuario | null = crearUsuario()) {
     cambiarHash: jest.fn(),
     actualizarSiNoEsUltimoAdmin: jest.fn(),
     crearCuentaCliente: jest.fn(),
+    listarCuentasCliente: jest.fn(),
+    buscarCuentaClientePorId: jest.fn(),
     buscarPorClienteId: jest.fn(),
     cambiarActivoDeCliente: jest.fn(),
   };

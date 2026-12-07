@@ -70,7 +70,8 @@ const TIPOS: readonly OpcionTipo[] = [
   {
     valor: 'POLIZAS',
     titulo: 'Pólizas',
-    descripcion: 'Pólizas de clientes ya registrados, con su aseguradora y su plan de cuotas.',
+    descripcion:
+      'Pólizas de clientes ya registrados, con su aseguradora y su plan de cuotas. Sin columna de número: se asigna POL-AAAA-NNNNN automáticamente.',
     icono: ShieldCheck,
   },
 ];
@@ -293,25 +294,34 @@ export function ImportarPage() {
           ) : null}
 
           {paso === 2 ? (
-            <div className="flex flex-wrap gap-2.5">
-              <Button
-                variant="secondary"
-                className="max-riel:flex-1"
-                onClick={() => descargarPlantilla('xlsx')}
-                disabled={plantilla.isPending}
-              >
-                <FileSpreadsheet aria-hidden="true" />
-                Descargar Excel (.xlsx)
-              </Button>
-              <Button
-                variant="secondary"
-                className="max-riel:flex-1"
-                onClick={() => descargarPlantilla('csv')}
-                disabled={plantilla.isPending}
-              >
-                <FileText aria-hidden="true" />
-                Descargar CSV (.csv)
-              </Button>
+            <div className="grid gap-3">
+              <div className="flex flex-wrap gap-2.5">
+                <Button
+                  variant="secondary"
+                  className="max-riel:flex-1"
+                  onClick={() => descargarPlantilla('xlsx')}
+                  disabled={plantilla.isPending}
+                >
+                  <FileSpreadsheet aria-hidden="true" />
+                  Descargar Excel (.xlsx)
+                </Button>
+                <Button
+                  variant="secondary"
+                  className="max-riel:flex-1"
+                  onClick={() => descargarPlantilla('csv')}
+                  disabled={plantilla.isPending}
+                >
+                  <FileText aria-hidden="true" />
+                  Descargar CSV (.csv)
+                </Button>
+              </div>
+              {tipo === 'POLIZAS' ? (
+                <p className="rounded-md bg-secondary px-3.5 py-2.5 text-caption text-muted-foreground">
+                  Las pólizas se importan sin columna de número: el sistema asigna{' '}
+                  <span className="cifra font-semibold text-foreground">POL-AAAA-NNNNN</span>{' '}
+                  automáticamente a cada fila válida.
+                </p>
+              ) : null}
             </div>
           ) : null}
 

@@ -15,9 +15,11 @@ import {
 /** La contraseña temporal vive en estado local del padre y se descarta al cerrar (D4). */
 export function DialogoContrasenaTemporal({
   contrasena,
+  correoEnviado,
   alCerrar,
 }: {
   contrasena: string | null;
+  correoEnviado?: boolean;
   alCerrar: () => void;
 }) {
   const botonCopiar = useRef<HTMLButtonElement>(null);
@@ -96,9 +98,19 @@ export function DialogoContrasenaTemporal({
             )}
           </Button>
         </div>
-        <p className="text-caption text-muted-foreground">
-          Entréguela a la persona por un canal seguro: con ella iniciará sesión.
-        </p>
+        {correoEnviado === false ? (
+          <p
+            role="status"
+            className="rounded-md bg-estado-aviso-fondo px-3.5 py-2.5 text-caption font-semibold text-estado-aviso"
+          >
+            No se pudo enviar el correo automático. Entregue esta contraseña temporal al cliente por
+            un canal seguro.
+          </p>
+        ) : (
+          <p className="text-caption text-muted-foreground">
+            Entréguela a la persona por un canal seguro: con ella iniciará sesión.
+          </p>
+        )}
         <DialogFooter>
           <Button type="button" onClick={alCerrar}>
             Listo

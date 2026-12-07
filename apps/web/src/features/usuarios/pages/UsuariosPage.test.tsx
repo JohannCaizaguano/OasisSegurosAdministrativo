@@ -1,6 +1,7 @@
-import type { RespuestaPaginada, Usuario } from '@oasis/shared';
+import type { CuentaClienteItem, RespuestaPaginada, Usuario } from '@oasis/shared';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { MemoryRouter } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { ApiError } from '@/lib/api-client';
@@ -17,6 +18,10 @@ vi.mock('../api', () => ({
     desactivar: vi.fn(),
     reactivar: vi.fn(),
     restablecerContrasena: vi.fn(),
+    listarCuentasCliente: vi.fn(),
+    restablecerContrasenaCliente: vi.fn(),
+    desactivarCuentaCliente: vi.fn(),
+    reactivarCuentaCliente: vi.fn(),
   },
 }));
 
@@ -69,7 +74,9 @@ function montar(incrustada = false) {
   const cliente = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   return render(
     <QueryClientProvider client={cliente}>
-      <UsuariosPage incrustada={incrustada} />
+      <MemoryRouter>
+        <UsuariosPage incrustada={incrustada} />
+      </MemoryRouter>
     </QueryClientProvider>,
   );
 }
@@ -242,5 +249,77 @@ describe('UsuariosPage · paginación', () => {
 
     await waitFor(() => expect(listar).toHaveBeenCalledWith(2, 8));
     expect(await screen.findByText(/Mostrando/)).toHaveTextContent('Mostrando 9–12 de 12');
+  });
+});
+
+describe('UsuariosPage · Cuentas de clientes (HU-60)', () => {
+  const CUENTA_CLIENTE: CuentaClienteItem = {
+    id: '33333333-3333-4333-8333-333333333333',
+    email: 'ana@example.com',
+    nombre: 'Ana Pérez',
+    activo: true,
+    debeCambiarContrasena: false,
+    clienteId: '44444444-4444-4444-8444-444444444444',
+    clienteNombre: 'Ana Pérez',
+    clienteIdentificacion: '1710034065',
+    clienteActivo: true,
+    createdAt: '2026-10-05T12:00:00.000Z',
+  };
+
+  beforeEach(() => {
+    vi.mocked(usuariosApi.listarCuentasCliente).mockResolvedValue({
+      data: [CUENTA_CLIENTE],
+      meta: { page: 1, pageSize: 8, total: 1, totalPages: 1 },
+    });
+  });
+
+  it('cambia a la vista «Cuentas de clientes», lista sin «Último ingreso» y permite restablecer contraseña', async () => {
+    vi.mocked(usuariosApi.restablecerContrasenaCliente).mockResolvedValue({
+      contrasenaTemporal: 'Cliente.Temp9',
+      correoEnviado: false,
+    });
+    montar();
+    await screen.findByText('Operador Oasis');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Cuentas de clientes' }));
+
+    expect(await screen.findByText('ana@example.com')).toBeInTheDocument();
+    expect(screen.queryByText(/Último ingreso/i)).not.toBeInTheDocument();
+
+    const menu = screen.getByTestId(`menu-cuenta-cliente-${CUENTA_CLIENTE.id}`);
+    fireEvent.pointerDown(menu, { button: 0 });
+    fireEvent.click(menu);
+    fireEvent.click(await screen.findByRole('menuitem', { name: 'Restablecer contraseña' }));
+
+    const confirmacion = await screen.findByRole('alertdialog');
+    fireEvent.click(within(confirmacion).getByRole('button', { name: 'Restablecer' }));
+
+    expect(await screen.findByText('Cliente.Temp9')).toBeInTheDocument();
+    expect(screen.getByText(/No se pudo enviar el correo/i)).toBeInTheDocument();
+  });
+
+  it('desactivar cuenta de cliente aclara que no desactiva al cliente', async () => {
+    vi.mocked(usuariosApi.desactivarCuentaCliente).mockResolvedValue({
+      ...CUENTA_CLIENTE,
+      activo: false,
+    });
+    montar();
+    await screen.findByText('Operador Oasis');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Cuentas de clientes' }));
+    await screen.findByText('ana@example.com');
+
+    const menu = screen.getByTestId(`menu-cuenta-cliente-${CUENTA_CLIENTE.id}`);
+    fireEvent.pointerDown(menu, { button: 0 });
+    fireEvent.click(menu);
+    fireEvent.click(await screen.findByRole('menuitem', { name: 'Desactivar cuenta' }));
+
+    const confirmacion = await screen.findByRole('alertdialog');
+    expect(confirmacion).toHaveTextContent(/no desactiva al cliente/i);
+    fireEvent.click(within(confirmacion).getByRole('button', { name: 'Desactivar cuenta' }));
+
+    await waitFor(() =>
+      expect(usuariosApi.desactivarCuentaCliente).toHaveBeenCalledWith(CUENTA_CLIENTE.id),
+    );
   });
 });

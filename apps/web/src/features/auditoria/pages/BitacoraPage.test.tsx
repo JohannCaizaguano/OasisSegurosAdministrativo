@@ -136,4 +136,22 @@ describe('BitacoraPage', () => {
 
     expect(await screen.findByText('No hay registros con estos filtros')).toBeInTheDocument();
   });
+
+  it('muestra «Sistema» cuando el registro no tiene usuario asociado (HU-66)', async () => {
+    listar.mockResolvedValue(
+      respuesta([
+        {
+          ...REGISTRO,
+          usuarioId: null,
+          usuario: null,
+          usuarioEmail: null,
+          accion: 'CAMBIAR_ESTADO',
+          entidad: 'Poliza',
+        },
+      ]),
+    );
+    montar();
+
+    expect(await screen.findByText('Sistema')).toBeInTheDocument();
+  });
 });

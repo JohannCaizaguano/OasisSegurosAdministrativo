@@ -1,5 +1,6 @@
 import type { EstadoPoliza } from '@oasis/shared';
 
+import type { ClockPort } from '../../../../shared-kernel/clock.port';
 import type { RegistroAplicacion } from '../../../../shared-kernel/registro';
 import type { ColaNotificacionesPort } from '../../../notificaciones/application/ports/cola-notificaciones.port';
 import type { PagosRepositoryPort } from '../ports/pagos.repository.port';
@@ -17,7 +18,13 @@ const DATOS_PAGO = {
   registradoPorId: 'operador-1',
 };
 
-function crearDobles(estado: EstadoPoliza | null = 'VIGENTE', saldo: string | null = '518.40') {
+const RELOJ: ClockPort = { ahora: () => new Date('2026-10-02T15:00:00.000Z') };
+
+function crearDobles(
+  estado: EstadoPoliza | null = 'VIGENTE',
+  saldo: string | null = '518.40',
+  fechaFin = '2026-12-31',
+) {
   const pagos: PagosRepositoryPort = {
     crear: jest.fn().mockResolvedValue({}),
     listar: jest.fn(),
@@ -26,12 +33,12 @@ function crearDobles(estado: EstadoPoliza | null = 'VIGENTE', saldo: string | nu
     validarYCrearRecibo: jest.fn(),
     rechazar: jest.fn(),
     buscarMetodoPago: jest.fn().mockResolvedValue({ id: 'metodo-1', codigo: 'TRANSFERENCIA' }),
-    estadoPoliza: jest.fn().mockResolvedValue(estado),
+    vigenciaPoliza: jest.fn().mockResolvedValue(estado ? { estado, fechaFin } : null),
     saldoPoliza: jest.fn().mockResolvedValue(saldo),
   };
   const cola = { encolar: jest.fn().mockResolvedValue(undefined) };
   const registro = { info: jest.fn(), warn: jest.fn(), error: jest.fn() };
-  return { pagos, cola, registro };
+  return { pagos, cola, registro, clock: RELOJ };
 }
 
 function rechazar(deps: ReturnType<typeof crearDobles>) {
@@ -65,12 +72,32 @@ describe('CrearPagoUseCase (RN-01)', () => {
 
   it('422 POLIZA_NO_VIGENTE si la póliza está CANCELADA (D14)', async () => {
     const deps = crearDobles('CANCELADA');
-    const caso = new CrearPagoUseCase(deps.pagos);
+    const caso = new CrearPagoUseCase(deps.pagos, deps.clock);
 
     await expect(caso.ejecutar(DATOS_PAGO)).rejects.toMatchObject({
       codigo: 'REGLA_NEGOCIO',
       detalles: { campo: 'polizaId', motivo: 'POLIZA_NO_VIGENTE' },
     });
+  });
+
+  it('422 POLIZA_NO_VIGENTE si la póliza sigue VIGENTE pero su fechaFin es anterior a hoy (HU-66)', async () => {
+    const deps = crearDobles('VIGENTE', '518.40', '2026-10-01');
+    const caso = new CrearPagoUseCase(deps.pagos, deps.clock);
+
+    await expect(caso.ejecutar(DATOS_PAGO)).rejects.toMatchObject({
+      codigo: 'REGLA_NEGOCIO',
+      detalles: { campo: 'polizaId', motivo: 'POLIZA_NO_VIGENTE' },
+    });
+    expect(deps.pagos.crear).not.toHaveBeenCalled();
+  });
+
+  it('crea el pago si la póliza vence hoy mismo (fechaFin === hoy)', async () => {
+    const deps = crearDobles('VIGENTE', '518.40', '2026-10-02');
+    const caso = new CrearPagoUseCase(deps.pagos, deps.clock);
+
+    await caso.ejecutar(DATOS_PAGO);
+
+    expect(deps.pagos.crear).toHaveBeenCalledTimes(1);
   });
 
   it('crea el pago con el método resuelto si la póliza está VIGENTE', async () => {

@@ -4,7 +4,7 @@ import type {
   FilaPolizaImportacion,
 } from '@oasis/shared';
 
-import { errorDeFila, yaExisteCliente, yaExistePoliza } from './errores';
+import { errorDeFila, yaExisteCliente } from './errores';
 import type {
   ClienteAImportar,
   FilaValidada,
@@ -68,7 +68,6 @@ export function resolverPolizas(
   filas: readonly FilaValidada<FilaPolizaImportacion>[],
   referencias: ReferenciasImportacion,
 ): PolizasResueltas {
-  const numeros = new Set<string>();
   const validas: FilaValidada<FilaPolizaImportacion>[] = [];
   const polizas: PolizaAImportar[] = [];
   const errores: ErrorImportacion[] = [];
@@ -76,20 +75,6 @@ export function resolverPolizas(
   for (const fila of filas) {
     const datos = fila.datos;
     const erroresFila: ErrorImportacion[] = [];
-
-    if (numeros.has(datos.numero)) {
-      erroresFila.push(
-        errorDeFila(
-          fila.fila,
-          'numero',
-          'Ya existe otra fila con este número de póliza en el archivo',
-        ),
-      );
-    }
-    numeros.add(datos.numero);
-    if (referencias.numerosDePoliza.has(datos.numero)) {
-      erroresFila.push(yaExistePoliza(fila.fila));
-    }
 
     const cliente = referencias.clientesPorIdentificacion.get(datos.identificacionCliente);
     if (!cliente) {
@@ -135,7 +120,6 @@ export function resolverPolizas(
     validas.push(fila);
     polizas.push({
       fila: fila.fila,
-      numero: datos.numero,
       clienteId: cliente.id,
       aseguradoraId,
       ramoId,

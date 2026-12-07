@@ -73,11 +73,24 @@ const PANTALLAS: Pantalla[] = [
   { nombre: 'clientes', ruta: '/clientes', rol: 'OPERADOR', lista: titulo('Clientes') },
   { nombre: 'pólizas', ruta: '/polizas', rol: 'OPERADOR', lista: titulo('Pólizas') },
   {
+    nombre: 'pólizas por vencer en 30 días',
+    ruta: '/polizas?venceEnDias=30',
+    rol: 'OPERADOR',
+    lista: titulo('Pólizas'),
+  },
+  {
     nombre: 'admin con las usuarios',
     ruta: '/admin',
     rol: 'ADMIN',
     lista: (page) =>
       page.getByRole('link', { name: /^Usuarios/ }).and(page.locator('[aria-current]')),
+  },
+  {
+    nombre: 'admin con cuentas de clientes',
+    ruta: '/admin?pestana=usuarios',
+    rol: 'ADMIN',
+    preparar: (page) => page.getByRole('button', { name: 'Cuentas de clientes' }).click(),
+    lista: (page) => page.getByRole('button', { name: 'Cuentas de clientes', pressed: true }),
   },
   {
     nombre: 'admin con la bitácora',
@@ -120,6 +133,20 @@ const PANTALLAS: Pantalla[] = [
     rol: 'OPERADOR',
     preparar: (page) => accionDePago(page, 'Validar'),
     lista: dialogo('Validar pago'),
+    esDialogo: true,
+  },
+  {
+    nombre: 'validar pagos en lote',
+    ruta: rutaConPagoRegistrado,
+    rol: 'OPERADOR',
+    preparar: async (page) => {
+      await page
+        .getByRole('checkbox', { name: /^Seleccionar pago / })
+        .first()
+        .check();
+      await page.getByRole('button', { name: 'Validar seleccionados' }).click();
+    },
+    lista: dialogo('Validar pagos en lote'),
     esDialogo: true,
   },
   {

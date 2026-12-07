@@ -51,8 +51,8 @@ describe('SheetJsLectorHojasAdapter (HU-34, D9)', () => {
     const archivo = {
       nombre: 'polizas.csv',
       contenido: csv([
-        'numero,identificacionCliente,rucAseguradora,ramo,primaTotal,fechaInicio,fechaFin,numeroCuotas',
-        'POL-001,1710034065,1790000001001,VIDA,1200.00,01/02/2026,31/12/2026,1',
+        'identificacionCliente,rucAseguradora,ramo,primaTotal,fechaInicio,fechaFin,numeroCuotas',
+        '1710034065,1790000001001,VIDA,1200.00,01/02/2026,31/12/2026,1',
       ]),
     };
 

@@ -41,7 +41,7 @@ export class PrismaBitacoraRepository implements BitacoraRepositoryPort {
     const [filas, total] = await this.prisma.$transaction([
       this.prisma.bitacoraAuditoria.findMany({
         where,
-        include: { usuario: { select: { email: true } } },
+        include: { usuario: { select: { id: true, nombre: true, email: true, rol: true } } },
         orderBy: [{ creadoEn: 'desc' }, { id: 'desc' }],
         skip: (filtros.pagina - 1) * filtros.porPagina,
         take: filtros.porPagina,
@@ -53,7 +53,15 @@ export class PrismaBitacoraRepository implements BitacoraRepositoryPort {
       items: filas.map((fila) => ({
         id: fila.id,
         usuarioId: fila.usuarioId,
-        usuarioEmail: fila.usuario.email,
+        usuarioEmail: fila.usuario?.email ?? null,
+        usuario: fila.usuario
+          ? {
+              id: fila.usuario.id,
+              nombre: fila.usuario.nombre,
+              email: fila.usuario.email,
+              rol: fila.usuario.rol,
+            }
+          : null,
         accion: fila.accion,
         entidad: fila.entidad,
         entidadId: fila.entidadId,

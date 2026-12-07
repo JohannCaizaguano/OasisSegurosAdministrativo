@@ -26,6 +26,8 @@ export interface PropsPoliza {
   tienePagosValidados: boolean;
   /** RN-16 (D15): tiene al menos una cuota VENCIDA. */
   enMora: boolean;
+  /** HU-67: días calendario hasta `fechaFin` en Guayaquil (`null` si no está VIGENTE). */
+  diasParaVencer?: number | null;
   clienteNombre?: string;
   aseguradoraNombre?: string;
   /** D25: solo las lecturas del portal cargan las cuotas; en el resto quedan en `null`. */
@@ -102,6 +104,10 @@ export class Poliza extends Entity<PropsPoliza> {
 
   get enMora(): boolean {
     return this.props.enMora;
+  }
+
+  get diasParaVencer(): number | null {
+    return this.props.diasParaVencer ?? null;
   }
 
   get clienteNombre(): string | undefined {

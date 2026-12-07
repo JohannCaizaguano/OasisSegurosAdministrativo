@@ -56,7 +56,6 @@ function vistaClientes(parcial: Partial<VistaClientes> = {}): VistaClientes {
 function referencias(parcial: Partial<ReferenciasImportacion> = {}): ReferenciasImportacion {
   return {
     clientesPorIdentificacion: new Map(),
-    numerosDePoliza: new Set(),
     aseguradorasPorRuc: new Map(),
     ramosPorCodigoONombre: new Map(),
     ...parcial,
@@ -204,7 +203,6 @@ describe('ConfirmarImportacionUseCase (HU-34, D10)', () => {
         {
           fila: 2,
           datos: {
-            numero: 'POL-001',
             identificacionCliente: '1710034065',
             rucAseguradora: '1790000001001',
             ramo: 'VIDA',

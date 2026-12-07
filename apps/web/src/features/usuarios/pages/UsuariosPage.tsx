@@ -40,6 +40,7 @@ import { ApiError } from '@/lib/api-client';
 import { useAuthStore } from '@/lib/auth-store';
 import { formatearSoloFecha } from '@/lib/format';
 
+import { CuentasClientesTab } from '../components/CuentasClientesTab';
 import { DialogoContrasenaTemporal } from '../components/DialogoContrasenaTemporal';
 import { FormularioUsuario } from '../components/FormularioUsuario';
 import {
@@ -142,6 +143,7 @@ function AccionesUsuario({ usuario, esPropia, alEditar, alConfirmar }: AccionesP
 }
 
 export function UsuariosPage({ incrustada = false }: { incrustada?: boolean }) {
+  const [vista, setVista] = useState<'personal' | 'clientes'>('personal');
   const [pagina, setPagina] = useState(1);
   const [formularioAbierto, setFormularioAbierto] = useState(false);
   const [usuarioEnEdicion, setUsuarioEnEdicion] = useState<Usuario | null>(null);
@@ -239,50 +241,75 @@ export function UsuariosPage({ incrustada = false }: { incrustada?: boolean }) {
       {incrustada ? null : (
         <Encabezado
           titulo="Usuarios"
-          descripcion="Cuentas del personal del bróker: administradores y operadores."
+          descripcion="Cuentas del personal del bróker y cuentas de clientes del portal."
         >
-          {botonNuevo}
+          {vista === 'personal' ? botonNuevo : null}
         </Encabezado>
       )}
 
-      <Card className="min-w-0">
-        <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-3 p-5 pb-3">
-          <div className="grid gap-0.5">
-            <h2 className="text-title font-bold" aria-live="polite">
-              {meta
-                ? `${meta.total} ${meta.total === 1 ? 'cuenta' : 'cuentas'} del personal`
-                : 'Cuentas del personal'}
-            </h2>
-            <p className="text-caption text-muted-foreground">
-              El correo identifica la cuenta; desactivar cierra sus sesiones sin borrar su
-              historial.
-            </p>
-          </div>
-          {incrustada ? botonNuevo : null}
-        </div>
-        <div className="px-3 pb-3 riel:px-5 riel:pb-4">
-          {consulta.isLoading ? (
-            <EsqueletoTabla />
-          ) : consulta.error ? (
-            <AvisoError error={consulta.error} alReintentar={() => void consulta.refetch()} />
-          ) : filas.length === 0 ? (
-            <AvisoVacio descripcion="Cree la primera cuenta con «Nuevo usuario».">
-              Sin usuarios del personal
-            </AvisoVacio>
-          ) : (
-            <ListaDatos columnas={COLUMNAS} filas={filas} etiqueta="Usuarios del personal" />
-          )}
-        </div>
-      </Card>
+      <div role="group" aria-label="Tipo de cuentas" className="flex flex-wrap gap-2">
+        <Button
+          type="button"
+          variant={vista === 'personal' ? 'primary' : 'secondary'}
+          aria-pressed={vista === 'personal'}
+          onClick={() => setVista('personal')}
+        >
+          Personal
+        </Button>
+        <Button
+          type="button"
+          variant={vista === 'clientes' ? 'primary' : 'secondary'}
+          aria-pressed={vista === 'clientes'}
+          onClick={() => setVista('clientes')}
+        >
+          Cuentas de clientes
+        </Button>
+      </div>
 
-      {meta && meta.totalPages > 1 && (
-        <Paginacion
-          pagina={pagina}
-          pageSize={8}
-          total={meta.total}
-          cargando={consulta.isFetching}
-          alCambiar={setPagina}
-        />
+      {vista === 'clientes' ? (
+        <CuentasClientesTab />
+      ) : (
+        <>
+          <Card className="min-w-0">
+            <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-3 p-5 pb-3">
+              <div className="grid gap-0.5">
+                <h2 className="text-title font-bold" aria-live="polite">
+                  {meta
+                    ? `${meta.total} ${meta.total === 1 ? 'cuenta' : 'cuentas'} del personal`
+                    : 'Cuentas del personal'}
+                </h2>
+                <p className="text-caption text-muted-foreground">
+                  El correo identifica la cuenta; desactivar cierra sus sesiones sin borrar su
+                  historial.
+                </p>
+              </div>
+              {incrustada ? botonNuevo : null}
+            </div>
+            <div className="px-3 pb-3 riel:px-5 riel:pb-4">
+              {consulta.isLoading ? (
+                <EsqueletoTabla />
+              ) : consulta.error ? (
+                <AvisoError error={consulta.error} alReintentar={() => void consulta.refetch()} />
+              ) : filas.length === 0 ? (
+                <AvisoVacio descripcion="Cree la primera cuenta con «Nuevo usuario».">
+                  Sin usuarios del personal
+                </AvisoVacio>
+              ) : (
+                <ListaDatos columnas={COLUMNAS} filas={filas} etiqueta="Usuarios del personal" />
+              )}
+            </div>
+          </Card>
+
+          {meta && meta.totalPages > 1 && (
+            <Paginacion
+              pagina={pagina}
+              pageSize={8}
+              total={meta.total}
+              cargando={consulta.isFetching}
+              alCambiar={setPagina}
+            />
+          )}
+        </>
       )}
 
       <Dialog

@@ -19,6 +19,7 @@ vi.mock('../api', () => ({
     obtener: vi.fn(),
     crear: vi.fn(),
     validar: vi.fn(),
+    validarLote: vi.fn(),
     rechazar: vi.fn(),
   },
 }));
@@ -560,5 +561,93 @@ describe('PagosPage — acciones y monto en el teléfono (D2)', () => {
     // El monto sigue visible en el teléfono, en el resumen de la tarjeta.
     expect(within(resumen).getByText('$120,50')).toBeInTheDocument();
     expect(resumen).toHaveClass('riel:hidden');
+  });
+});
+
+describe('PagosPage — validación en lote (HU-71)', () => {
+  const PAGO_2: Pago = {
+    ...PAGO,
+    id: '8d2e6b01-3c4e-4a7b-8f9d-2e3c4b5d6e7f',
+    referencia: 'DB-0010',
+    monto: '79.50',
+    estado: 'REGISTRADO',
+  };
+  const PAGO_VALIDADO: Pago = {
+    ...PAGO,
+    id: '9e3f7c12-4d5f-4b8c-9a0e-3f4d5c6e7f80',
+    referencia: 'DB-0011',
+    monto: '50.00',
+    estado: 'VALIDADO',
+    validadoEn: '2026-10-21T10:00:00.000Z',
+  };
+
+  it('selecciona pagos REGISTRADO, muestra la barra contextual y valida en lote con resumen', async () => {
+    listar.mockResolvedValue(paginada([PAGO, PAGO_2, PAGO_VALIDADO]));
+    vi.mocked(pagosApi.validarLote).mockResolvedValue({
+      validados: [{ pagoId: PAGO.id, reciboId: RECIBO_ID, codigo: 'RC-LOTE0001' }],
+      fallidos: [
+        {
+          pagoId: PAGO_2.id,
+          motivo: 'MONTO_SUPERA_SALDO',
+          mensaje: 'El monto supera el saldo pendiente de la póliza',
+        },
+      ],
+    });
+    montar();
+    await screen.findByText('DB-0009');
+
+    // Solo los REGISTRADO tienen casilla de selección.
+    expect(screen.getByRole('checkbox', { name: /Seleccionar pago DB-0009/ })).toBeInTheDocument();
+    expect(screen.getByRole('checkbox', { name: /Seleccionar pago DB-0010/ })).toBeInTheDocument();
+    expect(
+      screen.queryByRole('checkbox', { name: /Seleccionar pago DB-0011/ }),
+    ).not.toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Seleccionar todos en esta página' }));
+
+    const barra = screen.getByRole('region', { name: 'Acciones en lote' });
+    expect(barra).toHaveTextContent('2 pagos seleccionados');
+    expect(barra).toHaveTextContent('$200,00');
+
+    fireEvent.click(within(barra).getByRole('button', { name: 'Validar seleccionados' }));
+
+    const dialogo = await screen.findByRole('dialog', { name: 'Validar pagos en lote' });
+    expect(dialogo).toHaveTextContent('2 pagos');
+    expect(dialogo).toHaveTextContent('$200,00');
+
+    const confirmar = within(dialogo).getByRole('button', { name: /Validar 2 pagos/ });
+    expect(confirmar).toBeDisabled();
+
+    fireEvent.click(within(dialogo).getByRole('checkbox'));
+    expect(confirmar).toBeEnabled();
+    fireEvent.click(confirmar);
+
+    await waitFor(() =>
+      expect(pagosApi.validarLote).toHaveBeenCalledWith({
+        pagoIds: [PAGO.id, PAGO_2.id],
+        confirmado: true,
+      }),
+    );
+
+    expect(await within(dialogo).findByText('RC-LOTE0001')).toBeInTheDocument();
+    expect(
+      within(dialogo).getByText(/El monto supera el saldo pendiente de la póliza/),
+    ).toBeInTheDocument();
+  });
+
+  it('limpia la selección al cambiar de página o filtro', async () => {
+    listar.mockImplementation((filtros) =>
+      Promise.resolve(paginada([PAGO], { page: filtros.page, total: 16, totalPages: 2 })),
+    );
+    montar();
+    await screen.findByText('DB-0009');
+
+    fireEvent.click(screen.getByRole('checkbox', { name: /Seleccionar pago DB-0009/ }));
+    expect(screen.getByRole('region', { name: 'Acciones en lote' })).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Página siguiente' }));
+    await waitFor(() =>
+      expect(screen.queryByRole('region', { name: 'Acciones en lote' })).not.toBeInTheDocument(),
+    );
   });
 });

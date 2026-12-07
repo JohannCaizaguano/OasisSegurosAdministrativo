@@ -1,6 +1,7 @@
 import type { IndicadoresPersonal } from '@oasis/shared';
 import {
   ArrowRight,
+  CalendarClock,
   CircleCheck,
   FileCheck2,
   TriangleAlert,
@@ -101,15 +102,17 @@ function Ficha({ children, tono = 'neutro' }: { children: ReactNode; tono?: 'neu
 
 const entero = (valor: number) => String(Math.round(valor));
 
-/** Franja de cuatro cifras del inicio; cada una con su contexto real y su lista detrás. */
+/** Franja de cifras del inicio; cada una con su contexto real y su lista detrás. */
 export function CifrasPanel({
   polizas,
+  polizasPorVencer30Dias,
   cartera,
   aseguradoras,
   ramos,
   indiceInicial,
 }: {
   polizas: IndicadoresPersonal['polizas'];
+  polizasPorVencer30Dias: number;
   cartera: IndicadoresPersonal['cartera'];
   aseguradoras: number;
   ramos: number;
@@ -122,7 +125,7 @@ export function CifrasPanel({
       : '0';
 
   return (
-    <div className="grid grid-cols-2 gap-3 riel:gap-4 lg:grid-cols-4 lg:gap-5">
+    <div className="grid grid-cols-2 gap-3 riel:gap-4 lg:grid-cols-5 lg:gap-4">
       <Cifra
         titulo="Pólizas vigentes"
         valor={polizas.vigentes}
@@ -133,12 +136,25 @@ export function CifrasPanel({
         ficha={<Ficha>En {plural(ramos, 'ramo', 'ramos')}</Ficha>}
       />
       <Cifra
+        titulo="Pólizas por vencer (30 días)"
+        valor={polizasPorVencer30Dias}
+        formato={entero}
+        enlace="/polizas?venceEnDias=30"
+        Icono={CalendarClock}
+        indice={indiceInicial + 1}
+        ficha={
+          <Ficha>
+            {polizasPorVencer30Dias === 0 ? 'Ninguna próxima a vencer' : 'Próximas a renovar'}
+          </Ficha>
+        }
+      />
+      <Cifra
         titulo="Prima vigente"
         valor={Number(polizas.primaVigente)}
         formato={formatearMoneda}
         enlace="/polizas"
         Icono={Wallet}
-        indice={indiceInicial + 1}
+        indice={indiceInicial + 2}
         ficha={<Ficha>Con {plural(aseguradoras, 'aseguradora', 'aseguradoras')}</Ficha>}
       />
       <Cifra
@@ -147,7 +163,7 @@ export function CifrasPanel({
         formato={entero}
         enlace="/clientes"
         Icono={Users}
-        indice={indiceInicial + 2}
+        indice={indiceInicial + 3}
         ficha={<Ficha>{porCliente} pólizas por cliente</Ficha>}
       />
       <Cifra
@@ -157,7 +173,7 @@ export function CifrasPanel({
         enlace="/cartera?vista=VENCIDAS"
         Icono={TriangleAlert}
         alerta={enMora}
-        indice={indiceInicial + 3}
+        indice={indiceInicial + 4}
         ficha={
           enMora ? (
             <Ficha tono="error">{formatearMoneda(cartera.vencida)} vencido</Ficha>

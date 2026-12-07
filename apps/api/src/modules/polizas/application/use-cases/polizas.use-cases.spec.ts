@@ -12,7 +12,6 @@ const ASEGURADORA_ID = '33333333-3333-3333-3333-333333333333';
 const RAMO_ID = '44444444-4444-4444-4444-444444444444';
 
 const DATOS_CREAR = {
-  numero: 'POL-001',
   clienteId: CLIENTE_ID,
   aseguradoraId: ASEGURADORA_ID,
   ramoId: RAMO_ID,
@@ -63,7 +62,6 @@ function crearDobles(poliza: Poliza | null = crearPoliza()) {
     listar: jest.fn(),
     buscarPorId: jest.fn().mockResolvedValue(poliza),
     actualizar: jest.fn().mockResolvedValue(poliza),
-    existeNumero: jest.fn().mockResolvedValue(false),
     buscarClienteParaPoliza: jest.fn().mockResolvedValue({ activo: true }),
     existeAseguradora: jest.fn().mockResolvedValue(true),
     buscarRamoActivoPorId: jest.fn().mockResolvedValue({
@@ -77,6 +75,7 @@ function crearDobles(poliza: Poliza | null = crearPoliza()) {
     reemplazarCuotas: jest.fn(),
     listarCartera: jest.fn(),
     marcarCuotasVencidas: jest.fn(),
+    marcarPolizasVencidas: jest.fn(),
   };
   return { polizas };
 }
@@ -114,7 +113,7 @@ describe('CrearPolizaUseCase', () => {
     expect(deps.polizas.crear).not.toHaveBeenCalled();
   });
 
-  it('422 RAMO_INVALIDO si el ramo no está activo, antes que el número (D9)', async () => {
+  it('422 RAMO_INVALIDO si el ramo no está activo (D9)', async () => {
     const deps = crearDobles();
     jest.mocked(deps.polizas.buscarRamoActivoPorId).mockResolvedValue(null);
     const caso = new CrearPolizaUseCase(deps.polizas);
@@ -123,22 +122,10 @@ describe('CrearPolizaUseCase', () => {
       codigo: 'REGLA_NEGOCIO',
       detalles: { campo: 'ramoId', motivo: 'RAMO_INVALIDO' },
     });
-    expect(deps.polizas.existeNumero).not.toHaveBeenCalled();
-  });
-
-  it('409 NUMERO_DUPLICADO si el número ya existe (D9)', async () => {
-    const deps = crearDobles();
-    jest.mocked(deps.polizas.existeNumero).mockResolvedValue(true);
-    const caso = new CrearPolizaUseCase(deps.polizas);
-
-    await expect(caso.ejecutar(DATOS_CREAR)).rejects.toMatchObject({
-      codigo: 'CONFLICTO',
-      detalles: { campo: 'numero', motivo: 'NUMERO_DUPLICADO' },
-    });
     expect(deps.polizas.crear).not.toHaveBeenCalled();
   });
 
-  it('crea la póliza con los datos validados, sin estado (nace VIGENTE)', async () => {
+  it('crea la póliza con los datos validados, sin número ni estado (nace VIGENTE con correlativo automático)', async () => {
     const deps = crearDobles();
     const caso = new CrearPolizaUseCase(deps.polizas);
 
@@ -153,7 +140,7 @@ describe('ActualizarPolizaUseCase', () => {
     const deps = crearDobles(null);
     const caso = new ActualizarPolizaUseCase(deps.polizas);
 
-    await expect(caso.ejecutar(POLIZA_ID, { numero: 'POL-002' })).rejects.toMatchObject({
+    await expect(caso.ejecutar(POLIZA_ID, { cobertura: 'Nueva' })).rejects.toMatchObject({
       codigo: 'NO_ENCONTRADO',
     });
     expect(deps.polizas.actualizar).not.toHaveBeenCalled();
@@ -163,7 +150,7 @@ describe('ActualizarPolizaUseCase', () => {
     const deps = crearDobles(crearPoliza({ estado: 'VENCIDA' }));
     const caso = new ActualizarPolizaUseCase(deps.polizas);
 
-    await expect(caso.ejecutar(POLIZA_ID, { numero: 'POL-002' })).rejects.toMatchObject({
+    await expect(caso.ejecutar(POLIZA_ID, { cobertura: 'Nueva' })).rejects.toMatchObject({
       codigo: 'REGLA_NEGOCIO',
       detalles: { campo: 'estado', motivo: 'POLIZA_NO_VIGENTE' },
     });
@@ -214,19 +201,6 @@ describe('ActualizarPolizaUseCase', () => {
       codigo: 'VALIDACION',
       detalles: [{ path: ['fechaFin'] }],
     });
-    expect(deps.polizas.actualizar).not.toHaveBeenCalled();
-  });
-
-  it('409 NUMERO_DUPLICADO si el número nuevo ya existe (D11)', async () => {
-    const deps = crearDobles();
-    jest.mocked(deps.polizas.existeNumero).mockResolvedValue(true);
-    const caso = new ActualizarPolizaUseCase(deps.polizas);
-
-    await expect(caso.ejecutar(POLIZA_ID, { numero: 'POL-002' })).rejects.toMatchObject({
-      codigo: 'CONFLICTO',
-      detalles: { campo: 'numero', motivo: 'NUMERO_DUPLICADO' },
-    });
-    expect(deps.polizas.existeNumero).toHaveBeenCalledWith('POL-002', POLIZA_ID);
     expect(deps.polizas.actualizar).not.toHaveBeenCalled();
   });
 
@@ -347,10 +321,14 @@ describe('ActualizarPolizaUseCase y el plan de cuotas (D13)', () => {
 
   it('sin cambios de prima ni de vigencia no toca las cuotas', async () => {
     const deps = crearDobles();
-    await new ActualizarPolizaUseCase(deps.polizas).ejecutar(POLIZA_ID, { numero: 'POL-009' });
+    await new ActualizarPolizaUseCase(deps.polizas).ejecutar(POLIZA_ID, {
+      cobertura: 'Cobertura ampliada',
+    });
 
     expect(deps.polizas.listarCuotas).not.toHaveBeenCalled();
-    expect(deps.polizas.actualizar).toHaveBeenCalledWith(POLIZA_ID, { numero: 'POL-009' });
+    expect(deps.polizas.actualizar).toHaveBeenCalledWith(POLIZA_ID, {
+      cobertura: 'Cobertura ampliada',
+    });
   });
 });
 

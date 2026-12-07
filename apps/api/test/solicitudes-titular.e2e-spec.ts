@@ -47,6 +47,7 @@ describe('Solicitudes del titular (e2e)', () => {
     clienteId: string;
     email: string;
     polizaId: string;
+    polizaNumero: string;
     pagoId: string;
     reciboId: string;
     codigo: string;
@@ -67,7 +68,6 @@ describe('Solicitudes del titular (e2e)', () => {
     const ramo = await prisma.ramo.findUniqueOrThrow({ where: { codigo: 'VIDA' } });
     const poliza = await como(tokenAdmin, 'post', '/api/v1/polizas')
       .send({
-        numero: `POL-T21-${prefijo}-${sufijo}`,
         clienteId: cliente.body.id,
         aseguradoraId: aseguradora.id,
         ramoId: ramo.id,
@@ -97,6 +97,7 @@ describe('Solicitudes del titular (e2e)', () => {
       clienteId: cliente.body.id as string,
       email,
       polizaId: poliza.body.id as string,
+      polizaNumero: poliza.body.numero as string,
       pagoId: pago.body.id as string,
       reciboId: validado.body.recibo.id as string,
       codigo: validado.body.recibo.codigo as string,
@@ -207,10 +208,10 @@ describe('Solicitudes del titular (e2e)', () => {
       email: acceso.email,
     });
     expect(contenido.polizas).toEqual([
-      expect.objectContaining({ numero: `POL-T21-acceso-${sufijo}`, estado: 'VIGENTE' }),
+      expect.objectContaining({ numero: acceso.polizaNumero, estado: 'VIGENTE' }),
     ]);
     expect(contenido.pagos).toEqual([
-      expect.objectContaining({ numeroPoliza: `POL-T21-acceso-${sufijo}`, monto: '120.00' }),
+      expect.objectContaining({ numeroPoliza: acceso.polizaNumero, monto: '120.00' }),
     ]);
     expect(contenido.recibos).toEqual([
       expect.objectContaining({ codigo: acceso.codigo, estado: 'PENDIENTE_ANCLAJE' }),

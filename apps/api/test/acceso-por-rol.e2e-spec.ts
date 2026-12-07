@@ -178,6 +178,28 @@ describe('Acceso por rol (e2e)', () => {
     expect(rolesDe(RequestMethod.GET, '/api/v1/mis-recibos/:id')).toEqual(['CLIENTE']);
   });
 
+  it('la matriz de S7 protege cuentas de clientes y validación de pagos en lote (HU-60, HU-71)', () => {
+    const rolesDe = (metodo: RequestMethod, ruta: string) =>
+      RUTAS.find((r) => r.metodo === metodo && r.ruta === ruta)
+        ?.roles.slice()
+        .sort();
+
+    expect(rolesDe(RequestMethod.GET, '/api/v1/usuarios/clientes')).toEqual(['ADMIN']);
+    expect(
+      rolesDe(RequestMethod.POST, '/api/v1/usuarios/clientes/:id/restablecer-contrasena'),
+    ).toEqual(['ADMIN']);
+    expect(rolesDe(RequestMethod.POST, '/api/v1/usuarios/clientes/:id/desactivar')).toEqual([
+      'ADMIN',
+    ]);
+    expect(rolesDe(RequestMethod.POST, '/api/v1/usuarios/clientes/:id/reactivar')).toEqual([
+      'ADMIN',
+    ]);
+    expect(rolesDe(RequestMethod.POST, '/api/v1/pagos/validar-lote')).toEqual([
+      'ADMIN',
+      'OPERADOR',
+    ]);
+  });
+
   it('el CLIENTE solo obtiene sus pólizas y pagos', async () => {
     const sufijo = Date.now();
     const aseguradora = await prisma.aseguradora.findFirstOrThrow();

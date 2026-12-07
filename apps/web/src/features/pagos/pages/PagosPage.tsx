@@ -1,5 +1,5 @@
 import type { EstadoPago, Pago } from '@oasis/shared';
-import { ESTADOS_PAGO, ETIQUETAS_METODO_PAGO } from '@oasis/shared';
+import { ESTADOS_PAGO, ETIQUETAS_METODO_PAGO, sumarMontos } from '@oasis/shared';
 import {
   Check,
   CircleCheck,
@@ -57,6 +57,7 @@ import { useAbiertoDesdeUrl } from '@/lib/use-abierto-desde-url';
 import { FormularioPago } from '../components/FormularioPago';
 import { SelectorPoliza } from '../components/SelectorPoliza';
 import { RechazarPagoDialog } from '../components/RechazarPagoDialog';
+import { ValidarLoteDialog } from '../components/ValidarLoteDialog';
 import { ValidarPagoDialog } from '../components/ValidarPagoDialog';
 import { esperaDesde } from '../espera';
 import { usePagos, useRechazarPago, useValidarPago } from '../hooks';
@@ -74,6 +75,7 @@ const ESTADOS: Array<{ valor: EstadoPago | 'TODOS'; texto: string }> = [
 ];
 
 const COLUMNAS: ColumnaLista[] = [
+  { clave: 'seleccion', encabezado: <span className="sr-only">Seleccionar</span> },
   { clave: 'referencia', encabezado: 'Referencia', oculta: 'medio' },
   { clave: 'metodo', encabezado: 'Método', oculta: 'angosta' },
   { clave: 'monto', encabezado: 'Monto', alineacion: 'derecha', oculta: 'escritorio' },
@@ -143,6 +145,8 @@ export function PagosPage() {
   // Los combobox son no controlados: se remontan para vaciarlos al limpiar los filtros.
   const [generacion, setGeneracion] = useState(0);
   const [pendiente, setPendiente] = useState<{ pago: Pago; accion: AccionPago } | null>(null);
+  const [seleccionados, setSeleccionados] = useState<Set<string>>(() => new Set());
+  const [validandoLote, setValidandoLote] = useState(false);
   const navegar = useNavigate();
   const [registrando, setRegistrando] = useAbiertoDesdeUrl();
 
@@ -180,6 +184,34 @@ export function PagosPage() {
   const enCurso = validar.isPending || rechazar.isPending;
   const meta = consulta.data?.meta;
   const pagos = consulta.data?.data ?? [];
+  const registradosEnPagina = pagos.filter((pago) => pago.estado === 'REGISTRADO');
+  const pagosSeleccionados = registradosEnPagina.filter((pago) => seleccionados.has(pago.id));
+  const todosSeleccionados =
+    registradosEnPagina.length > 0 && pagosSeleccionados.length === registradosEnPagina.length;
+  const totalSeleccionado =
+    pagosSeleccionados.length > 0
+      ? sumarMontos(pagosSeleccionados.map((pago) => pago.monto))
+      : '0.00';
+
+  function alternarSeleccion(id: string) {
+    setSeleccionados((actual) => {
+      const siguiente = new Set(actual);
+      if (siguiente.has(id)) {
+        siguiente.delete(id);
+      } else {
+        siguiente.add(id);
+      }
+      return siguiente;
+    });
+  }
+
+  function alternarTodosEnPagina() {
+    if (todosSeleccionados) {
+      setSeleccionados(new Set());
+      return;
+    }
+    setSeleccionados(new Set(registradosEnPagina.map((pago) => pago.id)));
+  }
 
   const ahora = new Date();
   const filas: FilaLista[] = pagos.map((pago) => ({
@@ -215,6 +247,17 @@ export function PagosPage() {
       </span>
     ),
     celdas: [
+      pago.estado === 'REGISTRADO' ? (
+        <input
+          type="checkbox"
+          checked={seleccionados.has(pago.id)}
+          onChange={() => alternarSeleccion(pago.id)}
+          aria-label={`Seleccionar pago ${pago.referencia ?? pago.numeroPoliza ?? pago.id}`}
+          className="size-5 shrink-0 cursor-pointer accent-foreground"
+        />
+      ) : (
+        <span aria-hidden="true" className="block size-5" />
+      ),
       <span
         className="block max-w-[18ch] truncate font-mono text-caption text-muted-foreground tabular-nums"
         title={pago.referencia ?? undefined}
@@ -307,6 +350,12 @@ export function PagosPage() {
   function filtrar(cambios: Partial<Record<ClaveFiltro, string | undefined>>) {
     filtros.cambiar(cambios);
     setPagina(1);
+    setSeleccionados(new Set());
+  }
+
+  function cambiarPagina(nuevaPagina: number) {
+    setPagina(nuevaPagina);
+    setSeleccionados(new Set());
   }
 
   function cambiarEstado(valor: EstadoPago | 'TODOS') {
@@ -321,6 +370,7 @@ export function PagosPage() {
   function limpiarFiltros() {
     filtros.limpiar();
     setPagina(1);
+    setSeleccionados(new Set());
     setGeneracion((valor) => valor + 1);
   }
 
@@ -475,7 +525,52 @@ export function PagosPage() {
           ) : consulta.isError ? (
             <AvisoError error={consulta.error} alReintentar={() => void consulta.refetch()} />
           ) : filas.length > 0 ? (
-            <ListaDatos columnas={COLUMNAS} filas={filas} etiqueta="Pagos" />
+            <div className="grid gap-3">
+              {registradosEnPagina.length > 0 ? (
+                <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg bg-background px-3.5 py-2.5">
+                  <label className="inline-flex min-h-control cursor-pointer items-center gap-2.5 text-label font-semibold">
+                    <input
+                      type="checkbox"
+                      checked={todosSeleccionados}
+                      onChange={alternarTodosEnPagina}
+                      className="size-5 shrink-0 accent-foreground"
+                    />
+                    Seleccionar todos en esta página
+                  </label>
+                  {pagosSeleccionados.length > 0 ? (
+                    <div
+                      role="region"
+                      aria-label="Acciones en lote"
+                      className="flex flex-wrap items-center gap-2.5"
+                    >
+                      <span className="cifra text-label font-semibold">
+                        {pagosSeleccionados.length === 1
+                          ? '1 pago seleccionado'
+                          : `${pagosSeleccionados.length} pagos seleccionados`}{' '}
+                        · {formatearMoneda(totalSeleccionado)}
+                      </span>
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant="quiet"
+                        onClick={() => setSeleccionados(new Set())}
+                      >
+                        Limpiar selección
+                      </Button>
+                      <Button
+                        type="button"
+                        size="sm"
+                        onClick={() => setValidandoLote(true)}
+                        data-testid="boton-validar-lote"
+                      >
+                        Validar seleccionados
+                      </Button>
+                    </div>
+                  ) : null}
+                </div>
+              ) : null}
+              <ListaDatos columnas={COLUMNAS} filas={filas} etiqueta="Pagos" />
+            </div>
           ) : !filtros.hayFiltros ? (
             <AvisoVacio descripcion="Use «Registrar pago» para registrar el primero.">
               Sin pagos registrados
@@ -501,7 +596,7 @@ export function PagosPage() {
           pageSize={PAGE_SIZE}
           total={meta.total}
           cargando={consulta.isFetching}
-          alCambiar={setPagina}
+          alCambiar={cambiarPagina}
         />
       )}
 
@@ -566,6 +661,18 @@ export function PagosPage() {
               { onSettled: () => setPendiente(null) },
             )
           }
+        />
+      )}
+      {validandoLote && pagosSeleccionados.length > 0 && (
+        <ValidarLoteDialog
+          key={pagosSeleccionados.map((pago) => pago.id).join(',')}
+          pagos={pagosSeleccionados}
+          abierto
+          alCambiarAbierto={(abierto) => !abierto && setValidandoLote(false)}
+          alCompletar={() => {
+            setValidandoLote(false);
+            setSeleccionados(new Set());
+          }}
         />
       )}
     </div>

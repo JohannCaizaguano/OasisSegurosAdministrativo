@@ -20,8 +20,10 @@ import { CONFIG_CORREO } from './modules/notificaciones/infrastructure/smtp/conf
 import { NodemailerAdapter } from './modules/notificaciones/infrastructure/smtp/nodemailer.adapter';
 import { POLIZAS_REPOSITORY } from './modules/polizas/application/ports/polizas.repository.port';
 import { MarcarCuotasVencidasUseCase } from './modules/polizas/application/use-cases/marcar-cuotas-vencidas.use-case';
+import { MarcarPolizasVencidasUseCase } from './modules/polizas/application/use-cases/marcar-polizas-vencidas.use-case';
 import { PrismaPolizasRepository } from './modules/polizas/infrastructure/persistence/prisma-polizas.repository';
 import { VencimientoCuotasTask } from './modules/polizas/infrastructure/schedule/vencimiento-cuotas.task';
+import { VencimientoPolizasTask } from './modules/polizas/infrastructure/schedule/vencimiento-polizas.task';
 import { TOKENS_TRANSVERSALES } from './shared-kernel/tokens';
 import { configuracionCorreoDelEntorno, umbralSaldoOperadoraDelEntorno } from './config/env.schema';
 import {
@@ -65,6 +67,13 @@ import type { ClockPort } from './shared-kernel/clock.port';
         new MarcarCuotasVencidasUseCase(repo, clock),
     },
     VencimientoCuotasTask,
+    {
+      provide: MarcarPolizasVencidasUseCase,
+      inject: [POLIZAS_REPOSITORY, TOKENS_TRANSVERSALES.CLOCK],
+      useFactory: (repo: PrismaPolizasRepository, clock: ClockPort) =>
+        new MarcarPolizasVencidasUseCase(repo, clock),
+    },
+    VencimientoPolizasTask,
     { provide: UMBRAL_SALDO_OPERADORA, useFactory: () => umbralSaldoOperadoraDelEntorno() },
     SaldoOperadoraTask,
   ],

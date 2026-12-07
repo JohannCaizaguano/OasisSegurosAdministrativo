@@ -60,4 +60,14 @@ describe('cobertura de @Roles', () => {
     expect(roles('IndicadoresController.obtener')).toEqual(['ADMIN', 'OPERADOR']);
     expect(roles('MisIndicadoresController.obtener')).toEqual(['CLIENTE']);
   });
+
+  it('rutas de S7: gestión de cuentas de clientes solo ADMIN y validación en lote para el personal', () => {
+    const roles = (clave: string) =>
+      [...(rutasDeclaradas().find((ruta) => ruta.clave === clave)?.roles ?? [])].sort();
+    expect(roles('UsuariosController.listarClientes')).toEqual(['ADMIN']);
+    expect(roles('UsuariosController.restablecerCliente')).toEqual(['ADMIN']);
+    expect(roles('UsuariosController.desactivarCliente')).toEqual(['ADMIN']);
+    expect(roles('UsuariosController.reactivarCliente')).toEqual(['ADMIN']);
+    expect(roles('PagosController.validarLote')).toEqual(['ADMIN', 'OPERADOR']);
+  });
 });

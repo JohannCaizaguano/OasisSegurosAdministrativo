@@ -12,9 +12,18 @@ import {
 } from '@oasis/shared';
 
 import { columnasDe, type ColumnaImportacion } from './columnas';
-import { errorDeFila } from './errores';
+import { columnasProhibidas, errorDeFila } from './errores';
 import type { FilaValidada } from './importacion';
 import { normalizarEncabezado } from './texto';
+
+/** HU-65: el número de póliza se autogenera; el archivo no puede incluir esa columna. */
+const ENCABEZADOS_PROHIBIDOS_POLIZAS = new Set([
+  'numero',
+  'numerodepoliza',
+  'nropoliza',
+  'nopoliza',
+  'poliza',
+]);
 
 /** Lo que el lector de hojas entrega del archivo: la cabecera y las filas de datos. */
 export interface HojaLeida {
@@ -48,7 +57,6 @@ const MENSAJES_OBLIGATORIOS: Record<string, string> = {
   tipoIdentificacion: 'El tipo de identificación es obligatorio',
   identificacion: 'La identificación es obligatoria',
   email: 'El correo electrónico es obligatorio',
-  numero: 'El número de póliza es obligatorio',
   identificacionCliente: 'La identificación del cliente es obligatoria',
   rucAseguradora: 'El RUC de la aseguradora es obligatorio',
   ramo: 'El ramo es obligatorio',
@@ -73,6 +81,17 @@ const ALIAS_TIPO_IDENTIFICACION: Record<string, TipoIdentificacion> = {
  * encabezados, se normaliza cada celda y se valida con las mismas reglas del registro manual.
  */
 export function mapearYValidar(hoja: HojaLeida, tipo: TipoImportacion): ResultadoFilas {
+  if (tipo === 'POLIZAS') {
+    const prohibidos = hoja.encabezados.filter(
+      (valor): valor is string =>
+        typeof valor === 'string' &&
+        ENCABEZADOS_PROHIBIDOS_POLIZAS.has(normalizarEncabezado(valor)),
+    );
+    if (prohibidos.length > 0) {
+      throw columnasProhibidas(prohibidos);
+    }
+  }
+
   const columnas = columnasDe(tipo);
   const indices = indicesDeEncabezados(hoja.encabezados, columnas);
   const faltantes = columnas

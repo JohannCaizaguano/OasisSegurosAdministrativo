@@ -61,7 +61,6 @@ describe('Portal del cliente: IDOR (e2e)', () => {
     const ramo = await prisma.ramo.findUniqueOrThrow({ where: { codigo: 'VEHICULOS' } });
     const poliza = await como(tokenOperador, 'post', '/api/v1/polizas')
       .send({
-        numero: `POL-IDOR-${randomUUID().slice(0, 8)}`,
         clienteId,
         aseguradoraId: aseguradora.id,
         ramoId: ramo.id,

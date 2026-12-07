@@ -50,7 +50,6 @@ export class VistaPreviaImportacionUseCase {
         resultado.tipo === 'CLIENTES'
           ? resultado.filas.map((fila) => fila.datos.identificacion)
           : resultado.filas.map((fila) => fila.datos.identificacionCliente),
-      numeros: resultado.tipo === 'POLIZAS' ? resultado.filas.map((fila) => fila.datos.numero) : [],
     });
 
     const id = randomUUID();

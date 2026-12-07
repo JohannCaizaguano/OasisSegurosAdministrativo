@@ -1,5 +1,6 @@
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import { Test } from '@nestjs/testing';
+import { FORMATO_NUMERO_POLIZA } from '@oasis/shared';
 import cookieParser from 'cookie-parser';
 import { readFileSync } from 'node:fs';
 import type { Response as RespuestaHttp } from 'supertest';
@@ -12,7 +13,7 @@ import { cedulaValida } from './identificaciones';
 
 const FIXTURES = join(__dirname, 'fixtures');
 const CLIENTE_IMPORTADO = '1704242427';
-const POLIZA_IMPORTADA = 'POL-IMP-T21-001';
+const COBERTURA_POLIZA_IMPORTADA = 'Cobertura de prueba T21';
 
 function fixture(nombre: string): Buffer {
   return readFileSync(join(FIXTURES, nombre));
@@ -71,8 +72,10 @@ describe('Importación de clientes y pólizas (e2e)', () => {
   }
 
   async function limpiarDatos(): Promise<void> {
-    await prisma.cuota.deleteMany({ where: { poliza: { numero: POLIZA_IMPORTADA } } });
-    await prisma.poliza.deleteMany({ where: { numero: POLIZA_IMPORTADA } });
+    await prisma.cuota.deleteMany({
+      where: { poliza: { cobertura: COBERTURA_POLIZA_IMPORTADA } },
+    });
+    await prisma.poliza.deleteMany({ where: { cobertura: COBERTURA_POLIZA_IMPORTADA } });
     await prisma.cliente.deleteMany({ where: { identificacion: CLIENTE_IMPORTADO } });
   }
 
@@ -130,7 +133,7 @@ describe('Importación de clientes y pólizas (e2e)', () => {
     expect(respuesta.headers['content-disposition']).toContain('plantilla-polizas.csv');
     const texto = (respuesta.body as Buffer).toString('utf8');
     expect(texto.split('\n')[0]).toBe(
-      'numero,identificacionCliente,rucAseguradora,ramo,primaTotal,fechaInicio,fechaFin,numeroCuotas,cobertura,condiciones',
+      'identificacionCliente,rucAseguradora,ramo,primaTotal,fechaInicio,fechaFin,numeroCuotas,cobertura,condiciones',
     );
   });
 
@@ -236,7 +239,7 @@ describe('Importación de clientes y pólizas (e2e)', () => {
     ]);
   });
 
-  it('7. pólizas: confirma la válida con su plan de cuotas y reporta la fila sin cliente (HU-34.5, D11)', async () => {
+  it('7. pólizas: confirma la válida asignando correlativo con su plan de cuotas y reporta la fila sin cliente (HU-34.5, HU-65, D11)', async () => {
     const vista = await subir(
       tokenOperador,
       'POLIZAS',
@@ -247,14 +250,13 @@ describe('Importación de clientes y pólizas (e2e)', () => {
     expect(vista.body.total).toBe(2);
     expect(vista.body.validas).toEqual([
       expect.objectContaining({
-        numero: POLIZA_IMPORTADA,
         identificacionCliente: '1710034065',
         ramo: 'VIDA',
         primaTotal: '1200.00',
         fechaInicio: '2027-01-01',
         fechaFin: '2027-12-31',
         numeroCuotas: 2,
-        cobertura: 'Cobertura de prueba T21',
+        cobertura: COBERTURA_POLIZA_IMPORTADA,
         condiciones: 'Condiciones de prueba T21',
       }),
     ]);
@@ -276,33 +278,19 @@ describe('Importación de clientes y pólizas (e2e)', () => {
     idsImportacion.push(confirmada.body.id as string);
     expect(confirmada.body).toMatchObject({ tipo: 'POLIZAS', importadas: 1, conError: 1 });
 
-    const poliza = await prisma.poliza.findUniqueOrThrow({
-      where: { numero: POLIZA_IMPORTADA },
+    const poliza = await prisma.poliza.findFirstOrThrow({
+      where: { cobertura: COBERTURA_POLIZA_IMPORTADA },
+      orderBy: { createdAt: 'desc' },
       include: { cuotas: { orderBy: { numero: 'asc' } } },
     });
+    expect(poliza.numero).toMatch(FORMATO_NUMERO_POLIZA);
     expect(poliza).toMatchObject({
-      cobertura: 'Cobertura de prueba T21',
+      cobertura: COBERTURA_POLIZA_IMPORTADA,
       condiciones: 'Condiciones de prueba T21',
     });
     expect(Number(poliza.primaTotal)).toBe(1200);
     expect(poliza.cuotas).toHaveLength(2);
     expect(poliza.cuotas.map((cuota) => Number(cuota.valor))).toEqual([600, 600]);
-
-    const segundo = await subir(
-      tokenOperador,
-      'POLIZAS',
-      fixture('polizas-importacion.csv'),
-      'polizas-importacion.csv',
-    ).expect(200);
-    expect(segundo.body.errores).toEqual(
-      expect.arrayContaining([
-        expect.objectContaining({
-          fila: 2,
-          columna: 'numero',
-          mensaje: 'Ya existe una póliza con este número',
-        }),
-      ]),
-    );
   });
 
   it('8. más de 5 000 filas → 422 DEMASIADAS_FILAS (HU-34.6, D9)', async () => {

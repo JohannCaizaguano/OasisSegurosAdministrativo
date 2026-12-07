@@ -6,7 +6,6 @@ import {
   ReglaNegocioError,
   ValidacionError,
 } from '../../../../shared-kernel/domain-error';
-import { numeroDuplicado } from '../../domain/errores';
 import { PlanCuotas } from '../../domain/plan-cuotas';
 import type { Poliza } from '../../domain/poliza';
 import type { CuotaDelPlan } from '../../domain/plan-cuotas';
@@ -29,7 +28,7 @@ function ramoInvalido(): ReglaNegocioError {
 export class CrearPolizaUseCase {
   constructor(private readonly polizas: PolizasRepositoryPort) {}
 
-  /** D9: valida cliente, aseguradora, ramo y número, en ese orden. */
+  /** D9/HU-65: valida cliente, aseguradora y ramo; el número se asigna al crear. */
   async ejecutar(datos: DatosCrearPoliza): Promise<Poliza> {
     const cliente = await this.polizas.buscarClienteParaPoliza(datos.clienteId);
     if (!cliente) {
@@ -46,9 +45,6 @@ export class CrearPolizaUseCase {
     }
     if (!(await this.polizas.buscarRamoActivoPorId(datos.ramoId))) {
       throw ramoInvalido();
-    }
-    if (await this.polizas.existeNumero(datos.numero)) {
-      throw numeroDuplicado(datos.numero);
     }
     return this.polizas.crear(datos);
   }
@@ -161,13 +157,6 @@ export class ActualizarPolizaUseCase {
       !(await this.polizas.buscarRamoActivoPorId(datos.ramoId))
     ) {
       throw ramoInvalido();
-    }
-    if (
-      datos.numero !== undefined &&
-      datos.numero !== existente.numero &&
-      (await this.polizas.existeNumero(datos.numero, id))
-    ) {
-      throw numeroDuplicado(datos.numero);
     }
 
     const cambios = primaCambia ? { ...resto, primaTotal } : resto;

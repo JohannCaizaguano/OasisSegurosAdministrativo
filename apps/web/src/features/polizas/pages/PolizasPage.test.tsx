@@ -95,18 +95,23 @@ function paginada<T>(items: T[], meta: Partial<RespuestaPaginada<T>['meta']> = {
   };
 }
 
+let queryClientActual: QueryClient | null = null;
+
 function ultimaConsultaPrincipal(): FiltrosPolizas | undefined {
   return listar.mock.calls
     .map(([filtros]) => filtros)
-    .filter((filtros) => filtros?.pageSize === 8)
+    .filter((filtros): filtros is FiltrosPolizas => filtros?.pageSize === 8)
     .at(-1);
 }
 
-function montar() {
-  const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+function montar(ruta = '/polizas') {
+  const queryClient = new QueryClient({
+    defaultOptions: { queries: { retry: false, gcTime: 0 } },
+  });
+  queryClientActual = queryClient;
   return render(
     <QueryClientProvider client={queryClient}>
-      <MemoryRouter>
+      <MemoryRouter initialEntries={[ruta]}>
         <PolizasPage />
       </MemoryRouter>
     </QueryClientProvider>,
@@ -151,7 +156,11 @@ beforeEach(() => {
   } as IndicadoresPersonal);
 });
 
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  queryClientActual?.clear();
+  queryClientActual = null;
+});
 
 describe('PolizasPage', () => {
   it('el número de la póliza enlaza a su detalle (HU-51)', async () => {
@@ -562,5 +571,50 @@ describe('PolizasPage — contexto de la lista', () => {
     fireEvent.click(await screen.findByRole('button', { name: 'Quitar filtro Estado: Cancelada' }));
 
     await waitFor(() => expect(ultimaConsultaPrincipal()?.estado).toBeUndefined());
+  });
+});
+
+describe('PolizasPage — vencimiento (HU-67)', () => {
+  it('lee ?venceEnDias=30 desde la URL y lo envía al API', async () => {
+    montar('/polizas?venceEnDias=30');
+    await screen.findByText('POL-0001');
+
+    expect(ultimaConsultaPrincipal()).toMatchObject({ venceEnDias: 30, page: 1 });
+    expect(
+      screen.getByRole('button', { name: 'Quitar filtro Vencimiento: Por vencer en 30 días' }),
+    ).toBeInTheDocument();
+  });
+
+  it('permite filtrar por 60 días y por rango de vencimiento', async () => {
+    montar();
+    await screen.findByText('POL-0001');
+
+    await elegirEnSelect('Vencimiento', 'Por vencer en 60 días');
+    await waitFor(() => expect(ultimaConsultaPrincipal()).toMatchObject({ venceEnDias: 60 }));
+
+    fireEvent.change(screen.getByLabelText('Vence desde'), { target: { value: '2026-06-01' } });
+    fireEvent.change(screen.getByLabelText('Vence hasta'), { target: { value: '2026-06-30' } });
+    await waitFor(() =>
+      expect(ultimaConsultaPrincipal()).toMatchObject({
+        venceDesde: '2026-06-01',
+        venceHasta: '2026-06-30',
+      }),
+    );
+    expect(ultimaConsultaPrincipal()?.venceEnDias).toBeUndefined();
+  });
+
+  it('muestra «Vence hoy» y «En 12 días» según diasParaVencer en pólizas vigentes', async () => {
+    listar.mockResolvedValue(
+      paginada([
+        { ...POLIZA, id: 'p-hoy', numero: 'POL-2026-00001', diasParaVencer: 0 },
+        { ...POLIZA, id: 'p-12', numero: 'POL-2026-00002', diasParaVencer: 12 },
+      ]),
+    );
+    montar();
+
+    const filaHoy = (await screen.findByText('POL-2026-00001')).closest('tr') as HTMLElement;
+    const fila12 = screen.getByText('POL-2026-00002').closest('tr') as HTMLElement;
+    expect(within(filaHoy).getAllByText('Vence hoy').length).toBeGreaterThan(0);
+    expect(within(fila12).getAllByText('En 12 días').length).toBeGreaterThan(0);
   });
 });

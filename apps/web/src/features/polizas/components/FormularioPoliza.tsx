@@ -41,7 +41,6 @@ import { LineaCuotas, type PasoCuota } from './LineaCuotas';
 const AYUDA_PRIMA_BLOQUEADA = 'No se puede modificar: la póliza tiene pagos validados';
 
 interface DatosFormulario {
-  numero: string;
   clienteId?: string;
   aseguradoraId: string;
   ramoId: string;
@@ -188,7 +187,6 @@ export function FormularioPoliza({ poliza, alGuardar }: FormularioPolizaProps) {
     resolver: resolver as Resolver<DatosFormulario>,
     defaultValues: esEdicion
       ? {
-          numero: poliza.numero,
           aseguradoraId: poliza.aseguradoraId,
           ramoId: poliza.ramoId,
           primaTotal: poliza.primaTotal,
@@ -198,7 +196,6 @@ export function FormularioPoliza({ poliza, alGuardar }: FormularioPolizaProps) {
           condiciones: poliza.condiciones ?? '',
         }
       : {
-          numero: '',
           clienteId: '',
           aseguradoraId: '',
           ramoId: '',
@@ -257,7 +254,6 @@ export function FormularioPoliza({ poliza, alGuardar }: FormularioPolizaProps) {
   // El cliente no se monta en edición (D11): un 422 suyo ahí solo puede ir a toast.
   const camposDelFormulario: ReadonlyArray<keyof DatosFormulario> = esEdicion
     ? [
-        'numero',
         'aseguradoraId',
         'ramoId',
         'primaTotal',
@@ -267,7 +263,6 @@ export function FormularioPoliza({ poliza, alGuardar }: FormularioPolizaProps) {
         'condiciones',
       ]
     : [
-        'numero',
         'clienteId',
         'aseguradoraId',
         'ramoId',
@@ -301,7 +296,6 @@ export function FormularioPoliza({ poliza, alGuardar }: FormularioPolizaProps) {
         }
         if (esEdicion) {
           const {
-            numero,
             aseguradoraId,
             ramoId,
             primaTotal,
@@ -314,7 +308,6 @@ export function FormularioPoliza({ poliza, alGuardar }: FormularioPolizaProps) {
             {
               id: poliza.id,
               datos: {
-                numero,
                 aseguradoraId,
                 ramoId,
                 primaTotal,
@@ -332,14 +325,28 @@ export function FormularioPoliza({ poliza, alGuardar }: FormularioPolizaProps) {
         crear.mutate(datos as CrearPolizaInput, { onSuccess: alGuardar, onError: manejarError });
       })}
     >
-      <Campo
-        id="poliza-numero"
-        label="Número"
-        ayuda="Tal como lo emite la aseguradora."
-        error={errores.numero?.message}
-      >
-        {(atributos) => <Input {...atributos} {...formulario.register('numero')} />}
-      </Campo>
+      {esEdicion ? (
+        <Campo
+          id="poliza-numero"
+          label="Número"
+          ayuda="Asignado automáticamente al registrar la póliza; no se puede modificar."
+        >
+          {(atributos) => (
+            <Input
+              {...atributos}
+              readOnly
+              value={poliza.numero}
+              className="cifra bg-secondary/60 text-muted-foreground"
+            />
+          )}
+        </Campo>
+      ) : (
+        <p className="rounded-md bg-secondary px-3.5 py-2.5 text-caption text-muted-foreground">
+          El número de póliza (
+          <span className="cifra font-semibold text-foreground">POL-AAAA-NNNNN</span>) se asigna
+          automáticamente al guardar.
+        </p>
+      )}
 
       {!esEdicion && (
         <CampoCliente control={formulario.control} error={errores.clienteId?.message} />

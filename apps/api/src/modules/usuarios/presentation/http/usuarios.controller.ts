@@ -1,17 +1,26 @@
-import type { Usuario as UsuarioRespuesta } from '@oasis/shared';
+import type { ListarCuentasClienteQuery, Usuario as UsuarioRespuesta } from '@oasis/shared';
 import {
   actualizarUsuarioSchema,
   crearUsuarioSchema,
   idUuidParamSchema,
+  listarCuentasClienteQuerySchema,
   paginacionQuerySchema,
 } from '@oasis/shared';
-import { Controller, Get, HttpCode, Patch, Post } from '@nestjs/common';
+import { Controller, Get, HttpCode, Optional, Patch, Post, Req } from '@nestjs/common';
 import { ApiOperation, ApiTags } from '@nestjs/swagger';
+import type { Request } from 'express';
 
 import { Auditar } from '../../../../common/auditoria/auditar.decorator';
 import { Roles, UsuarioActual, type UsuarioAutenticado } from '../../../../common/auth/decorators';
 import { ZodBody, ZodParam, ZodQuery } from '../../../../common/pipes/zod-validation.pipe';
+import { EventosSeguridadService } from '../../../../common/seguridad/eventos-seguridad.service';
 import { CrearUsuarioUseCase } from '../../application/use-cases/crear-usuario.use-case';
+import {
+  DesactivarCuentaClienteUseCase,
+  ListarCuentasClienteUseCase,
+  ReactivarCuentaClienteUseCase,
+  RestablecerContrasenaClienteUseCase,
+} from '../../application/use-cases/cuentas-cliente.use-cases';
 import { DesactivarUsuarioUseCase } from '../../application/use-cases/desactivar-usuario.use-case';
 import { EditarUsuarioUseCase } from '../../application/use-cases/editar-usuario.use-case';
 import { ListarUsuariosUseCase } from '../../application/use-cases/listar-usuarios.use-case';
@@ -32,6 +41,11 @@ export class UsuariosController {
     private readonly desactivarUsuario: DesactivarUsuarioUseCase,
     private readonly reactivarUsuario: ReactivarUsuarioUseCase,
     private readonly restablecerContrasena: RestablecerContrasenaUseCase,
+    private readonly listarCuentasCliente: ListarCuentasClienteUseCase,
+    private readonly restablecerContrasenaCliente: RestablecerContrasenaClienteUseCase,
+    private readonly desactivarCuentaCliente: DesactivarCuentaClienteUseCase,
+    private readonly reactivarCuentaCliente: ReactivarCuentaClienteUseCase,
+    @Optional() private readonly eventosSeguridad?: EventosSeguridadService,
   ) {}
 
   @Get()
@@ -63,6 +77,57 @@ export class UsuariosController {
     return { usuario: this.aRespuesta(usuario), contrasenaTemporal };
   }
 
+  @Get('clientes')
+  @ApiOperation({ summary: 'Lista paginada de cuentas de clientes (ADMIN)' })
+  async listarClientes(
+    @ZodQuery(listarCuentasClienteQuerySchema) query: ListarCuentasClienteQuery,
+  ) {
+    const pagina = await this.listarCuentasCliente.ejecutar({
+      pagina: query.page,
+      porPagina: query.pageSize,
+      q: query.q,
+      activo: query.activo,
+    });
+    return {
+      data: pagina.items,
+      meta: {
+        page: query.page,
+        pageSize: query.pageSize,
+        total: pagina.total,
+        totalPages: Math.ceil(pagina.total / query.pageSize),
+      },
+    };
+  }
+
+  @Post('clientes/:id/restablecer-contrasena')
+  @Auditar('RESTABLECER', 'Usuario')
+  @HttpCode(200)
+  @ApiOperation({
+    summary: 'Restablece la contraseña de una cuenta cliente con una temporal (ADMIN)',
+    description: 'La contraseña temporal se devuelve una sola vez y se encola su envío por correo.',
+  })
+  async restablecerCliente(@ZodParam(idUuidParamSchema) params: ParamsId) {
+    return this.restablecerContrasenaCliente.ejecutar(params.id);
+  }
+
+  @Post('clientes/:id/desactivar')
+  @Auditar('DESACTIVAR', 'Usuario')
+  @HttpCode(200)
+  @ApiOperation({
+    summary: 'Desactiva una cuenta cliente sin modificar la ficha del cliente (ADMIN)',
+  })
+  async desactivarCliente(@ZodParam(idUuidParamSchema) params: ParamsId) {
+    return this.aRespuesta(await this.desactivarCuentaCliente.ejecutar(params.id));
+  }
+
+  @Post('clientes/:id/reactivar')
+  @Auditar('REACTIVAR', 'Usuario')
+  @HttpCode(200)
+  @ApiOperation({ summary: 'Reactiva una cuenta cliente si su ficha está activa (ADMIN)' })
+  async reactivarCliente(@ZodParam(idUuidParamSchema) params: ParamsId) {
+    return this.aRespuesta(await this.reactivarCuentaCliente.ejecutar(params.id));
+  }
+
   @Patch(':id')
   @Auditar('MODIFICAR', 'Usuario')
   @ApiOperation({ summary: 'Edita el nombre o el rol de un usuario del personal (ADMIN)' })
@@ -70,8 +135,20 @@ export class UsuariosController {
     @ZodParam(idUuidParamSchema) params: ParamsId,
     @ZodBody(actualizarUsuarioSchema) datos: Parameters<EditarUsuarioUseCase['ejecutar']>[2],
     @UsuarioActual() actor: UsuarioAutenticado,
+    @Req() req: Request & { id?: string | number },
   ) {
-    return this.aRespuesta(await this.editarUsuario.ejecutar(actor.id, params.id, datos));
+    const actualizado = await this.editarUsuario.ejecutar(actor.id, params.id, datos);
+    if (datos.rol !== undefined) {
+      this.eventosSeguridad?.registrar({
+        tipo: 'CAMBIO_ROL',
+        requestId: req.id ? String(req.id) : null,
+        ruta: req.originalUrl ?? req.url,
+        metodo: req.method,
+        usuarioId: actor.id,
+        ip: req.ip,
+      });
+    }
+    return this.aRespuesta(actualizado);
   }
 
   @Post(':id/desactivar')

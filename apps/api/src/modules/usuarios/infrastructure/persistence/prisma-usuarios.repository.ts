@@ -1,6 +1,12 @@
 import { Injectable } from '@nestjs/common';
-import { ROLES_PERSONAL, type Rol } from '@oasis/shared';
+import {
+  normalizarBusqueda,
+  ROLES_PERSONAL,
+  type CuentaClienteItem,
+  type Rol,
+} from '@oasis/shared';
 
+import type { Prisma } from '../../../../generated/prisma/client';
 import {
   conflictoUnicoEn,
   esConflictoUnico,
@@ -12,7 +18,9 @@ import type {
   DatosActualizarUsuario,
   DatosCrearUsuario,
   DatosCuentaCliente,
+  FiltrosCuentasCliente,
   FiltrosUsuarios,
+  PaginaCuentasCliente,
   PaginaUsuarios,
   UsuariosRepositoryPort,
 } from '../../application/ports/usuarios.repository.port';
@@ -28,6 +36,32 @@ interface FilaUsuario {
   createdAt: Date;
   updatedAt: Date;
 }
+
+interface FilaCuentaCliente {
+  id: string;
+  email: string;
+  nombre: string;
+  activo: boolean;
+  debeCambiarContrasena: boolean;
+  createdAt: Date;
+  cliente: {
+    id: string;
+    nombres: string | null;
+    apellidos: string | null;
+    razonSocial: string | null;
+    identificacion: string;
+    activo: boolean;
+  } | null;
+}
+
+const SELECCION_CLIENTE = {
+  id: true,
+  nombres: true,
+  apellidos: true,
+  razonSocial: true,
+  identificacion: true,
+  activo: true,
+} as const;
 
 @Injectable()
 export class PrismaUsuariosRepository implements UsuariosRepositoryPort {
@@ -48,6 +82,53 @@ export class PrismaUsuariosRepository implements UsuariosRepositoryPort {
     ]);
 
     return { items: filas.map((fila) => this.mapear(fila)), total };
+  }
+
+  async listarCuentasCliente(filtros: FiltrosCuentasCliente): Promise<PaginaCuentasCliente> {
+    const palabras = normalizarBusqueda(filtros.q).split(' ').filter(Boolean);
+    const where: Prisma.UsuarioWhereInput = {
+      rol: 'CLIENTE',
+      clienteId: { not: null },
+      ...(filtros.activo === undefined ? {} : { activo: filtros.activo }),
+      ...(palabras.length > 0
+        ? {
+            AND: palabras.map((palabra) => ({
+              OR: [
+                { email: { contains: palabra, mode: 'insensitive' } },
+                { nombre: { contains: palabra, mode: 'insensitive' } },
+                { cliente: { is: { identificacion: { contains: palabra, mode: 'insensitive' } } } },
+                { cliente: { is: { busqueda: { contains: palabra } } } },
+              ],
+            })),
+          }
+        : {}),
+    };
+
+    const [filas, total] = await this.prisma.$transaction([
+      this.prisma.usuario.findMany({
+        where,
+        include: { cliente: { select: SELECCION_CLIENTE } },
+        orderBy: { createdAt: 'desc' },
+        skip: (filtros.pagina - 1) * filtros.porPagina,
+        take: filtros.porPagina,
+      }),
+      this.prisma.usuario.count({ where }),
+    ]);
+
+    return {
+      items: filas
+        .map((fila) => this.mapearCuentaCliente(fila))
+        .filter((item): item is CuentaClienteItem => item !== null),
+      total,
+    };
+  }
+
+  async buscarCuentaClientePorId(id: string): Promise<CuentaClienteItem | null> {
+    const fila = await this.prisma.usuario.findFirst({
+      where: { id, rol: 'CLIENTE', clienteId: { not: null } },
+      include: { cliente: { select: SELECCION_CLIENTE } },
+    });
+    return fila ? this.mapearCuentaCliente(fila) : null;
   }
 
   async crear(datos: DatosCrearUsuario): Promise<Usuario> {
@@ -182,5 +263,26 @@ export class PrismaUsuariosRepository implements UsuariosRepositoryPort {
       createdAt: fila.createdAt.toISOString(),
       updatedAt: fila.updatedAt.toISOString(),
     });
+  }
+
+  private mapearCuentaCliente(fila: FilaCuentaCliente): CuentaClienteItem | null {
+    if (!fila.cliente) {
+      return null;
+    }
+    const clienteNombre =
+      fila.cliente.razonSocial ??
+      [fila.cliente.nombres, fila.cliente.apellidos].filter(Boolean).join(' ').trim();
+    return {
+      id: fila.id,
+      email: fila.email,
+      nombre: fila.nombre,
+      activo: fila.activo,
+      debeCambiarContrasena: fila.debeCambiarContrasena,
+      clienteId: fila.cliente.id,
+      clienteNombre: clienteNombre || fila.nombre,
+      clienteIdentificacion: fila.cliente.identificacion,
+      clienteActivo: fila.cliente.activo,
+      createdAt: fila.createdAt.toISOString(),
+    };
   }
 }

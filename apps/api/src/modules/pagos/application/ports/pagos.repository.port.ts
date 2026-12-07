@@ -79,8 +79,8 @@ export interface PagosRepositoryPort {
   rechazar(id: string, rechazadoPorId: string, cuando: Date, motivo: string): Promise<Pago>;
   /** Resuelve un método de pago activo por su código (catálogo `MetodoPago`). */
   buscarMetodoPago(codigo: MetodoPago): Promise<MetodoPagoResumen | null>;
-  /** D14 (RN-01): estado de la póliza del pago; `null` si no existe. */
-  estadoPoliza(polizaId: string): Promise<EstadoPoliza | null>;
+  /** D14/HU-66 (RN-01): estado y fechaFin (`YYYY-MM-DD`) de la póliza; `null` si no existe. */
+  vigenciaPoliza(polizaId: string): Promise<{ estado: EstadoPoliza; fechaFin: string } | null>;
   /** D7: `primaTotal − Σ pagos VALIDADOS` como decimal de dos cifras; `null` si no existe. */
   saldoPoliza(polizaId: string): Promise<string | null>;
 }

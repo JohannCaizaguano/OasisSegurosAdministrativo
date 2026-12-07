@@ -180,14 +180,14 @@ model TokenRecuperacion {
 /// DELETE y TRUNCATE (migración `bitacora_solo_insercion`).
 model BitacoraAuditoria {
   id        String   @id(map: "pk_bitacora_auditoria") @default(uuid()) @db.Uuid
-  usuarioId String   @map("usuario_id") @db.Uuid
+  usuarioId String?  @map("usuario_id") @db.Uuid
   accion    String
   entidad   String
   entidadId String?  @map("entidad_id")
   ip        String?
   detalle   Json?
   creadoEn  DateTime @default(now()) @map("creado_en") @db.Timestamptz(3)
-  usuario   Usuario  @relation(fields: [usuarioId], references: [id], onDelete: Restrict, map: "fk_bitacora_auditoria_usuario")
+  usuario   Usuario? @relation(fields: [usuarioId], references: [id], onDelete: Restrict, map: "fk_bitacora_auditoria_usuario")
 
   @@index([usuarioId], map: "idx_bitacora_auditoria_usuario_id")
   @@index([accion], map: "idx_bitacora_auditoria_accion")
@@ -298,6 +298,14 @@ model Poliza {
   @@map("poliza")
 }
 
+/// Correlativo anual para numeración automática `POL-AAAA-NNNNN` (HU-65).
+model SecuenciaPoliza {
+  anio         Int @id(map: "pk_secuencia_poliza")
+  ultimoNumero Int @default(0) @map("ultimo_numero")
+
+  @@map("secuencia_poliza")
+}
+
 /// Entidad débil de POLIZA en el modelo conceptual: su identificador parcial
 /// es `numero` dentro de la póliza (uq_cuota_poliza_numero). En el físico se
 /// conserva la clave sustituta uuid por uniformidad con el resto del esquema.
@@ -368,6 +376,7 @@ model Pago {
   // Destino de la FK compuesta de aplicacion_pago (misma póliza que la cuota).
   @@unique([id, polizaId], map: "uq_pago_id_poliza")
   @@index([polizaId], map: "idx_pago_poliza_id")
+  @@index([polizaId, estado], map: "idx_pago_poliza_estado")
   @@index([metodoPagoId], map: "idx_pago_metodo_pago_id")
   @@index([estado], map: "idx_pago_estado")
   @@index([registradoPorId], map: "idx_pago_registrado_por_id")

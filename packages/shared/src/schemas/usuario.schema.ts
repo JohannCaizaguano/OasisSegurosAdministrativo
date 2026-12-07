@@ -2,7 +2,7 @@ import { z } from 'zod';
 import { ESTADOS_CUENTA } from '../constants/estados';
 import { rolSchema } from '../constants/roles';
 import { contrasenaSchema } from './auth.schema';
-import { vacioComoAusente } from './common.schema';
+import { paginacionQuerySchema, respuestaPaginadaSchema, vacioComoAusente } from './common.schema';
 
 export const ROLES_PERSONAL = ['ADMIN', 'OPERADOR'] as const;
 export type RolPersonal = (typeof ROLES_PERSONAL)[number];
@@ -74,3 +74,43 @@ export const cuentaClienteRespuestaSchema = z.object({
   correoEnviado: z.boolean(),
 });
 export type CuentaClienteRespuesta = z.infer<typeof cuentaClienteRespuestaSchema>;
+
+const booleanoQuerySchema = z.preprocess((valor) => {
+  if (valor === '' || valor === undefined) return undefined;
+  if (valor === true || valor === 'true') return true;
+  if (valor === false || valor === 'false') return false;
+  return valor;
+}, z.boolean().optional());
+
+/** HU-60: listado paginado de cuentas de clientes (solo ADMIN). */
+export const listarCuentasClienteQuerySchema = paginacionQuerySchema.extend({
+  q: z.preprocess(vacioComoAusente, z.string().trim().min(1).max(120).optional()),
+  activo: booleanoQuerySchema,
+});
+export type ListarCuentasClienteQuery = z.infer<typeof listarCuentasClienteQuerySchema>;
+
+export const cuentaClienteItemSchema = z.object({
+  id: z.uuid(),
+  email: z.email(),
+  nombre: z.string().min(1),
+  activo: z.boolean(),
+  debeCambiarContrasena: z.boolean(),
+  clienteId: z.uuid(),
+  clienteNombre: z.string().min(1),
+  clienteIdentificacion: z.string().min(1),
+  clienteActivo: z.boolean(),
+  createdAt: z.iso.datetime(),
+});
+export type CuentaClienteItem = z.infer<typeof cuentaClienteItemSchema>;
+
+export const listarCuentasClienteRespuestaSchema = respuestaPaginadaSchema(cuentaClienteItemSchema);
+export type ListarCuentasClienteRespuesta = z.infer<typeof listarCuentasClienteRespuestaSchema>;
+
+/** HU-60: la contraseña temporal tras restablecer se entrega una sola vez junto al envío de correo. */
+export const restablecerContrasenaClienteRespuestaSchema = z.object({
+  contrasenaTemporal: z.string().min(1),
+  correoEnviado: z.boolean(),
+});
+export type RestablecerContrasenaClienteRespuesta = z.infer<
+  typeof restablecerContrasenaClienteRespuestaSchema
+>;

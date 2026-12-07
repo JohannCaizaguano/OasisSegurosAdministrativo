@@ -95,9 +95,14 @@ describe('reciboDetalleSchema con la anulación (D17)', () => {
   });
 });
 
-describe('PLANTILLAS_CORREO y sus datos (D15, D16)', () => {
-  it('las tres plantillas del sprint, en orden', () => {
-    expect(PLANTILLAS_CORREO).toEqual(['cuenta-creada', 'pago-validado', 'pago-rechazado']);
+describe('PLANTILLAS_CORREO y sus datos (D15, D16, HU-60)', () => {
+  it('incluye las cuatro plantillas vigentes, en orden', () => {
+    expect(PLANTILLAS_CORREO).toEqual([
+      'cuenta-creada',
+      'contrasena-restablecida',
+      'pago-validado',
+      'pago-rechazado',
+    ]);
   });
 
   it('los datos de «cuenta-creada» tipan la contraseña temporal y el enlace', () => {
@@ -137,7 +142,7 @@ describe('PLANTILLAS_CORREO y sus datos (D15, D16)', () => {
 
   it('toda plantilla del catálogo tiene sus datos tipados', () => {
     expectTypeOf<PlantillaCorreo>().toEqualTypeOf<
-      'cuenta-creada' | 'pago-validado' | 'pago-rechazado'
+      'cuenta-creada' | 'contrasena-restablecida' | 'pago-validado' | 'pago-rechazado'
     >();
   });
 });

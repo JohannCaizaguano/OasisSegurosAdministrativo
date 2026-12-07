@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { ACCIONES_AUDITORIA } from '../constants/auditoria';
+import { rolSchema } from '../constants/roles';
 import { idUuidSchema, paginacionQuerySchema } from './common.schema';
 
 export const accionAuditoriaSchema = z.enum(ACCIONES_AUDITORIA);
@@ -20,10 +21,20 @@ export const listarBitacoraQuerySchema = paginacionQuerySchema
   });
 export type ListarBitacoraQuery = z.infer<typeof listarBitacoraQuerySchema>;
 
+export const usuarioBitacoraSchema = z.object({
+  id: idUuidSchema,
+  nombre: z.string(),
+  email: z.email(),
+  rol: rolSchema,
+});
+export type UsuarioBitacora = z.infer<typeof usuarioBitacoraSchema>;
+
 export const registroBitacoraSchema = z.object({
   id: idUuidSchema,
-  usuarioId: idUuidSchema,
-  usuarioEmail: z.string(),
+  /** HU-66: `null` cuando el evento lo genera una tarea automática del sistema. */
+  usuarioId: idUuidSchema.nullable(),
+  usuarioEmail: z.string().nullable().optional(),
+  usuario: usuarioBitacoraSchema.nullable().optional(),
   accion: z.string(),
   entidad: z.string(),
   entidadId: z.string().nullable(),

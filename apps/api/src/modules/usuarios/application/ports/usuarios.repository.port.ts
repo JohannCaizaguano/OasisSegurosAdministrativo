@@ -1,4 +1,4 @@
-import type { RolPersonal } from '@oasis/shared';
+import type { CuentaClienteItem, RolPersonal } from '@oasis/shared';
 
 import type { Usuario } from '../../domain/usuario';
 
@@ -11,6 +11,18 @@ export interface FiltrosUsuarios {
 
 export interface PaginaUsuarios {
   items: Usuario[];
+  total: number;
+}
+
+export interface FiltrosCuentasCliente {
+  pagina: number;
+  porPagina: number;
+  q?: string;
+  activo?: boolean;
+}
+
+export interface PaginaCuentasCliente {
+  items: CuentaClienteItem[];
   total: number;
 }
 
@@ -38,11 +50,15 @@ export interface DatosActualizarUsuario {
 
 export interface UsuariosRepositoryPort {
   listar(filtros: FiltrosUsuarios): Promise<PaginaUsuarios>;
+  /** HU-60: listado paginado de cuentas CLIENTE con datos de la ficha asociada. */
+  listarCuentasCliente(filtros: FiltrosCuentasCliente): Promise<PaginaCuentasCliente>;
   crear(datos: DatosCrearUsuario): Promise<Usuario>;
   /** Crea la cuenta CLIENTE de un cliente; el correo y el vínculo ya son únicos en la base. */
   crearCuentaCliente(datos: DatosCuentaCliente): Promise<Usuario>;
   /** Solo cuentas del personal: una CLIENTE devuelve null (D7). */
   buscarPorId(id: string): Promise<Usuario | null>;
+  /** Solo cuentas CLIENTE (HU-60): una cuenta de personal devuelve null. */
+  buscarCuentaClientePorId(id: string): Promise<CuentaClienteItem | null>;
   /** Cuenta del cliente de esa ficha (HU-05), sea cual sea su estado. */
   buscarPorClienteId(clienteId: string): Promise<Usuario | null>;
   existeCorreo(email: string): Promise<boolean>;

@@ -17,7 +17,6 @@ const ENCABEZADOS = [
   'telefono',
 ];
 const ENCABEZADOS_POLIZAS = [
-  'numero',
   'identificacionCliente',
   'rucAseguradora',
   'ramo',
@@ -34,7 +33,6 @@ function hoja(encabezados: string[], filas: unknown[][], filasDeDatos = filas.le
 function referencias(parcial: Partial<ReferenciasImportacion> = {}): ReferenciasImportacion {
   return {
     clientesPorIdentificacion: new Map(),
-    numerosDePoliza: new Set(),
     aseguradorasPorRuc: new Map(),
     ramosPorCodigoONombre: new Map(),
     ...parcial,
@@ -166,23 +164,14 @@ describe('VistaPreviaImportacionUseCase (HU-34, D9)', () => {
     expect(respuesta.validas).toHaveLength(1);
     expect(respuesta.errores).toEqual([expect.objectContaining({ fila: 3 })]);
     expect(deps.importaciones.buscarReferencias).toHaveBeenCalledWith(
-      expect.objectContaining({ identificaciones: ['1710034065', '1710034065'], numeros: [] }),
+      expect.objectContaining({ identificaciones: ['1710034065', '1710034065'] }),
     );
   });
 
   it('resuelve la póliza con su cliente, aseguradora y ramo antes de guardarla', async () => {
     const deps = crearDobles(
       hoja(ENCABEZADOS_POLIZAS, [
-        [
-          'POL-001',
-          '1710034065',
-          '1790000001001',
-          'Vida',
-          '1200.00',
-          '01/01/2026',
-          '31/12/2026',
-          '',
-        ],
+        ['1710034065', '1790000001001', 'Vida', '1200.00', '01/01/2026', '31/12/2026', ''],
       ]),
       referencias({
         clientesPorIdentificacion: new Map([['1710034065', { id: 'cliente-1', activo: true }]]),
@@ -198,7 +187,7 @@ describe('VistaPreviaImportacionUseCase (HU-34, D9)', () => {
     });
 
     expect(respuesta.validas).toEqual([
-      expect.objectContaining({ numero: 'POL-001', numeroCuotas: 1, primaTotal: '1200.00' }),
+      expect.objectContaining({ numeroCuotas: 1, primaTotal: '1200.00' }),
     ]);
     expect(respuesta.errores).toEqual([]);
   });

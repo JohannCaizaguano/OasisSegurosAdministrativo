@@ -1,5 +1,6 @@
-import { aCentavos } from '@oasis/shared';
+import { aCentavos, fechaEnGuayaquil } from '@oasis/shared';
 
+import type { ClockPort } from '../../../../shared-kernel/clock.port';
 import {
   NoEncontradoError,
   ReglaNegocioError,
@@ -17,16 +18,17 @@ import type {
 } from '../ports/pagos.repository.port';
 import { notificarPago } from './notificar-pago';
 
-/** RN-01: se exige al registrar y de nuevo al validar, por si la póliza cambió entre ambos. */
+/** RN-01/HU-66: exige VIGENTE y `fechaFin >= hoy` (Guayaquil), incluso antes de correr el cron. */
 export async function exigirPolizaVigente(
   pagos: PagosRepositoryPort,
   polizaId: string,
+  hoy: string,
 ): Promise<void> {
-  const estado = await pagos.estadoPoliza(polizaId);
-  if (estado === null) {
+  const vigencia = await pagos.vigenciaPoliza(polizaId);
+  if (vigencia === null) {
     throw new NoEncontradoError('Póliza', polizaId);
   }
-  if (estado !== 'VIGENTE') {
+  if (vigencia.estado !== 'VIGENTE' || vigencia.fechaFin < hoy) {
     throw new ReglaNegocioError('La póliza no está vigente y no admite pagos (RN-01)', {
       campo: 'polizaId',
       motivo: 'POLIZA_NO_VIGENTE',
@@ -53,11 +55,14 @@ export async function exigirMontoDentroDelSaldo(
 }
 
 export class CrearPagoUseCase {
-  constructor(private readonly pagos: PagosRepositoryPort) {}
+  constructor(
+    private readonly pagos: PagosRepositoryPort,
+    private readonly clock: ClockPort = { ahora: () => new Date() },
+  ) {}
 
-  /** D14 (RN-01): la póliza debe existir y estar VIGENTE antes de resolver el método. */
+  /** D14/HU-66 (RN-01): la póliza debe existir y estar vigente (estado y fechaFin >= hoy). */
   async ejecutar(datos: ComandoCrearPago): Promise<Pago> {
-    await exigirPolizaVigente(this.pagos, datos.polizaId);
+    await exigirPolizaVigente(this.pagos, datos.polizaId, fechaEnGuayaquil(this.clock.ahora()));
     await exigirMontoDentroDelSaldo(this.pagos, datos.polizaId, datos.monto);
 
     const metodo = await this.pagos.buscarMetodoPago(datos.metodo);
