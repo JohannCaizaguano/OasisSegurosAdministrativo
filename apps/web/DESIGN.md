@@ -273,7 +273,7 @@ Cinco parejas texto/fondo, todas ≥ 5,2:1: éxito (validado, pagada, vigente, v
 
 - **Personal (escritorio):** riel de iconos fijo de 92px a la izquierda y área de trabajo fluida con padding de 30px a los lados. Arriba corre la **cabecera del personal** (buscador global, avisos y menú de usuario), fija al desplazarse. Cada página abre con su título, una frase de contexto y las acciones a la derecha; luego van las cifras que filtran y, después, la lista. Las rejillas se resuelven con `auto-fit` y `minmax`: cifras de 200px mínimo y columnas de 420px.
 - **Densidad:** filas de lista de 64px (avatar de 40px y dos líneas), controles de 44px como mínimo, también en escritorio. Toda lista con datos muestra 8 filas por página y pagina por números (ver «Lista de datos»); la bitácora y la conciliación, 6.
-- **Mesa de validación:** dos paneles; el documento (comprobante o notificación de la aseguradora) a la izquierda y la decisión a la derecha, con las acciones al pie.
+- **Mesa de validación:** dos paneles; el documento de la notificación de la aseguradora a la izquierda y la decisión a la derecha, con las acciones al pie.
 - **Portal (teléfono):** una columna con padding de 16px, cuerpo de 16px, barra inferior de 4 pestañas (Inicio, Pólizas, Recibos, Cuenta) y un pie fijo con la acción principal del paso.
 - **Ingreso:** fotografía del oasis a la izquierda (o arriba en el teléfono) con el isologo, el título y el subtítulo centrados, y el formulario de 480px como máximo sobre el lienzo.
 - **Puntos de quiebre:** bajo 760px el riel se oculta y el personal navega con la **barra inferior** (ver Navigation), la cabecera se compacta a 56px y sigue fija, las franjas de cifras pasan a una fila con desplazamiento, los filtros (salvo el buscador) se pliegan en una hoja inferior, las filas de lista se vuelven tarjetas y las listas ocultan sus columnas secundarias (contacto, ramo, prima); a 980px se oculta también la aseguradora; a 480px el portal ocupa toda la pantalla y la guía del prototipo se oculta. Sin desplazamiento horizontal desde 360px.
@@ -299,7 +299,7 @@ La profundidad es híbrida y contenida. Las tarjetas de papel se separan del lie
 
 ## Shapes
 
-Esquinas suaves y contenidas: 6px en elementos pequeños (fecha, botón «Mostrar»), 8px en botones, campos y filas, 12px en tarjetas y paneles, 16px en contenedores grandes y píldora en insignias, pestañas de filtro y chips. Los avatares e iconos de notificación son círculos. Los bordes de 1px solo delimitan campos; la separación entre bloques sale del espacio y de la sombra. El comprobante de pago se muestra como una hoja con un giro de -0,6° para distinguir el documento del cliente de la interfaz.
+Esquinas suaves y contenidas: 6px en elementos pequeños (fecha, botón «Mostrar»), 8px en botones, campos y filas, 12px en tarjetas y paneles, 16px en contenedores grandes y píldora en insignias, pestañas de filtro y chips. Los avatares e iconos de notificación son círculos. Los bordes de 1px solo delimitan campos; la separación entre bloques sale del espacio y de la sombra.
 
 ## Components
 
@@ -387,15 +387,15 @@ Toda página de detalle lleva **«Volver»** en el `Encabezado`, junto a las acc
 
 ### Registro rápido (Inicio)
 
-Tarjeta de papel bajo las cifras del inicio con cuatro campos en una fila (póliza, cuota, monto que se llena solo, referencia) y «Registrar pago» en tinta. Valida lo mismo que el formulario completo (RN-01, RN-02, referencia única) con el error junto al campo; al guardar, el pago queda «Por validar», el contador de la cifra sube y el personal sigue en Inicio. El enlace «Formulario completo con comprobante» abre la página de siempre.
+Tarjeta de papel bajo las cifras del inicio con cuatro campos en una fila (póliza, cuota, monto que se llena solo, referencia) y «Registrar pago» en tinta. Valida lo mismo que el formulario completo (RN-01, RN-02, referencia única) con el error junto al campo; al guardar, el pago queda «Por validar», el contador de la cifra sube y el personal sigue en Inicio. El enlace «Formulario completo de pago» abre la página de siempre.
 
 ### Mi cuenta y sesiones
 
-Página para todo el personal (y pantalla de Cuenta en el portal): **datos** (nombre, correo, rol, cargo y último ingreso, de solo lectura; los cambia un administrador), **cambio de contraseña** (actual, nueva y repetición; los requisitos se marcan en vivo: 12 caracteres, mayúscula y minúscula, un número; «Mostrar las contraseñas»), **segundo factor** (administradores) y **sesiones abiertas** (dispositivo, ciudad y cuándo; «Cerrar» una o «Cerrar las otras sesiones»). Las sesiones abiertas y el segundo factor son de la HU-52 (S8) y no están implementados: la página implementada muestra los datos y el cambio de contraseña. El ingreso bloquea 60s tras 5 intentos fallidos y ofrece recuperar la contraseña con un paso real.
+Página para todo el personal (y pantalla de Cuenta en el portal): **datos** (nombre, correo, rol, cargo y último ingreso, de solo lectura; los cambia un administrador), **cambio de contraseña** (actual, nueva y repetición; los requisitos se marcan en vivo: 12 caracteres, mayúscula y minúscula, un número; «Mostrar las contraseñas»), **segundo factor** (administradores) y **sesiones abiertas** (dispositivo, ciudad y cuándo; «Cerrar» una o «Cerrar las otras sesiones»). Las sesiones abiertas y el segundo factor son de HU-52 (S8) y todavía no están implementados: la página actual muestra los datos y el cambio de contraseña. El ingreso bloquea 60s tras 5 intentos fallidos y ofrece recuperar la contraseña con un paso real.
 
 ### Sistema (administración)
 
-Pestaña de Administración con cuatro tarjetas: **estado de los servicios** (API, base de datos, Redis, worker y red, cada uno con su insignia y su latencia), **tareas programadas** (marcar cuotas vencidas, leer el saldo de la cuenta de anclaje y reencolar pendientes, con su horario, su última ejecución y «Ejecutar ahora» donde aplica), **recordatorios de cuota** (interruptor de correo, días de anticipación 1, 3, 5, 7, 15 o 30 y hora; HU-40, S9, prevé el aviso y la pantalla va marcada «Propuesta») y **versiones**.
+Pestaña de Administración con cuatro tarjetas: **estado de los servicios** (API, base de datos, Redis, worker y red, cada uno con su insignia y su latencia), **tareas programadas** (marcar cuotas vencidas, leer el saldo de la cuenta de anclaje y reencolar pendientes, con su horario, su última ejecución y «Ejecutar ahora» donde aplica), **versiones**.
 
 ### Administración
 
@@ -444,7 +444,7 @@ Una póliza con una cuota vencida suma la insignia «En mora» junto a la de su 
 
 ### Mesa de validación (signature)
 
-El documento a la izquierda: la hoja del comprobante del cliente o la notificación de la aseguradora (archivo, fila, fecha de cobro, referencia y monto sobre arena hundida). Debajo, las comprobaciones automáticas con su icono. A la derecha, los datos del pago, «Rechazar» en contorno rojo y «Validar y emitir recibo» en oro. Rechazar despliega en el mismo panel los chips de motivo y el mensaje para el cliente, que es obligatorio.
+El documento a la izquierda: la notificación de la aseguradora (archivo, fila, fecha de cobro, referencia y monto sobre arena hundida). Debajo, las comprobaciones automáticas con su icono. A la derecha, los datos del pago, «Rechazar» en contorno rojo y «Validar y emitir recibo» en oro. Rechazar despliega en el mismo panel los chips de motivo y el mensaje para el cliente, que es obligatorio.
 
 ### Héroe del portal (signature)
 
@@ -467,7 +467,7 @@ El movimiento explica, no decora: confirma una acción, muestra de dónde viene 
 
 ### Inicio del personal
 
-Panel de trabajo en una sola consulta (`GET /indicadores`, HU-30). Abre con el saludo por la hora de Guayaquil y la fecha, y «Registrar pago» en tinta. Fila principal: el **panel de noche «Por validar»** (cifra de 56px en oro, monto total, los cuatro pagos que más esperan con «Espera N días» y el botón dorado «Validar pagos»; es la única tarjeta de noche de la vista) y **«Cobranza de <mes>»** (cifra del mes, comparación con el anterior en texto, flecha y tono, avance de lo cubierto de lo que vence en el mes y barras de 12 meses: el actual en tinta y los demás en borde de campo, con etiqueta de papel al pasar el cursor o enfocar, y tabla oculta para lectores de pantalla). Después, una franja de cifras compactas que filtran (pólizas vigentes, prima vigente, clientes activos y en mora), la **cartera** como barra apilada al día, por vencer y vencida en los tonos de estado con su leyenda en texto, las **próximas cuotas** con su plazo, y la prima por **aseguradora** y por **ramo** en barras horizontales (cobrado en tinta y pendiente en borde de campo). El administrador ve además la salud del anclaje y los recibos verificables, en proceso y que requieren atención.
+Panel de trabajo en una sola consulta (`GET /indicadores`). Abre con el saludo por la hora de Guayaquil y la fecha, y «Registrar pago» en tinta. Fila principal: el **panel de noche «Por validar»** (cifra de 56px en oro, monto total, los cuatro pagos que más esperan con «Espera N días» y el botón dorado «Validar pagos»; es la única tarjeta de noche de la vista) y **«Cobranza de <mes>»** (cifra del mes, comparación con el anterior en texto, flecha y tono, avance de lo cubierto de lo que vence en el mes y barras de 12 meses: el actual en tinta y los demás en borde de campo, con etiqueta de papel al pasar el cursor o enfocar, y tabla oculta para lectores de pantalla). Después, una franja de cifras compactas que filtran (pólizas vigentes, prima vigente, clientes activos y en mora), la **cartera** como barra apilada al día, por vencer y vencida en los tonos de estado con su leyenda en texto, las **próximas cuotas** con su plazo, y la prima por **aseguradora** y por **ramo** en barras horizontales (cobrado en tinta y pendiente en borde de campo). El administrador ve además la salud del anclaje y los recibos verificables, en proceso y que requieren atención.
 
 ### Inicio del portal
 

@@ -1,6 +1,6 @@
 # Reglas de negocio e identificadores heredados de la ERS — SRPP
 
-> Versión 1.0 (24/11/2026). Con Scrum, el Product Backlog y sus historias de usuario son el documento de requisitos del SRPP (ver `PRODUCT_BACKLOG.md`), y la Especificación de Requisitos de Software (ERS v1.9) se retiró. Este archivo conserva las **reglas de negocio** (RN-xx), que siguen vigentes y se citan en el código, y traduce los identificadores **RF-xx** y **RNF-xx** que aún aparecen en el repositorio a las historias y a los escenarios de calidad que los reemplazan. No se crean identificadores RF ni RNF nuevos.
+> Versión 1.1 (06/12/2026). Con Scrum, el Product Backlog y sus historias de usuario son el documento de requisitos del SRPP (ver `PRODUCT_BACKLOG.md`), y la Especificación de Requisitos de Software (ERS v1.9) se retiró. Este archivo conserva las **reglas de negocio** (RN-xx), que siguen vigentes y se citan en el código, y traduce los identificadores **RF-xx** y **RNF-xx** que aún aparecen en el repositorio a las historias y a los escenarios de calidad que los reemplazan. No se crean identificadores RF ni RNF nuevos.
 
 ## 1. Reglas de negocio
 
@@ -8,14 +8,14 @@ Las reglas se aplican en la capa de dominio del backend y rigen para todas las i
 
 | ID | Regla | Historias |
 |---|---|---|
-| RN-01 | Un pago solo puede registrarse sobre una póliza en estado VIGENTE | HU-16, HU-17, HU-50 |
-| RN-02 | El monto de un pago es mayor que cero y no supera el saldo pendiente de la póliza | HU-15, HU-16, HU-17, HU-50 |
+| RN-01 | Un pago solo puede registrarse o validarse sobre una póliza VIGENTE y dentro de su vigencia | HU-16, HU-50, HU-66 |
+| RN-02 | El monto de un pago es mayor que cero y no supera el saldo pendiente de la póliza | HU-15, HU-16, HU-50 |
 | RN-03 | Solo un pago REGISTRADO puede validarse o rechazarse; VALIDADO y RECHAZADO son estados finales | HU-18, HU-19 |
 | RN-04 | Cada pago validado genera exactamente un recibo | HU-18, HU-22 |
 | RN-05 | Un recibo anclado no se modifica ni se elimina; solo puede anularse, y la anulación también queda en la cadena | HU-27 |
 | RN-06 | En la blockchain solo se registran un identificador opaco y un hash con sal, nunca datos personales | HU-22, HU-23, HU-28 |
-| RN-07 | Un cliente solo accede a sus propias pólizas, pagos y recibos, incluida su verificación | HU-17, HU-28, HU-29 |
-| RN-08 | Un pago reportado por un cliente con comprobante o cargado desde la notificación de una aseguradora queda REGISTRADO hasta que el personal lo valide | HU-17, HU-18, HU-50 |
+| RN-07 | Un cliente solo accede a sus propias pólizas, pagos y recibos, incluida su verificación | HU-28, HU-29 |
+| RN-08 | Un pago cargado desde la notificación de una aseguradora queda REGISTRADO hasta que el personal lo valide | HU-18, HU-50 |
 | RN-09 | Clientes, pólizas y pagos con historial no se eliminan; se desactivan o cambian de estado | HU-08, HU-13 |
 | RN-10 | Los montos se expresan en USD con dos decimales | HU-12, HU-16 |
 | RN-11 | La identificación es válida según su tipo: cédula de 10 dígitos con dígito verificador, RUC de 13 dígitos, pasaporte alfanumérico | HU-07 |
@@ -23,7 +23,7 @@ Las reglas se aplican en la capa de dominio del backend y rigen para todas las i
 | RN-13 | Un pago validado se aplica a las cuotas pendientes en orden de vencimiento; el excedente de una cuota pasa a la siguiente | HU-36 |
 | RN-14 | Una cuota pasa a VENCIDA al día siguiente de su fecha de vencimiento si no está pagada en su totalidad | HU-37 |
 | RN-15 | La suma de las cuotas de una póliza es igual a su prima total | HU-35 |
-| RN-16 | Una póliza con al menos una cuota vencida se considera en mora | HU-38, HU-44 |
+| RN-16 | Una póliza con al menos una cuota vencida se considera en mora | HU-38 |
 | RN-17 | Los registros de la bitácora de auditoría no se modifican ni se eliminan | HU-45 |
 | RN-18 | El cliente debe aceptar la política de tratamiento de datos antes de usar el portal | HU-33 |
 | RN-22 | Un pago notificado se identifica por la póliza y la referencia de la notificación; una referencia ya registrada para la misma póliza no genera un segundo pago | HU-50 |
@@ -50,28 +50,23 @@ Cada RF quedó cubierto por las historias indicadas; los criterios de aceptació
 | RF-09 | Editar y desactivar clientes, sin eliminar los que tienen pólizas | HU-08 |
 | RF-10 | Listar y buscar clientes por identificación o nombre, con paginación | HU-09 |
 | RF-11 | Mostrar la ficha del cliente con sus pólizas y pagos | HU-10 |
-| RF-39 | Importar clientes y pólizas desde un archivo Excel o CSV, con vista previa y reporte de errores por fila | HU-34 |
-| RF-52 | Permitir al cliente actualizar su correo y teléfono de contacto | HU-47 |
+| RF-39 | Importar clientes y pólizas desde un archivo Excel o CSV, con vista previa, reporte de errores por fila y numeración automática de pólizas | HU-34, HU-65 |
 | RF-59 | Registrar y resolver las solicitudes de acceso, rectificación y eliminación de los titulares de datos, con un plazo de 10 días | HU-53 |
 | RF-12 | Registrar aseguradoras con nombre y RUC | HU-11 |
-| RF-13 | Registrar pólizas con número, cliente, aseguradora, ramo, prima total y vigencia | HU-12 |
-| RF-14 | Editar pólizas y cambiar su estado (vigente, vencida, cancelada) | HU-13 |
-| RF-15 | Listar y filtrar pólizas por cliente, aseguradora y estado | HU-14 |
+| RF-13 | Registrar pólizas con número asignado por el sistema, cliente, aseguradora, ramo, prima total y vigencia | HU-12, HU-65 |
+| RF-14 | Editar pólizas y cambiar su estado (vigente, vencida, cancelada); vencer automáticamente y renovar mediante una póliza nueva enlazada | HU-13, HU-66, HU-68 |
+| RF-15 | Listar y filtrar pólizas por cliente, aseguradora, estado y próxima fecha de vencimiento | HU-14, HU-67 |
 | RF-16 | Mostrar el saldo pendiente de cada póliza (prima total menos pagos validados) | HU-15 |
-| RF-51 | Administrar los catálogos de ramos de seguro y métodos de pago | HU-46 |
 | RF-57 | Registrar en la póliza la cobertura contratada y sus condiciones | HU-51 |
 | RF-40 | Definir el plan de cuotas de una póliza: número de cuotas, valor y fecha de vencimiento de cada una | HU-35 |
 | RF-41 | Aplicar cada pago validado a las cuotas pendientes en orden de vencimiento | HU-36 |
 | RF-42 | Marcar como VENCIDA, mediante una tarea diaria, la cuota no pagada cuya fecha de vencimiento ya pasó | HU-37 |
 | RF-43 | Listar las cuotas por vencer en los próximos 7 días y las cuotas vencidas, con filtros | HU-38 |
-| RF-45 | Enviar al cliente un recordatorio por correo 5 días antes del vencimiento de cada cuota pendiente | HU-40 |
 | RF-17 | Permitir al personal registrar un pago con póliza, monto, fecha, método (incluido el débito bancario) y referencia | HU-16 |
-| RF-18 | Permitir al cliente reportar, adjuntando el comprobante (PDF, JPG o PNG de hasta 5 MB), un pago realizado por un medio distinto del débito bancario | HU-17 |
-| RF-19 | Permitir al OPERADOR o ADMIN validar un pago registrado | HU-18 |
+| RF-19 | Permitir al OPERADOR o ADMIN validar un pago registrado o seleccionar varios para validarlos en lote | HU-18, HU-71 |
 | RF-20 | Permitir rechazar un pago indicando el motivo | HU-19 |
 | RF-21 | Listar pagos con filtros por estado, fechas, póliza y cliente, con paginación | HU-20 |
 | RF-22 | Permitir al cliente consultar sus pagos y el estado de cada uno | HU-29 |
-| RF-23 | Exportar el listado filtrado de pagos a CSV | HU-21 |
 | RF-24 | Registrar quién validó o rechazó cada pago y cuándo | HU-18, HU-19 |
 | RF-44 | Notificar por correo al cliente la validación de su pago (con enlace al recibo) o su rechazo (con el motivo) | HU-39 |
 | RF-56 | Registrar en lote los pagos notificados por una aseguradora a partir de un archivo Excel o CSV, con vista previa, reporte de errores por fila y sin duplicar pagos ya registrados | HU-50 |
@@ -83,13 +78,9 @@ Cada RF quedó cubierto por las historias indicadas; los criterios de aceptació
 | RF-30 | Mostrar el recibo en un formato imprimible con código QR de verificación | HU-25 |
 | RF-31 | Permitir al ADMIN reintentar de forma manual un recibo fallido | HU-26 |
 | RF-32 | Permitir al ADMIN anular un recibo con motivo, registrando la anulación en la cadena | HU-27 |
-| RF-46 | Descargar el recibo en PDF con código QR y la identidad visual de Oasis Seguros | HU-41 |
 | RF-47 | Mostrar al ADMIN el saldo de POL de la cuenta operadora y alertar cuando sea menor al umbral configurado | HU-42 |
 | RF-33 | Permitir al usuario autenticado verificar un recibo con su código o QR e indicar si es auténtico, su fecha de anclaje y el enlace al explorador; el cliente solo verifica sus propios recibos | HU-28 |
 | RF-34 | Recalcular el hash desde la base de datos y compararlo con el del contrato; si difieren, indicar "no coincide" | HU-28 |
-| RF-35 | Mostrar un panel con pagos por validar, pagos validados del mes, cuotas vencidas y recibos anclados y fallidos | HU-30 |
-| RF-48 | Generar el reporte de pagos validados por aseguradora y periodo (conciliación), exportable a CSV y PDF | HU-43 |
-| RF-49 | Generar el reporte de cartera vencida por cliente y aseguradora, exportable a CSV y PDF | HU-44 |
 | RF-50 | Registrar en una bitácora las acciones de creación, modificación, validación, rechazo, anulación, inicio de sesión e importación, y permitir su consulta al ADMIN | HU-45 |
 
 ## 3. Requisitos no funcionales heredados (RNF-xx)
@@ -133,7 +124,7 @@ Los requisitos no funcionales se expresan ahora como escenarios de calidad (EC-x
 | RNF-34 | El código del API y de la SPA no presenta hallazgos de severidad alta en el análisis estático de seguridad | — | HT-14 |
 | RNF-35 | El escaneo dinámico del sistema desplegado no reporta alertas de riesgo alto ni medio | — | HT-08 |
 | RNF-36 | Un usuario solo accede a los recursos propios o permitidos por su rol, aunque altere los identificadores de la solicitud | EC-10, EC-12 | HU-29, HT-08 |
-| RNF-37 | Los archivos que ingresan se validan por su contenido y tamaño, y los que se exportan no ejecutan fórmulas | — | HU-34, HU-17, HU-21 |
+| RNF-37 | Los archivos que ingresan se validan por su contenido y tamaño | — | HU-34 |
 | RNF-38 | Los eventos de seguridad se registran sin datos personales ni secretos y generan alertas ante picos | — | HT-07 |
 | RNF-39 | Los respaldos se cifran, se guardan fuera del servidor y su restauración se prueba | — | HT-06 |
 | RNF-40 | Los contenedores corren sin privilegios y la base de datos usa usuarios de mínimo privilegio | — | HT-05 |

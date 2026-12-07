@@ -13,15 +13,14 @@ Fuente: `apps/api/prisma/schema.prisma` y ARQUITECTURA §9.
 | PostgreSQL                        | `Cliente`                  | `tipoIdentificacion`, `identificacion` (cédula, RUC o pasaporte), `nombres`, `apellidos` o `razonSocial`, `email`, `telefono` |
 | PostgreSQL                        | `Usuario`                  | `email`, `nombre`, `rol`, `passwordHash` (argon2), `politicaAceptadaEn`, `politicaVersion`                                    |
 | PostgreSQL                        | `Poliza`, `Cuota`          | Vinculados al cliente: número, aseguradora, ramo, prima, vigencia y cuotas                                                    |
-| PostgreSQL                        | `Pago`, `AplicacionPago`   | Monto, fecha, método, `referencia`, `comprobanteRuta`, `motivoRechazo`, `nota` y quién registró, validó o rechazó             |
+| PostgreSQL                        | `Pago`, `AplicacionPago`   | Monto, fecha, método, `referencia`, `motivoRechazo`, `nota` y quién registró, validó o rechazó                                |
 | PostgreSQL                        | `Recibo`                   | `payloadCanonico` (código, póliza, monto, fecha; sin nombre ni identificación, ADR-004) y `sal`                               |
 | PostgreSQL                        | `BitacoraAuditoria`        | `usuarioId`, acción, entidad, `ip`, `detalle`, fecha                                                                          |
-| PostgreSQL                        | `TokenRecuperacion`        | `tokenHash` del usuario (HU-31, S7)                                                                                           |
+| PostgreSQL                        | `TokenRecuperacion`        | `tokenHash` del usuario (HU-31, S8)                                                                                           |
 | Redis                             | `sesion:<usuarioId>:<sid>` | Id de usuario y `jti` vigente (ADR-016)                                                                                       |
 | Redis                             | Cola `notificaciones` (S6) | Correo del destinatario y datos de la plantilla mientras el trabajo vive (ADR-023)                                            |
-| Volumen del VPS (S7)              | Comprobantes               | Imagen o PDF del comprobante de pago (ADR-025)                                                                                |
 | Logs (stdout de los contenedores) | API y worker               | IP, ruta y `requestId`; `authorization`, `cookie` y `set-cookie` se redactan (`app.module.ts`)                                |
-| Respaldos (VPS y B2, S7)          | Volcado y comprobantes     | Copia de todo lo anterior en PostgreSQL y del volumen (ADR-026)                                                               |
+| Respaldos (VPS y B2, S7)          | Volcado de base de datos   | Copia cifrada de la base PostgreSQL (ADR-026)                                                                                 |
 | Polygon PoS                       | `RegistroRecibos`          | Ninguno: `idOnchain = keccak256(uuid)` y `hashRecibo = keccak256(sal ‖ payload)` (ADR-004)                                    |
 
 ## 2. Flujos

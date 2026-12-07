@@ -188,10 +188,9 @@ campos de S4 y la regla del oro. El portal del cliente sigue la sección «Porta
 
 ### Fuera de alcance (no implementar)
 
-- Recuperar contraseña por correo (HU-31, S7).
-- Pagos notificados por la aseguradora (HU-50, S7): reutilizará la infraestructura de importación.
-- Recordatorio de cuotas (HU-40, S9), correos de seguridad (HU-52, S8), actualizar contacto (HU-47,
-  S9).
+- Recuperar contraseña por correo (HU-31, S8).
+- Pagos notificados por la aseguradora (HU-50, S8): reutilizará la infraestructura de importación.
+- Protección de las cuentas del personal (HU-52, S8).
 - Brevo configurado en el servidor de producción: HT-06 (S7).
 
 ## 2. Decisiones tomadas (no reabrir)
@@ -685,7 +684,7 @@ dominio), título y cuerpo del PR.
 
 | #   | Riesgo                                          | Respuesta                                                                                                               |
 | --- | ----------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------- |
-| R1  | VPS o dominio no contratados el 27/11           | S7 empieza por HU-50, HU-31 y HU-17 (sin servidor) y HT-05 en local; HT-06 se mueve al final de S7.                     |
+| R1  | VPS o dominio no contratados el 27/11           | S7 empieza por el trabajo local de HT-05 y las historias que no requieren servidor; HT-06 se mueve al final de S7.      |
 | R2  | Los Excel de Oasis traen columnas muy distintas | Alias de encabezados (D11); si hace falta transformar datos, se documenta un paso manual.                               |
 | R3  | Sprint cargado (10 historias)                   | Si el 26/11 no cierra, ceden en este orden a S7: la parte visual de solicitudes del titular (el API ya cumple) y HU-39. |
 | R4  | Correos marcados como spam en producción        | Brevo con SPF y DKIM (acción del autor); la prueba real se hace en HT-06 (S7).                                          |

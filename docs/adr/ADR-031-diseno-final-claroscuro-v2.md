@@ -1,6 +1,6 @@
 # ADR-031 · Diseño final: Claroscuro v2
 
-- **Estado**: implementado (S6, 27/11/2026)
+- **Estado**: implementado (S6, 27/11/2026); el detalle como ventana modal fue reemplazado por la página propia del [ADR-034](ADR-034-paginas-de-detalle-y-ventanas.md)
 - **Fecha**: 2026-11
 - **Sprint**: S5
 
@@ -30,7 +30,7 @@ Se adopta como diseño final el prototipo de `docs/diseno/prototipo/` y el docum
 - **Cuenta:** inicio de sesión con credenciales, recuperación de contraseña, bloqueo tras 5
   intentos, «Mi cuenta» con cambio de contraseña, sesiones abiertas y segundo factor.
 - **Administración:** pestaña Sistema con estado de servicios, tareas programadas y recordatorios
-  (este último es propuesta: HU-40, versión posterior, prevé el aviso pero no su pantalla).
+  (este último es una propuesta de diseño, no una pantalla implementada).
 - **Móvil:** las listas del personal se apilan bajo 760 px; el portal conserva la barra inferior y
   suma Mis datos y Cambiar contraseña.
 

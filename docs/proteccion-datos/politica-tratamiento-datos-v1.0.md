@@ -1,8 +1,8 @@
 # Política de tratamiento de datos personales · v1.0
 
-> **Borrador para revisión de Oasis Seguros.** Redacción técnica preparada en HT-16 (S5); la
-> redacción jurídica final, los datos marcados «a completar» y los puntos «a validar por Oasis» los
-> define Oasis antes del 16/11/2026. HU-33 (S6) la publica en el portal y registra su aceptación.
+> **Publicada en v1.0.0 (S6); confirmación de Oasis pendiente (S7).** Redacción técnica preparada
+> en HT-16 (S5); HU-33 (S6) la publica en el portal y registra su aceptación. La redacción jurídica
+> final, los datos marcados «a completar» y los puntos «a validar por Oasis» los define Oasis.
 
 **Versión:** 1.0 · **Vigente desde:** a completar por Oasis
 
@@ -33,7 +33,7 @@ No usamos sus datos para publicidad ni los vendemos.
 
 - **Identificación y contacto:** tipo y número de identificación (cédula, RUC o pasaporte), nombres y
   apellidos o razón social, correo y teléfono.
-- **Seguros y pagos:** pólizas, cuotas, pagos, comprobantes y recibos.
+- **Seguros y pagos:** pólizas, cuotas, pagos y recibos.
 - **Cuenta:** correo, nombre, rol, contraseña (guardada solo como huella irreversible) y la versión y
   fecha en que aceptó esta política.
 - **Seguridad:** dirección IP, fecha y acción en la bitácora y en los registros técnicos.

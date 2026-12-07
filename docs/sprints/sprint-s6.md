@@ -76,15 +76,12 @@ Las decisiones D1–D25 del plan no se reabrieron. Además:
 1. **ADR-034 (nuevo).** El detalle de cliente, póliza, pago y recibo pasa a **página propia**; la
    ventana modal queda para acciones cortas, formularios y vistas rápidas; toda página de detalle
    lleva Migas y «Volver». Cambia la «ventana modal» del ADR-031, que sigue vigente en lo demás.
-2. **HU-30 adelantada.** `/indicadores` y `/mis-indicadores` entraron con el inicio de Claroscuro v2
-   (ADR-033) aunque HU-30 era del S8. Con la replanificación del 04/12/2026, HU-30 pasa a una
-   versión posterior: sus rutas quedan en la `v1.0.0`, pero la historia no se cierra contra sus
-   criterios. Es el desvío de alcance más relevante del sprint.
+2. **Panel de indicadores adelantado.** `/indicadores` y `/mis-indicadores` entraron con el inicio de Claroscuro v2
+   (ADR-033). Las rutas quedan en la versión desplegada; el alcance documental se actualizó el
+   06/12/2026 sin cambiar la evidencia del incremento del S6. Es el desvío de alcance más relevante del sprint.
 3. **Backlog v1.8, no v1.6.** La tabla de cambios ya estaba en 1.7, así que la edición autorizada
-   entró como 1.8: cinco historias nuevas de prioridad BAJA y sin sprint asignado (HU-54 dirección
-   del cliente, HU-55 cargo del usuario, HU-56 estado de servicios y tareas programadas, HU-57
-   búsqueda global de pólizas y recibos, HU-58 exportar listas). No se implementan; con la
-   replanificación del 04/12/2026 pasan a una versión posterior.
+   entró como 1.8 con cinco historias nuevas. No se implementaron en el S6; el alcance documental
+   vigente se actualizó después, sin alterar la evidencia del incremento.
 4. **Contraseña temporal por correo.** La contraseña se devuelve una sola vez en la respuesta y
    viaja en el correo `cuenta-creada`; sin correo, `correoEnviado: false` y la SPA avisa de
    entregarla por otro medio (D1).
@@ -150,25 +147,20 @@ Las 54 h son del backlog (D23). El trabajo de Claroscuro v2 no suma horas (D23 d
 
 ## 9. Deuda y fuera de alcance
 
-| Deuda                                                                               | Destino                         |
-| ----------------------------------------------------------------------------------- | ------------------------------- |
-| Sesiones abiertas y segundo factor (HU-52)                                          | Versión posterior               |
-| Recuperar contraseña por correo (HU-31) y bloqueo tras 5 intentos                   | S8                              |
-| El API exige 8 caracteres de contraseña; la interfaz, 12                            | S8 (HU-31)                      |
-| `enMora` en pólizas CANCELADA con cuotas vencidas                                   | S8                              |
-| `GET /pagos` del personal: índice compuesto `(poliza_id, estado)` si la tabla crece | Sin sprint                      |
-| `/mis-pagos/:id` y `/mis-recibos/:id` sin consumir en la SPA                        | Versión posterior (HU-30/HU-47) |
-| Chunk de la SPA por encima del umbral de aviso                                      | Sin sprint                      |
-| `LineaTiempoAnclaje` no se usa en la pestaña Anclaje (exige un recibo concreto)     | Versión posterior               |
-| Tres pruebas de formularios intermitentes bajo carga                                | Sin sprint                      |
-| Texto de la política v1.0 con «[a completar por Oasis]»                             | Autor/Oasis                     |
-| HU-54 a HU-58 del backlog v1.8                                                      | Versión posterior               |
-| Confirmación del Product Owner y aceptación en la revisión                          | Autor (pasa al S7)              |
+| Deuda                                                                     | Destino            |
+| ------------------------------------------------------------------------- | ------------------ |
+| Segundo factor y protección del personal (HU-52)                          | S8                 |
+| Recuperar contraseña por correo (HU-31) y bloqueo tras 5 intentos         | S8                 |
+| El API exige 8 caracteres de contraseña; la interfaz, 12                  | S8 (HU-31)         |
+| `enMora` en pólizas CANCELADA con cuotas vencidas                         | S8                 |
+| `GET /pagos` del personal: índice compuesto `(poliza_id, estado)` (HT-17) | S7                 |
+| Chunk de la SPA por encima del umbral de aviso (HT-18)                    | S7                 |
+| Tres pruebas de formularios intermitentes bajo carga (HT-19)              | S7                 |
+| Texto de la política v1.0 con «[a completar por Oasis]»                   | Autor/Oasis        |
+| Confirmación del Product Owner y aceptación en la revisión                | Autor (pasa al S7) |
 
-Fuera de alcance: pago en línea con PayPhone (HU-48 y HU-49, retirados) y, desde la replanificación
-del 04/12/2026, el PDF generado en el servidor (HU-41), los recordatorios de cuota (HU-40), la
-exportación de pagos (HU-21) y los catálogos administrables (HU-46), que pasan a una versión
-posterior.
+Fuera de alcance: pago en línea con PayPhone (HU-48 y HU-49, retirados). Los destinos de deuda que
+siguen vigentes se actualizaron en la replanificación documental del 06/12/2026.
 
 ## 10. Acciones del autor
 

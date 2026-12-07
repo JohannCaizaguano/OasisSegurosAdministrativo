@@ -2,7 +2,7 @@
 
 - **Estado**: aceptado
 - **Fecha**: 2026-10
-- **Sprint**: versión posterior (HU-52 salió del alcance en la replanificación del 04/12/2026)
+- **Sprint**: S8
 
 ## Contexto
 

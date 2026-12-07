@@ -154,7 +154,7 @@ bloqueos de edición y RN-01).
   - Escrituras condicionales en el repositorio de pólizas (`updateMany` con `estado: 'VIGENTE'` y,
     si viaja la prima, `pagos: { none: VALIDADO }`): una carrera responde 409 `POLIZA_MODIFICADA`
     en vez de aplicar un cambio sobre datos ya obsoletos.
-  - El `PATCH` valida ramo y aseguradora solo si cambian (un catálogo desactivado con HU-46 no
+  - El `PATCH` valida ramo y aseguradora solo si cambian (un catálogo desactivado no
     romperá la edición de otros campos).
   - `numeroDuplicado` vive una sola vez en `polizas/domain/errores.ts`; el caso de uso y el
     repositorio lo importan.
@@ -208,7 +208,6 @@ S4 como deuda de S3 y se ejecuta en su Etapa A, antes que cualquier pantalla nue
 | Búsqueda insensible a tildes (`unaccent`), con el comentario `ponytail:` correspondiente (D8) | —                   |
 | Ficha del cliente con pólizas y pagos y saldo pendiente                                       | S6 (HU-10, HU-15)   |
 | Registro, validación y rechazo de pagos desde la SPA (del módulo de pagos solo se tocó RN-01) | S4 (HU-16)          |
-| Administrar catálogos: `GET /ramos` es de solo lectura                                        | S9 (HU-46)          |
 | Importación desde archivo                                                                     | S6 (HU-34)          |
 | Firefox y WebKit en Playwright                                                                | S8 (HT-09)          |
 

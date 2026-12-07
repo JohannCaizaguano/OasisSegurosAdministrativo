@@ -277,8 +277,7 @@ docker compose -f compose.prod.yaml -f compose.monitoring.yaml \
   -f infra/evaluacion/compose.evaluacion.yaml up -d
 ```
 
-El plan del S7 (D15) mide en este mismo stack, antes de que Oasis cargue datos reales (S8): el piloto
-es el 05/12/2026, las diez repeticiones el 06 y el 07/12/2026 y el análisis el 08/12/2026. Si hubiera
+El plan del S7 (D15) mide en este mismo stack, antes de que Oasis cargue datos reales (después de la evaluación, en el S8). La nueva `v1.0.0` se etiqueta al terminar el código del S7 y se congela durante la medición. El piloto, las diez repeticiones y el análisis quedan por reprogramar hasta disponer del VPS. Si hubiera
 datos reales, la medición se haría en un stack aparte: los mismos archivos con `-p oasis-eval` y el
 exportador con `--proyecto oasis-eval`.
 

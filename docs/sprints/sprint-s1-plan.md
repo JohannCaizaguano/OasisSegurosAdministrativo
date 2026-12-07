@@ -1364,7 +1364,7 @@ Escribe la Etapa B del informe `docs/sprints/sprint-s1.md`, con la misma estruct
     - registrar el motivo de la anulación (S6);
     - verificar con la dirección guardada en cada recibo si algún día hay un segundo contrato
       (ADR-008);
-    - presupuesto de POL para las pruebas de carga de S9, porque cada recibo anclado cuesta
+    - presupuesto de POL para las pruebas de carga de S7, porque cada recibo anclado cuesta
       ≈ 0,003 POL;
     - ADR-007 (S4).
 12. Cómo verificar: los comandos de B9.1.

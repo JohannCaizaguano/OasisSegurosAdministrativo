@@ -1,6 +1,6 @@
 # Historias de usuario y Product Backlog — SRPP (Oasis Seguros)
 
-> Fuente de verdad del alcance funcional y documento de requisitos del SRPP. Versión 1.9 (04/12/2026), transcrita del documento .docx entregado a Oasis Seguros. La ERS se retiró: las reglas de negocio (RN-xx) y la equivalencia de los RF-xx y RNF-xx que aún se citan en el repositorio están en `REGLAS_NEGOCIO.md`.
+> Fuente de verdad del alcance funcional y documento de requisitos del SRPP. Versión 2.0 (06/12/2026), transcrita del documento .docx entregado a Oasis Seguros. La ERS se retiró: las reglas de negocio (RN-xx) y la equivalencia de los RF-xx y RNF-xx que aún se citan en el repositorio están en `REGLAS_NEGOCIO.md`.
 
 Sistema de Registro de Pagos de Primas (SRPP) — Scrum con sprints de dos semanas
 
@@ -10,7 +10,7 @@ Sistema de Registro de Pagos de Primas (SRPP) — Scrum con sprints de dos seman
 
 **Supervisión:** Ing. Diego Alejandro García Saraguro
 
-**Fecha:** 7 de septiembre de 2026
+**Fecha:** 6 de diciembre de 2026
 
 Documento elaborado en el marco del proyecto técnico de titulación de la Carrera de Software, Escuela Superior Politécnica de Chimborazo.
 
@@ -20,26 +20,27 @@ Documento elaborado en el marco del proyecto técnico de titulación de la Carre
 | --- | --- | --- | --- |
 | 1.0 | 07/09/2026 | Versión inicial: épicas, historias de usuario, estimaciones y asignación a 18 sprints semanales | J. Caizaguano |
 | 1.1 | 06/10/2026 | Usuarios limitados al personal de Oasis Seguros y a sus clientes, con inicio de sesión (HU-28 sin acceso público); nuevas historias HU-48 Pagar cuota en línea y HU-49 Consultar transacciones de pago en línea; reasignación de S12, S13 y S18 | J. Caizaguano |
-| 1.2 | 09/10/2026 | Ajustes por la reunión con Oasis Seguros del 07/10/2026: se retiran HU-48 y HU-49 (pago en línea con PayPhone), porque las primas las cobran las aseguradoras por débito bancario; nuevas historias HU-50 Registrar pagos notificados por la aseguradora y HU-51 Registrar cobertura y condiciones de la póliza; HU-34 sube a ALTA y HU-17 baja a BAJA; nueva sección 1.2 Contexto del negocio; reasignación de S10, S12 y S13 | J. Caizaguano |
-| 1.3 | 10/10/2026 | Nueva historia técnica HT-13 Implementación del sistema de diseño de la interfaz (25 h, S6), tras elegir Oasis Seguros una de las tres propuestas de diseño; los sprints S6 a S16 avanzan una semana y ocupan la reserva del S17; HT-09 pasa a S16, HT-10 a S17 y HU-21 a S14; HU-30 queda para una versión posterior | J. Caizaguano |
-| 1.4 | 10/10/2026 | Seguridad del producto según OWASP Top 10:2025, OWASP ASVS 5.0 (nivel 2) y la LOPDP: nuevas HT-14, HT-15, HT-16, HU-52 y HU-53; criterios de seguridad en HU-17, HU-21, HU-29, HU-34, HT-05, HT-06, HT-07 y HT-08; capacidad de 28 h por semana desde el S7, también en las semanas con feriado y replanificación de S7 a S18; HU-30 vuelve al plan en S16; 67 elementos y 436 horas, todas planificadas | J. Caizaguano |
+| 1.2 | 09/10/2026 | Ajustes por la reunión con Oasis Seguros del 07/10/2026: se retiran HU-48 y HU-49 (pago en línea con PayPhone), porque las primas las cobran las aseguradoras por débito bancario; nuevas historias HU-50 Registrar pagos notificados por la aseguradora y HU-51 Registrar cobertura y condiciones de la póliza; HU-34 sube a ALTA y una historia de pagos baja de prioridad; nueva sección 1.2 Contexto del negocio; reasignación de S10, S12 y S13 | J. Caizaguano |
+| 1.3 | 10/10/2026 | Nueva historia técnica HT-13 Implementación del sistema de diseño de la interfaz (25 h, S6), tras elegir Oasis Seguros una de las tres propuestas de diseño; los sprints S6 a S16 avanzan una semana y ocupan la reserva del S17; HT-09 pasa a S16, HT-10 a S17 y otra historia de pagos a S14 | J. Caizaguano |
+| 1.4 | 10/10/2026 | Seguridad del producto según OWASP Top 10:2025, OWASP ASVS 5.0 (nivel 2) y la LOPDP: nuevas HT-14, HT-15, HT-16, HU-52 y HU-53; criterios de seguridad en historias de acceso, clientes, pólizas, pagos y plataforma; capacidad de 28 h por semana desde el S7, también en las semanas con feriado; 67 elementos y 436 horas, todas planificadas entonces | J. Caizaguano |
 | 1.5 | 23/10/2026 | Sprints de dos semanas: las 18 semanas se agrupan en 9 sprints (S1 a S9), cada uno con las historias de dos sprints semanales anteriores; capacidad de 50 h por sprint de S1 a S3 y 56 h desde S4; sin cambios en historias ni horas | J. Caizaguano |
 | 1.6 | 23/10/2026 | HT-10 alineada con la operacionalización del trabajo de titulación: escenarios E1 (5 usuarios virtuales) y E2 (20) sobre OP1 a OP4 y OP6, ocho medidas de ISO/IEC 25023:2016 (PTb-1-G a PTb-5-G y PRu-1-G a PRu-3-G), puntaje ponderado e hipótesis; requisitos RNF-01 a RNF-06 y RNF-44 (ERS v1.8); sin cambios en horas ni sprints | J. Caizaguano |
 | 1.7 | 24/11/2026 | Alineación con el trabajo de titulación: el Product Backlog y las historias de usuario pasan a ser el documento de requisitos y se retira la ERS (se elimina la columna Requisitos); Product Owner confirmado (José Khipo); definición de terminado con la verificación de tipos y las condiciones del contrato; HT-10 con las operaciones OP1 a OP6, los escenarios EC-xx y la hipótesis en E2; avance al cierre del S5 | J. Caizaguano |
-| 1.8 | 02/12/2026 | Cinco historias nuevas de prioridad BAJA para la replanificación, aprobadas al cerrar el S6: HU-54 dirección del cliente (EP-02), HU-55 cargo del usuario del personal (EP-01), HU-56 estado de los servicios y tareas programadas (EP-07), HU-57 búsqueda global de pólizas y recibos (EP-03) y HU-58 exportación de las listas de clientes, pólizas y cartera (EP-09); 72 elementos y 458 horas, ninguna de ellas con sprint asignado; el S6 cierra con la implementación del diseño final de la interfaz (HT-13) | J. Caizaguano |
-| 1.9 | 04/12/2026 | Replanificación de 9 a 8 sprints, con el Product Owner: el S7 pasa a «Liberación y evaluación» (HT-05, HT-06, HT-07 y HT-10) y el S8 a «Pagos notificados, aceptación y entrega» (HU-50, HU-31, HT-09, HT-08 y HT-11); se retira el S9 y el proyecto cierra el 23/12/2026; HU-17, HU-21, HU-30, HU-40, HU-46 y HU-47 (BAJA) y HU-41, HU-43, HU-44 y HU-52 (MEDIA, aceptadas por el Product Owner) pasan a una versión posterior, junto con HU-54 a HU-58; se planifican 57 elementos y 384 horas, con 430 horas de capacidad y 46 de holgura | J. Caizaguano |
+| 1.8 | 02/12/2026 | Cinco historias nuevas de prioridad BAJA aprobadas al cerrar el S6 y sin sprint asignado; el S6 cierra con la implementación del diseño final de la interfaz (HT-13) | J. Caizaguano |
+| 1.9 | 04/12/2026 | Replanificación de 9 a 8 sprints al cierre del S6: S7 «Liberación y evaluación» y S8 «Pagos notificados, aceptación y entrega»; se retira el S9 y el proyecto cierra el 23/12/2026; se planifican 57 elementos y 384 horas, con 430 horas de capacidad y 46 de holgura | J. Caizaguano |
+| 2.0 | 06/12/2026 | Replanificación documental posterior a la auditoría funcional: se retiran catorce historias del alcance vigente y se incorporan diez historias nuevas; HU-52 pasa al S8; el S7 queda con 12 elementos y 56 horas y el S8 con 8 elementos y 56 horas; el backlog oficial queda en 68 elementos y 405 horas, con 25 horas de holgura; la liberación y la evaluación quedan pendientes de disponibilidad del VPS | J. Caizaguano |
 
 ## 1. INTRODUCCIÓN
 
-El Product Backlog del SRPP contiene 72 elementos con un total de 458 horas estimadas. Esta entrega planifica 57 elementos y 384 horas en 8 sprints (el alcance original era de 67 elementos y 436 horas); los otros 15 elementos y 74 horas quedan para una versión posterior.
+El Product Backlog del SRPP contiene 68 elementos: 49 historias de usuario y 19 historias técnicas, con un total de 405 horas estimadas. Esta entrega planifica los 68 elementos en 8 sprints; no quedan historias sin sprint.
 
 - **Periodo: 8 sprints de dos semanas, del 7 de septiembre de 2026 al 23 de diciembre de 2026 (cierre del proyecto).**
 - **Capacidad: 50 horas por sprint de S1 a S3 y 56 horas desde S4 (25 y 28 horas por semana), también en las semanas con feriado (430 horas en total).**
-- **Holgura: 46 horas libres distribuidas en los sprints; las correcciones posteriores a las pruebas de aceptación (S8) se absorben en la holgura del propio S8.**
+- **Holgura: 25 horas libres acumuladas en S1–S6. S7 y S8 usan toda su capacidad; las incidencias de la aceptación requieren una nueva decisión de alcance y estimación.**
 
 Al trabajar con Scrum, este Product Backlog y sus historias de usuario son el documento de requisitos del SRPP; no se mantiene una especificación de requisitos aparte. Los requisitos no funcionales se expresan como escenarios de calidad (EC-xx) del Documento de Arquitectura.
 
-Avance al 4 de diciembre de 2026: los sprints S1 a S6 están cerrados (293 horas) y el S7 está en curso. Quedan 91 horas por entregar en el S7 y el S8, más las acciones del autor que los sprints S4 y S6 dejaron pendientes (HT-15.1 y la aceptación del Product Owner del S6, entre otras), que pasan al S7.
+Avance al 6 de diciembre de 2026: los sprints S1 a S6 están cerrados (48 elementos y 293 horas planificadas; 47 elementos y 290 horas terminadas) y el S7 está en curso. Quedan 21 elementos y 115 horas por completar: 12 elementos y 56 horas en el S7, 8 elementos y 56 horas en el S8, y HT-15 con 3 horas pendientes. Las acciones del autor y la evaluación que dependen del VPS quedan pendientes de su disponibilidad.
 
 ### 1.1. Roles del equipo Scrum
 
@@ -109,16 +110,16 @@ Las historias se agrupan en 9 épicas.
 
 | ID | Épica | Alcance | Historias | Horas |
 | --- | --- | --- | --- | --- |
-| EP-01 | Acceso y seguridad | Autenticación, roles y cuentas | 11 | 45 |
-| EP-02 | Gestión de clientes | Registro y consulta de clientes | 7 | 35 |
-| EP-03 | Pólizas, cuotas y cartera | Pólizas, cobertura, plan de cuotas, vencimientos y catálogos | 13 | 56 |
-| EP-04 | Gestión de pagos | Registro (individual o desde la notificación de la aseguradora), validación y consulta de pagos de primas | 8 | 48 |
-| EP-05 | Recibos y blockchain | Emisión, anclaje, anulación y estado de recibos | 10 | 70 |
-| EP-06 | Portal del cliente y verificación | Autoservicio del cliente y verificación de recibos con sesión | 4 | 28 |
-| EP-07 | Plataforma e infraestructura | Monorepo, bases técnicas, sistema de diseño, contenedores y despliegue | 11 | 110 |
-| EP-08 | Evaluación y entrega | Pruebas de aceptación, rendimiento, capacitación y entrega | 4 | 44 |
-| EP-09 | Reportes y auditoría | Reportes de conciliación, cartera vencida y bitácora | 4 | 22 |
-|  | Total |  | 72 | 458 |
+| EP-01 | Acceso y seguridad | Autenticación, roles y cuentas | 12 | 49 |
+| EP-02 | Gestión de clientes | Registro y consulta de clientes | 6 | 32 |
+| EP-03 | Pólizas, cuotas y cartera | Pólizas, cobertura, plan de cuotas, vencimientos y catálogos | 14 | 58 |
+| EP-04 | Gestión de pagos | Registro (individual o desde la notificación de la aseguradora), validación y consulta de pagos de primas | 7 | 37 |
+| EP-05 | Recibos y blockchain | Emisión, anclaje, anulación y estado de recibos | 9 | 65 |
+| EP-06 | Portal del cliente y verificación | Autoservicio del cliente y verificación de recibos con sesión | 2 | 19 |
+| EP-07 | Plataforma e infraestructura | Monorepo, bases técnicas, sistema de diseño, contenedores y despliegue | 13 | 98 |
+| EP-08 | Evaluación y entrega | Pruebas de aceptación, rendimiento, capacitación y entrega | 4 | 41 |
+| EP-09 | Reportes y auditoría | Bitácora de auditoría | 1 | 6 |
+|  | Total |  | 68 | 405 |
 
 ## 4. PRODUCT BACKLOG
 
@@ -176,30 +177,26 @@ Product Backlog ordenado por sprint.
 | HU-27 | Anular recibo | EP-05 | MEDIA | 8 | HU-23 | S6 |
 | HU-29 | Consultar mis pólizas y pagos | EP-06 | ALTA | 9 | HU-05, HU-24 | S6 |
 | HU-39 | Notificar al cliente la validación o el rechazo del pago | EP-04 | MEDIA | 3 | HT-12, HU-18, HU-19 | S6 |
-| HT-05 | Contenerización con Docker | EP-07 | ALTA | 13 | HU-23 | S7 |
-| HT-06 | Despliegue en VPS con CI/CD | EP-07 | ALTA | 13 | HT-05 | S7 |
-| HT-07 | Instrumentación y monitoreo | EP-08 | ALTA | 8 | HT-06 | S7 |
+| HT-05 | Contenerización con Docker | EP-07 | ALTA | 8 | HU-23 | S7 |
+| HT-06 | Despliegue en VPS con CI/CD | EP-07 | ALTA | 8 | HT-05 | S7 |
+| HT-07 | Instrumentación y monitoreo | EP-08 | ALTA | 5 | HT-06 | S7 |
 | HT-10 | Evaluación de la eficiencia de desempeño | EP-08 | ALTA | 14 | HT-07 | S7 |
-| HU-50 | Registrar pagos notificados por la aseguradora | EP-04 | ALTA | 8 | HU-16, HU-18, HU-34 | S8 |
+| HT-17 | Índice compuesto para el listado de pagos | EP-07 | BAJA | 1 | HU-20 | S7 |
+| HT-18 | División del paquete de la aplicación web por rutas | EP-07 | BAJA | 1 | HT-04 | S7 |
+| HT-19 | Estabilización de las pruebas intermitentes | EP-07 | MEDIA | 2 | HT-01 | S7 |
+| HU-60 | Gestionar las cuentas de los clientes | EP-01 | ALTA | 4 | HU-05 | S7 |
+| HU-65 | Numerar las pólizas automáticamente | EP-03 | ALTA | 3 | HU-12 | S7 |
+| HU-66 | Vencer las pólizas automáticamente | EP-03 | ALTA | 3 | HU-13 | S7 |
+| HU-67 | Ver las pólizas por vencer | EP-03 | ALTA | 3 | HU-14 | S7 |
+| HU-68 | Renovar una póliza | EP-03 | ALTA | 6 | HU-65, HU-66 | S8 |
+| HU-71 | Validar pagos en lote | EP-04 | ALTA | 4 | HU-18 | S7 |
+| HU-50 | Registrar pagos notificados por la aseguradora | EP-04 | ALTA | 8 | HU-16, HU-18, HU-34, HU-65 | S8 |
 | HU-31 | Recuperar contraseña por correo | EP-01 | MEDIA | 4 | HT-12 | S8 |
 | HT-09 | Pruebas de aceptación con Oasis Seguros | EP-08 | ALTA | 12 | HT-06 | S8 |
 | HT-08 | Endurecimiento de seguridad | EP-07 | ALTA | 9 | HT-06 | S8 |
 | HT-11 | Capacitación y entrega del sistema | EP-08 | ALTA | 10 | HT-09 | S8 |
-| HU-17 | Reportar pago con comprobante | EP-04 | BAJA | 11 | HU-16, HU-03 | Versión posterior |
-| HU-21 | Exportar pagos a CSV | EP-04 | BAJA | 4 | HU-20 | Versión posterior |
-| HU-30 | Panel de indicadores | EP-06 | BAJA | 6 | HU-20, HU-24 | Versión posterior |
-| HU-40 | Recordatorio de vencimiento de cuota | EP-03 | BAJA | 3 | HT-12, HU-37 | Versión posterior |
-| HU-46 | Administrar catálogos | EP-03 | BAJA | 4 | HU-03 | Versión posterior |
-| HU-47 | Actualizar datos de contacto | EP-06 | BAJA | 3 | HU-29 | Versión posterior |
-| HU-41 | Descargar recibo en PDF | EP-05 | MEDIA | 5 | HU-25 | Versión posterior |
-| HU-43 | Reporte de conciliación por aseguradora | EP-09 | MEDIA | 6 | HU-20 | Versión posterior |
-| HU-44 | Reporte de cartera vencida | EP-09 | MEDIA | 5 | HU-38 | Versión posterior |
-| HU-52 | Proteger las cuentas del personal | EP-01 | MEDIA | 5 | HU-04, HT-12 | Versión posterior |
-| HU-54 | Registrar la dirección del cliente | EP-02 | BAJA | 3 | HU-07 | Versión posterior |
-| HU-55 | Registrar el cargo del usuario del personal | EP-01 | BAJA | 2 | HU-04 | Versión posterior |
-| HU-56 | Consultar el estado de los servicios y las tareas programadas | EP-07 | BAJA | 6 | HT-07, HU-37, HU-42 | Versión posterior |
-| HU-57 | Buscar pólizas y recibos desde el buscador global | EP-03 | BAJA | 6 | HU-09, HU-14, HU-20 | Versión posterior |
-| HU-58 | Exportar las listas de clientes, pólizas y cartera | EP-09 | BAJA | 5 | HU-09, HU-14, HU-38, HU-21 | Versión posterior |
+| HU-52 | Proteger las cuentas del personal | EP-01 | MEDIA | 5 | HU-04, HT-12 | S8 |
+| HU-62 | Registrar el último ingreso de cada cuenta | EP-01 | MEDIA | 2 | HU-01 | S8 |
 
 ## 5. HISTORIAS DE USUARIO
 
@@ -323,16 +320,29 @@ Historias agrupadas por épica.
   - El inicio de sesión del ADMIN exige el código TOTP y respeta el límite de intentos
   - El usuario recibe un correo cuando cambian su contraseña, su rol o su segundo factor
 
-#### HU-55 — Registrar el cargo del usuario del personal
 
-- **Descripción:** Como administrador, quiero registrar el cargo de cada usuario del personal, para que la cuenta y la bitácora digan qué función cumple.
-- **Estimación:** 2 horas
-- **Prioridad:** BAJA
-- **Depende de:** HU-04
+#### HU-60 — Gestionar las cuentas de los clientes
+
+- **Descripción:** Como administrador, quiero ver y gestionar las cuentas de acceso de los clientes, para resolver sus problemas de ingreso sin tocar la base de datos.
+- **Estimación:** 4 horas
+- **Prioridad:** ALTA
+- **Depende de:** HU-05
 - **Criterios de aceptación:**
-  - El alta y la edición de usuarios del personal aceptan un cargo de hasta 60 caracteres, opcional
-  - El cargo se muestra en «Mi cuenta» y en la cabecera del personal, y sin cargo la interfaz no deja el espacio vacío
-  - El correo de bienvenida de HT-12 saluda con el nombre y el cargo cuando existe
+  - Una lista paginada muestra las cuentas CLIENTE con cliente, correo y estado, con búsqueda
+  - El administrador restablece la contraseña de un cliente: se genera una temporal, se cierran sus sesiones y se encola el correo
+  - El administrador desactiva o reactiva solo la cuenta, sin desactivar al cliente, y la desactivación cierra sus sesiones
+  - Cada acción queda en la bitácora
+
+#### HU-62 — Registrar el último ingreso de cada cuenta
+
+- **Descripción:** Como administrador, quiero ver la fecha del último ingreso de cada cuenta, para detectar cuentas abandonadas y desactivarlas.
+- **Estimación:** 2 horas
+- **Prioridad:** MEDIA
+- **Depende de:** HU-01
+- **Criterios de aceptación:**
+  - Cada inicio de sesión correcto guarda la fecha y hora del ingreso
+  - Las listas de usuarios del personal y de cuentas de clientes muestran el último ingreso, o «Nunca»
+  - Las listas se pueden ordenar por último ingreso
 
 ### EP-02 Gestión de clientes
 
@@ -392,7 +402,7 @@ Historias agrupadas por épica.
   - Cada fila se valida con las mismas reglas del registro manual
   - Se muestra una vista previa con las filas válidas y los errores por fila antes de confirmar
   - Solo se importan las filas válidas y se genera un resumen del resultado
-  - La plantilla de pólizas incluye la cobertura contratada y las condiciones (HU-51)
+  - La plantilla de pólizas incluye la cobertura contratada y las condiciones (HU-51), pero no el número: el sistema lo asigna a cada fila válida (HU-65)
   - El archivo se limita a 5 MB y 5 000 filas y se procesa con SheetJS 0.20.3 instalado desde su CDN oficial, porque la versión del registro npm tiene vulnerabilidades conocidas
 
 #### HU-53 — Atender solicitudes del titular de datos
@@ -406,18 +416,6 @@ Historias agrupadas por épica.
   - El acceso genera un archivo con los datos personales del cliente y sus pólizas, pagos y recibos
   - La eliminación anonimiza los datos personales y borra el contenido y la sal de los recibos sin borrar registros (RN-09), de modo que el hash en la cadena ya no se vincula con el titular
   - Cada solicitud y su resolución quedan en la bitácora
-
-#### HU-54 — Registrar la dirección del cliente
-
-- **Descripción:** Como operador, quiero registrar la dirección del cliente junto a sus datos de contacto, para enviarle la documentación y ubicarlo cuando lo necesite.
-- **Estimación:** 3 horas
-- **Prioridad:** BAJA
-- **Depende de:** HU-07
-- **Criterios de aceptación:**
-  - El alta y la edición del cliente tienen un campo de dirección, opcional y con su ayuda, y la ficha lo muestra
-  - La dirección viaja en las respuestas del API y en la plantilla de importación de clientes (HU-34)
-  - La anonimización de HU-53 borra la dirección junto con los demás datos personales
-  - La migración agrega la columna conservando los clientes existentes
 
 ### EP-03 Pólizas, cuotas y cartera
 
@@ -440,7 +438,7 @@ Historias agrupadas por épica.
 - **Prioridad:** ALTA
 - **Depende de:** HU-07, HU-11
 - **Criterios de aceptación:**
-  - Se registran número único, cliente, aseguradora, ramo, prima total y vigencia
+  - El sistema asigna un número único con el formato POL-AAAA-NNNNN (HU-65); también se registran cliente, aseguradora, ramo, prima total y vigencia
   - La fecha de fin es posterior a la de inicio
   - La prima es mayor que cero y tiene dos decimales (RN-10)
   - La póliza se crea en estado VIGENTE
@@ -455,6 +453,7 @@ Historias agrupadas por épica.
   - El estado puede cambiar a VENCIDA o CANCELADA con confirmación
   - Una póliza no vigente no admite nuevos pagos (RN-01)
   - La prima no se puede editar si la póliza tiene pagos validados
+  - El número asignado por el sistema no se puede editar (HU-65)
 
 #### HU-14 — Listar pólizas
 
@@ -524,28 +523,6 @@ Historias agrupadas por épica.
   - Se filtra por cliente, aseguradora y rango de fechas
   - Cada fila muestra cliente, póliza, cuota, valor, fecha de vencimiento y días de atraso
 
-#### HU-40 — Recordatorio de vencimiento de cuota
-
-- **Descripción:** Como cliente, quiero recibir un recordatorio antes del vencimiento de mi cuota, para pagar a tiempo.
-- **Estimación:** 3 horas
-- **Prioridad:** BAJA
-- **Depende de:** HT-12, HU-37
-- **Criterios de aceptación:**
-  - Se envía un correo 5 días antes del vencimiento de cada cuota pendiente
-  - El correo indica póliza, número de cuota, valor y fecha de vencimiento
-  - No se envía recordatorio de una cuota ya pagada
-
-#### HU-46 — Administrar catálogos
-
-- **Descripción:** Como administrador, quiero administrar los catálogos de ramos de seguro y métodos de pago, para mantener actualizadas las opciones del sistema.
-- **Estimación:** 4 horas
-- **Prioridad:** BAJA
-- **Depende de:** HU-03
-- **Criterios de aceptación:**
-  - Se crean, editan y desactivan ramos de seguro
-  - Se crean, editan y desactivan métodos de pago
-  - Un elemento en uso no se elimina, solo se desactiva
-
 #### HU-51 — Registrar cobertura y condiciones de la póliza
 
 - **Descripción:** Como operador, quiero registrar la cobertura contratada y las condiciones de cada póliza, para responder las consultas del cliente sin buscar el documento de la aseguradora.
@@ -558,17 +535,53 @@ Historias agrupadas por épica.
   - El detalle de la póliza muestra la cobertura, las condiciones y la vigencia
   - El catálogo inicial de ramos corresponde a los de Oasis Seguros: Vida, Asistencia médica, Vehículos, Equipos electrónicos, Aéreo (drones) y Equipos y maquinaria; los ramos que no comercializa se desactivan
 
-#### HU-57 — Buscar pólizas y recibos desde el buscador global
 
-- **Descripción:** Como operador, quiero buscar pólizas y recibos desde el buscador de la cabecera, para llegar a su detalle sin pasar por la lista.
-- **Estimación:** 6 horas
-- **Prioridad:** BAJA
-- **Depende de:** HU-09, HU-14, HU-20
+#### HU-65 — Numerar las pólizas automáticamente
+
+- **Descripción:** Como operador, quiero que el sistema asigne el número de cada póliza, para no escribirlo ni equivocarme y que nunca se repita.
+- **Estimación:** 3 horas
+- **Prioridad:** ALTA
+- **Depende de:** HU-12
 - **Criterios de aceptación:**
-  - El buscador global devuelve clientes, pólizas y recibos, cada grupo identificado y con la ruta a su página de detalle
-  - La búsqueda de pólizas y recibos es por número y por identificación del cliente, sin tildes y sin distinguir mayúsculas
-  - Respeta el rol: el ADMIN y el OPERADOR ven todo y el CLIENTE solo lo suyo (RN-07)
-  - Con el campo vacío, la lista sigue ofreciendo los accesos rápidos
+  - Al crear una póliza el sistema asigna un número secuencial con el formato POL-AAAA-NNNNN, sin huecos por carreras
+  - El número no se puede editar en el formulario ni en el API
+  - La importación de pólizas (HU-34) ya no recibe el número: lo asigna el sistema a cada fila
+  - La carga de pagos notificados (HU-50) identifica la póliza por aseguradora, identificación del cliente y ramo, no por número
+  - Las pólizas existentes conservan su número
+
+#### HU-66 — Vencer las pólizas automáticamente
+
+- **Descripción:** Como operador, quiero que una póliza pase a VENCIDA al terminar su vigencia, para que la cartera y el panel no cuenten pólizas terminadas.
+- **Estimación:** 3 horas
+- **Prioridad:** ALTA
+- **Depende de:** HU-13
+- **Criterios de aceptación:**
+  - Una tarea diaria del worker (zona horaria de Guayaquil) marca VENCIDA toda póliza VIGENTE con fecha de fin anterior a hoy, de forma idempotente
+  - No se registran ni validan pagos de una póliza cuya fecha de fin ya pasó, aunque la tarea no haya corrido (RN-01)
+  - El cambio queda en la bitácora como CAMBIAR_ESTADO del sistema
+
+#### HU-67 — Ver las pólizas por vencer
+
+- **Descripción:** Como operador, quiero ver las pólizas que vencen en los próximos 30 o 60 días, para gestionar su renovación a tiempo.
+- **Estimación:** 3 horas
+- **Prioridad:** ALTA
+- **Depende de:** HU-14
+- **Criterios de aceptación:**
+  - La lista de pólizas filtra por vencimiento en 30 días, 60 días o un rango de fechas
+  - El panel del personal muestra cuántas pólizas vencen en 30 días y enlaza a esa lista
+  - Cada fila muestra los días que faltan para el vencimiento
+
+#### HU-68 — Renovar una póliza
+
+- **Descripción:** Como operador, quiero renovar una póliza a partir de la anterior, para no volver a escribir el cliente, la aseguradora, el ramo y la cobertura.
+- **Estimación:** 6 horas
+- **Prioridad:** ALTA
+- **Depende de:** HU-65, HU-66
+- **Criterios de aceptación:**
+  - «Renovar» está disponible en pólizas VIGENTE por vencer o VENCIDA
+  - El formulario se abre con los datos de la póliza anterior y la nueva vigencia propuesta a continuación de la anterior
+  - La póliza nueva recibe su número, nace VIGENTE con su plan de cuotas y guarda el enlace a la póliza que renueva
+  - El detalle de ambas pólizas muestra el enlace a la anterior y a la renovación
 
 ### EP-04 Gestión de pagos
 
@@ -585,23 +598,9 @@ Historias agrupadas por épica.
   - El pago se guarda en estado REGISTRADO
   - Se registra qué usuario creó el pago
 
-#### HU-17 — Reportar pago con comprobante
-
-- **Descripción:** Como cliente, quiero reportar con su comprobante un pago que hice por un medio distinto del débito bancario, para que el bróker lo valide sin que tenga que enviarlo por otros medios.
-- **Estimación:** 11 horas
-- **Prioridad:** BAJA
-- **Depende de:** HU-16, HU-03
-- **Criterios de aceptación:**
-  - El cliente solo puede elegir sus propias pólizas vigentes (RN-07)
-  - Se aceptan archivos PDF, JPG o PNG de hasta 5 MB
-  - El pago queda REGISTRADO hasta que el personal lo valide (RN-08)
-  - El personal ve el comprobante al revisar el pago
-  - El comprobante se valida por su contenido (FileTypeValidator de NestJS, que lee los números mágicos), se guarda con un nombre aleatorio fuera de la carpeta pública y se entrega como descarga con X-Content-Type-Options: nosniff solo al personal y al cliente dueño
-  - Las imágenes se reprocesan con sharp para eliminar los metadatos, incluida la ubicación GPS
-
 #### HU-18 — Validar pago
 
-- **Descripción:** Como operador, quiero validar un pago registrado, para confirmarlo frente a la notificación de cobro de la aseguradora o, si el pago no fue por débito bancario, frente al comprobante.
+- **Descripción:** Como operador, quiero validar un pago registrado, para confirmarlo frente a la notificación de cobro de la aseguradora.
 - **Estimación:** 5 horas
 - **Prioridad:** ALTA
 - **Depende de:** HU-16
@@ -634,17 +633,6 @@ Historias agrupadas por épica.
   - Los pagos por validar aparecen primero
   - El listado está paginado y muestra el total del filtro
 
-#### HU-21 — Exportar pagos a CSV
-
-- **Descripción:** Como operador, quiero exportar el listado de pagos a CSV, para compartirlo con las aseguradoras o analizarlo en una hoja de cálculo.
-- **Estimación:** 4 horas
-- **Prioridad:** BAJA
-- **Depende de:** HU-20
-- **Criterios de aceptación:**
-  - La exportación respeta los filtros aplicados
-  - El archivo usa UTF-8 y se abre correctamente en Excel
-  - Las celdas que empiezan con =, +, -, @, tabulación o retorno de carro se neutralizan para evitar la inyección de fórmulas en Excel
-
 #### HU-39 — Notificar al cliente la validación o el rechazo del pago
 
 - **Descripción:** Como cliente, quiero recibir un correo cuando mi pago sea validado o rechazado, para conocer su estado sin ingresar al sistema.
@@ -661,14 +649,27 @@ Historias agrupadas por épica.
 - **Descripción:** Como operador, quiero cargar el archivo con los pagos que notifica cada aseguradora, para registrar de una vez los cobros por débito bancario sin digitarlos uno por uno.
 - **Estimación:** 8 horas
 - **Prioridad:** ALTA
-- **Depende de:** HU-16, HU-18, HU-34
+- **Depende de:** HU-16, HU-18, HU-34, HU-65
 - **Criterios de aceptación:**
-  - Se elige la aseguradora y se carga un archivo Excel (.xlsx) o CSV con número de póliza, fecha de cobro, monto y referencia, según una plantilla descargable
-  - Cada fila se valida con las reglas del registro manual (RN-01, RN-02) y la póliza debe pertenecer a la aseguradora elegida (RN-23)
+  - Se elige la aseguradora y se carga un archivo Excel (.xlsx) o CSV con identificación del cliente, ramo, fecha de cobro, monto y referencia, según una plantilla descargable
+  - Cada fila se valida con las reglas del registro manual (RN-01, RN-02) y la póliza se identifica por aseguradora, identificación del cliente y ramo; si hay varias coincidencias, el operador elige cuál corresponde antes de confirmar (RN-23)
   - Una referencia ya registrada para la misma póliza se rechaza y no duplica el pago (RN-22)
   - Se muestra una vista previa con las filas válidas y los errores por fila antes de confirmar
   - Los pagos se registran en estado REGISTRADO con el método Débito bancario y quedan listos para validarse, de uno en uno o todos los de la carga con una sola confirmación
   - Se genera un resumen del resultado y la carga queda en la bitácora de auditoría
+
+
+#### HU-71 — Validar pagos en lote
+
+- **Descripción:** Como operador, quiero seleccionar varios pagos registrados y validarlos de una vez, para no repetir la misma acción decenas de veces tras una notificación de la aseguradora.
+- **Estimación:** 4 horas
+- **Prioridad:** ALTA
+- **Depende de:** HU-18
+- **Criterios de aceptación:**
+  - La lista de pagos permite seleccionar pagos REGISTRADO, de uno en uno o todos los de la página
+  - Una confirmación muestra la cantidad y el total antes de validar
+  - Cada pago se valida con las mismas reglas que uno solo (RN-01 y RN-02) y emite su recibo
+  - El resultado indica cuántos se validaron y cuáles fallaron, con el motivo de cada uno
 
 ### EP-05 Recibos y blockchain
 
@@ -760,17 +761,6 @@ Historias agrupadas por épica.
   - El recibo pasa a ANULADO y no se elimina (RN-05)
   - La verificación del recibo muestra el resultado Anulado
 
-#### HU-41 — Descargar recibo en PDF
-
-- **Descripción:** Como cliente, quiero descargar mi recibo en PDF, para guardarlo o enviarlo a quien lo requiera.
-- **Estimación:** 5 horas
-- **Prioridad:** MEDIA
-- **Depende de:** HU-25
-- **Criterios de aceptación:**
-  - El PDF contiene los datos del recibo, el código y el QR de verificación
-  - El PDF usa la identidad visual de Oasis Seguros
-  - El cliente solo descarga sus propios recibos
-
 #### HU-42 — Monitorear el saldo de la cuenta operadora
 
 - **Descripción:** Como administrador, quiero ver el saldo de POL de la cuenta operadora y recibir una alerta cuando sea bajo, para evitar que se detenga el anclaje de recibos.
@@ -821,27 +811,6 @@ Historias agrupadas por épica.
   - El cliente accede a sus recibos imprimibles
   - Se muestra el saldo pendiente de cada póliza
   - Las pruebas e2e comprueban que un cliente que cambia el identificador en la URL no accede a pólizas, pagos ni recibos de otro cliente (respuesta 404)
-
-#### HU-30 — Panel de indicadores
-
-- **Descripción:** Como administrador, quiero un panel con los indicadores principales, para conocer de un vistazo la situación de los pagos.
-- **Estimación:** 6 horas
-- **Prioridad:** BAJA
-- **Depende de:** HU-20, HU-24
-- **Criterios de aceptación:**
-  - El panel muestra pagos por validar, pagos validados del mes y recibos anclados y fallidos
-  - Cada indicador enlaza al listado filtrado correspondiente
-
-#### HU-47 — Actualizar datos de contacto
-
-- **Descripción:** Como cliente, quiero actualizar mi correo y teléfono de contacto, para recibir las notificaciones en el medio correcto.
-- **Estimación:** 3 horas
-- **Prioridad:** BAJA
-- **Depende de:** HU-29
-- **Criterios de aceptación:**
-  - El cliente edita su correo y teléfono desde el portal
-  - El formato del correo y del teléfono se valida
-  - El cambio queda registrado en la bitácora
 
 ### EP-07 Plataforma e infraestructura
 
@@ -927,7 +896,7 @@ Historias agrupadas por épica.
 #### HT-05 — Contenerización con Docker
 
 - **Descripción:** Como desarrollador, quiero el sistema empaquetado en imágenes Docker con entornos de desarrollo y producción, para desplegarlo de forma reproducible.
-- **Estimación:** 13 horas
+- **Estimación:** 8 horas
 - **Prioridad:** ALTA
 - **Depende de:** HU-23
 - **Criterios de aceptación:**
@@ -943,7 +912,7 @@ Historias agrupadas por épica.
 #### HT-06 — Despliegue en VPS con CI/CD
 
 - **Descripción:** Como bróker, quiero el sistema publicado en un servidor con HTTPS, respaldos y despliegue automático, para usarlo en la operación diaria.
-- **Estimación:** 13 horas
+- **Estimación:** 8 horas
 - **Prioridad:** ALTA
 - **Depende de:** HT-05
 - **Criterios de aceptación:**
@@ -982,24 +951,46 @@ Historias agrupadas por épica.
   - Las plantillas de correo usan la identidad visual de Oasis Seguros
   - Las credenciales SMTP se configuran por variables de entorno
 
-#### HU-56 — Consultar el estado de los servicios y las tareas programadas
 
-- **Descripción:** Como administrador, quiero una pestaña de Sistema con el estado de los servicios y de las tareas programadas, para saber si el sistema está sano sin entrar al servidor.
-- **Estimación:** 6 horas
+#### HT-17 — Índice compuesto para el listado de pagos
+
+- **Descripción:** Como desarrollador, quiero un índice compuesto sobre la póliza y el estado del pago, para que el listado de pagos del personal siga rápido cuando la tabla crezca.
+- **Estimación:** 1 hora
 - **Prioridad:** BAJA
-- **Depende de:** HT-07, HU-37, HU-42
+- **Depende de:** HU-20
 - **Criterios de aceptación:**
-  - La pestaña Sistema de Administración muestra API, base de datos, Redis, worker y red, cada uno con su insignia y su latencia
-  - Muestra las tareas programadas (marcar cuotas vencidas, leer el saldo de la cuenta operadora y reencolar pendientes) con su horario, su última ejecución y su resultado
-  - «Ejecutar ahora» solo aparece donde el sistema lo permite y la mutación queda en la bitácora
-  - La pestaña es solo del ADMIN y no expone secretos ni datos personales
+  - Una migración crea el índice idx_pago_poliza_estado sobre (poliza_id, estado)
+  - El plan de consulta de GET /pagos filtrado por póliza y estado usa el índice
+  - La migración se aplica antes de etiquetar la nueva versión 1.0.0; después, el código se congela durante la medición de HT-10
+
+#### HT-18 — División del paquete de la aplicación web por rutas
+
+- **Descripción:** Como desarrollador, quiero cargar las páginas de la aplicación web bajo demanda, para que el paquete inicial quede bajo el umbral de aviso de Vite y la primera carga sea más corta.
+- **Estimación:** 1 hora
+- **Prioridad:** BAJA
+- **Depende de:** HT-04
+- **Criterios de aceptación:**
+  - Las páginas se cargan con React.lazy y un estado de carga accesible
+  - El build no emite el aviso de tamaño de paquete
+  - Las pruebas de Vitest y Playwright siguen en verde
+
+#### HT-19 — Estabilización de las pruebas intermitentes
+
+- **Descripción:** Como desarrollador, quiero eliminar las tres pruebas de formularios que fallan de forma intermitente bajo carga, para que la integración continua sea confiable.
+- **Estimación:** 2 horas
+- **Prioridad:** MEDIA
+- **Depende de:** HT-01
+- **Criterios de aceptación:**
+  - Se identifica la causa de cada una de las tres pruebas intermitentes del informe del S6
+  - Las pruebas pasan en 20 corridas seguidas de la suite
+  - No se agregan reintentos automáticos para ocultar el fallo
 
 ### EP-08 Evaluación y entrega
 
 #### HT-07 — Instrumentación y monitoreo
 
 - **Descripción:** Como evaluador, quiero métricas de tiempo de respuesta y consumo de recursos, para medir la eficiencia de desempeño del sistema.
-- **Estimación:** 8 horas
+- **Estimación:** 5 horas
 - **Prioridad:** ALTA
 - **Depende de:** HT-06
 - **Criterios de aceptación:**
@@ -1047,28 +1038,6 @@ Historias agrupadas por épica.
 
 ### EP-09 Reportes y auditoría
 
-#### HU-43 — Reporte de conciliación por aseguradora
-
-- **Descripción:** Como operador, quiero un reporte de pagos validados por aseguradora y periodo, para conciliar las primas con cada compañía.
-- **Estimación:** 6 horas
-- **Prioridad:** MEDIA
-- **Depende de:** HU-20
-- **Criterios de aceptación:**
-  - El reporte se filtra por aseguradora y rango de fechas
-  - Muestra póliza, cliente, fecha, monto y código de recibo de cada pago, con totales
-  - Se exporta a CSV y a PDF
-
-#### HU-44 — Reporte de cartera vencida
-
-- **Descripción:** Como administrador, quiero un reporte de cartera vencida, para conocer la morosidad por cliente y aseguradora.
-- **Estimación:** 5 horas
-- **Prioridad:** MEDIA
-- **Depende de:** HU-38
-- **Criterios de aceptación:**
-  - El reporte agrupa las cuotas vencidas por cliente y por aseguradora
-  - Muestra valor vencido y días de atraso
-  - Se exporta a CSV y a PDF
-
 #### HU-45 — Bitácora de auditoría
 
 - **Descripción:** Como administrador, quiero consultar la bitácora de acciones del sistema, para saber quién hizo cada cambio y cuándo.
@@ -1081,27 +1050,15 @@ Historias agrupadas por épica.
   - Los registros no se pueden modificar ni eliminar desde la aplicación (RN-17)
   - El ADMIN consulta la bitácora con filtros por usuario, acción y fecha
 
-#### HU-58 — Exportar las listas de clientes, pólizas y cartera
-
-- **Descripción:** Como operador, quiero exportar las listas de clientes, pólizas y cartera a CSV, para trabajar en Excel lo que hoy se copia a mano.
-- **Estimación:** 5 horas
-- **Prioridad:** BAJA
-- **Depende de:** HU-09, HU-14, HU-38, HU-21
-- **Criterios de aceptación:**
-  - Cada lista ofrece «Exportar» y descarga un CSV con las columnas visibles y una fila por registro
-  - La exportación respeta los filtros de la vista y el rol del usuario
-  - El archivo lleva BOM UTF-8 y separador punto y coma para abrirse en Excel en español, y se nombra con la lista y la fecha
-  - La exportación no modifica datos y usa las rutas de lectura existentes
-
 ## 6. SPRINT BACKLOG POR SPRINT
 
 - Cada sprint dura dos semanas, de lunes a viernes de la semana siguiente.
 - Capacidad: 50 horas por sprint de S1 a S3 y 56 horas desde S4. Los sprints con feriado (S5 por el 02 y 03 de noviembre y S8 por el 25 de diciembre) conservan la capacidad completa porque el desarrollador también trabaja esos días.
 - La segunda semana del Sprint 3 se dedica a implementar el sistema de diseño aprobado (HT-13).
-- No hay un sprint de reserva: las correcciones posteriores a las pruebas de aceptación (S8) se absorben en la holgura del propio S8. El proyecto cierra el 23 de diciembre de 2026.
-- Estado al 4 de diciembre de 2026: S1 a S6 cerrados (S6 terminó el 27/11/2026) y S7 en curso. En la planificación del S6, el Product Owner priorizó la implementación del diseño final de la interfaz (Claroscuro v2).
-- Replanificación del 4 de diciembre de 2026 (versión 1.9): se retira el S9 y se difieren primero las historias de prioridad BAJA y se renegocian con el Product Owner las de prioridad MEDIA, según la regla del plan para los riesgos «fecha de cierre sin margen» y «desvío acumulado». Es la segunda materialización del riesgo R5 (la primera fue el 07/10/2026).
-- La versión 1.0.0 es lo que hay en la rama principal al cerrar el S6 y es la versión que evalúa HT-10; lo que entrega el S8 sale como 1.1.0. Los pendientes de los sprints S4 y S6 que son acciones del autor pasan al S7.
+- No hay un sprint de reserva: S7 y S8 usan toda su capacidad. Las incidencias de la aceptación requieren una nueva decisión de alcance y estimación. El cierre objetivo del proyecto es el 23 de diciembre de 2026, sujeto a la evaluación pendiente.
+- Estado al 6 de diciembre de 2026: S1 a S6 cerrados (S6 terminó el 27/11/2026) y S7 en curso. En la planificación del S6, el Product Owner priorizó la implementación del diseño final de la interfaz (Claroscuro v2).
+- Replanificación documental del 6 de diciembre de 2026 (versión 2.0): el backlog oficial queda en 68 elementos y 405 horas tras la auditoría funcional. El S7 y el S8 tienen 56 horas cada uno. Las historias retiradas del alcance documental no se presentan como parte de la planificación vigente.
+- La nueva versión 1.0.0 se etiqueta cuando termine el código del S7 y se congela durante la medición; lo que entrega el S8 sale como 1.1.0. El despliegue y la evaluación quedan pendientes de disponibilidad del VPS y sus fechas se reprograman. Los pendientes de los sprints S4 y S6 que son acciones del autor pasan al S7.
 
 **Tabla 6-1: Asignación de historias a los sprints de dos semanas**
 
@@ -1113,7 +1070,5 @@ Historias agrupadas por épica.
 | S4 | 19/10/2026<br>30/10/2026 | Plan de cuotas; registro, validación y rechazo de pagos; seguridad de la cadena de suministro; emisión y anclaje de recibos en Polygon; seguridad del contrato y de la cuenta operadora | HU-16, HU-18, HU-19, HU-35, HU-37, HT-14, HU-22, HU-23, HU-42, HT-15 | 54 / 56 |
 | S5 | 02/11/2026<br>13/11/2026 | Estado de anclaje, recibo imprimible, reintento de recibos y procedimientos de protección de datos; verificación de recibos, pagos aplicados a cuotas, listado de pagos, seguimiento de cuotas y cobertura de la póliza (sprint con feriados) | HU-24, HU-25, HU-26, HT-16, HU-28, HU-36, HU-20, HU-38, HU-51 | 43 / 56 |
 | S6 | 16/11/2026<br>27/11/2026 | Cuentas de cliente, importación de la cartera y solicitudes del titular de datos; portal del cliente, correos y anulación de recibos | HU-05, HU-10, HU-15, HU-33, HU-34, HU-53, HT-12, HU-27, HU-29, HU-39 | 54 / 56 |
-| S7 | 30/11/2026<br>11/12/2026 | Liberación y evaluación: contenerización, despliegue en el servidor con CI/CD, monitoreo y evaluación de la eficiencia de desempeño de la versión 1.0.0 | HT-05, HT-06, HT-07, HT-10 | 48 / 56 |
-| S8 | 14/12/2026<br>25/12/2026 | Pagos notificados, aceptación y entrega: pagos notificados por las aseguradoras, recuperación de contraseña, pruebas de aceptación, endurecimiento de seguridad, capacitación y entrega; cierre del proyecto el 23/12/2026 (sprint con feriado; versión 1.1.0) | HU-50, HU-31, HT-09, HT-08, HT-11 | 43 / 56 |
-| Versión posterior | Sin fecha | Historias diferidas con la aceptación del Product Owner: reporte de pagos con comprobante, exportación de pagos, panel de indicadores, recordatorio de cuotas, catálogos, datos de contacto, recibo PDF, reportes de conciliación y de cartera vencida, protección de las cuentas del personal y las historias HU-54 a HU-58 | HU-17, HU-21, HU-30, HU-40, HU-46, HU-47, HU-41, HU-43, HU-44, HU-52, HU-54, HU-55, HU-56, HU-57, HU-58 | 74 h (15 elementos) |
-
+| S7 | 30/11/2026<br>11/12/2026 | Liberación y evaluación: contenedores, despliegue, monitoreo y evaluación; deuda técnica, cuentas de clientes, numeración y vencimiento de pólizas, pólizas por vencer y validación de pagos en lote | HT-05, HT-06, HT-07, HT-10, HT-17, HT-18, HT-19, HU-60, HU-65, HU-66, HU-67, HU-71 | 56 / 56 |
+| S8 | 14/12/2026<br>25/12/2026 | Pagos notificados, aceptación y entrega: carga de pagos, recuperación y protección de cuentas, último ingreso, renovación de pólizas, aceptación, seguridad, capacitación y entrega; cierre objetivo del proyecto el 23/12/2026, sujeto a la evaluación pendiente | HU-50, HU-31, HT-09, HT-08, HT-11, HU-52, HU-62, HU-68 | 56 / 56 |

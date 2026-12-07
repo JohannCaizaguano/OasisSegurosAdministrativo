@@ -2,11 +2,11 @@
 
 - **Estado**: aceptado
 - **Fecha**: 2026-10
-- **Sprint**: versión posterior (HU-17 salió del alcance en la replanificación del 04/12/2026)
+- **Sprint**: sin asignación documental
 
 ## Contexto
 
-HU-17 permite al cliente reportar un pago hecho fuera del débito bancario, con un comprobante PDF,
+El reporte de un pago hecho fuera del débito bancario con un comprobante PDF,
 JPG o PNG de hasta 5 MB. El archivo es contenido no confiable y puede llevar metadatos personales
 (la ubicación GPS de una foto). Solo el personal y el cliente dueño pueden verlo.
 

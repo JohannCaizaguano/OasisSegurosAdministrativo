@@ -38,4 +38,4 @@ pago → recibo → anclaje de ADR-005.
 - Positivas: el cliente paga sin intervención del personal y el recibo se emite al instante;
   el SRPP nunca ve datos de tarjeta.
 - Negativas: nueva dependencia externa y una tabla más (`TransaccionPagoLinea`); si PayPhone
-  no está disponible, el cliente vuelve al reporte con comprobante (HU-17).
+  no está disponible, el flujo de pago no continúa.

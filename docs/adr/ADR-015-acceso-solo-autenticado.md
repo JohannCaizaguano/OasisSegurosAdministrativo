@@ -41,4 +41,5 @@ Las aseguradoras siguen existiendo como datos de las pólizas (HU-11).
 - Positivas: menos superficie expuesta y una sola regla de acceso para todo el API.
 - Negativas: un tercero ya no puede comprobar un recibo sin cuenta; si lo necesita, el cliente
   le muestra el resultado o el enlace a PolygonScan, que sigue siendo público. Entre S2 y S5 el
-  CLIENTE no puede verificar recibos; no hay clientes reales hasta el despliegue (S7).
+  CLIENTE no puede verificar recibos; los datos reales de Oasis entran después de la evaluación, en el S8; el despliegue del S7 es con
+  datos sintéticos.

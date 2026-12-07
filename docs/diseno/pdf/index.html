@@ -1122,29 +1122,29 @@
         <h1>Claroscuro<em>oro cálido</em></h1>
         <p style="font-size: 10.5pt; max-width: 150mm">
           Sistema de Registro de Pagos de Primas de Oasis Seguros. Interfaz del personal
-          (administración y operación) en escritorio y del asegurado en el teléfono: lo que la SPA
-          ya muestra al cierre del Sprint S4 y el diseño de las pantallas de los sprints S5 a S8.
-          Desde la replanificación del 04/12/2026 (8 sprints, cierre el 23/12/2026), las pantallas
-          de las historias diferidas quedan como diseño para una versión posterior.
+          (administración y operación) en escritorio y teléfono, y del asegurado en el teléfono, tal
+          como lo implementa la SPA de la versión evaluada, v1.0.0, desde el Sprint S6. Las
+          pantallas del S8 y las de las historias que la replanificación del 04/12/2026 (8 sprints,
+          cierre el 23/12/2026) dejó para una versión posterior se muestran con el prototipo.
         </p>
         <div>
           <span class="chip">Escritorio · administración</span
           ><span class="chip">Escritorio · operación</span
-          ><span class="chip">Teléfono · asegurado</span><span class="chip">DESIGN.md</span
-          ><span class="chip">Prototipo navegable</span>
+          ><span class="chip">Teléfono · personal y asegurado</span
+          ><span class="chip">DESIGN.md</span><span class="chip">SPA v1.0.0</span>
         </div>
         <div
           style="margin-top: auto; display: flex; flex-direction: column; gap: var(--e-xs)"
           class="fino"
         >
           <span
-            >Basado en la ERS, el Documento de Arquitectura y el Product Backlog v1.5 (fuente de
-            verdad) · versión del 25/10/2026.</span
+            >Basado en la ERS, el Documento de Arquitectura y el Product Backlog v1.9 (fuente de
+            verdad) · versión del 04/12/2026.</span
           >
           <span
-            >Capturas «Interfaz actual»: SPA real con el seed y los datos de las pruebas e2e.
-            Capturas «Diseño»: prototipo navegable, con datos ficticios. Contrastes calculados con
-            la fórmula de WCAG 2.2.</span
+            >Capturas «Implementado»: SPA real con el seed y los datos de las pruebas e2e. Capturas
+            «Diseño»: prototipo navegable, con datos ficticios. Contrastes calculados con la fórmula
+            de WCAG 2.2.</span
           >
         </div>
       </div>
@@ -1170,15 +1170,18 @@
           class="noche"
           style="display: flex; flex-direction: column; gap: var(--e-sm); min-height: 100%"
         >
-          <span class="kicker" style="color: var(--oro)">Diseño final · ADR-030 y ADR-031</span>
+          <span class="kicker" style="color: var(--oro)"
+            >Diseño final · ADR-030, 031, 033 y 034</span
+          >
           <h3 style="font-size: 17pt; line-height: 1.15">
             El sistema y la landing, una sola marca.
           </h3>
           <p>
             Oasis Seguros conserva la estructura de Claroscuro (riel, mesa de validación y portal
             móvil) y la lleva a la paleta de su landing: hueso, negro de tarjeta y dorado, con el
-            botón principal en tinta. Suma los patrones de lista, ventana modal, cuenta y sistema
-            del prototipo.
+            botón principal en tinta. Suma los patrones de lista, cuenta y sistema del prototipo, el
+            inicio con indicadores y la navegación del teléfono (ADR-033) y una página propia para
+            cada entidad (ADR-034).
           </p>
           <p class="muted">
             Este documento,
@@ -1189,8 +1192,8 @@
             <code style="background: var(--noche-alta); color: var(--luna)"
               >docs/diseno/prototipo/</code
             >
-            son la referencia de la fase de diseño del S5. La SPA todavía implementa el diseño del
-            S4. Si discrepan, gana DESIGN.md.
+            son la referencia del diseño. La SPA lo implementa desde el S6 (v1.0.0). Si discrepan,
+            gana DESIGN.md.
           </p>
         </div>
         <div class="tarjeta">
@@ -1217,15 +1220,22 @@
             <tr>
               <td><b>Sistema anterior</b></td>
               <td>
-                Cifras que filtran, avatar con ramos y plazo en texto, detalle sin salir de la
-                lista, paginación por números, buscador y avisos en la cabecera.
+                Cifras que filtran, avatar con ramos y plazo en texto, paginación por números,
+                buscador y avisos en la cabecera.
+              </td>
+            </tr>
+            <tr>
+              <td><b>ADR-033 · ADR-034</b></td>
+              <td>
+                Indicadores reales, barra inferior del personal, riel expandible, transiciones de
+                vista y páginas de detalle con migas y «Volver».
               </td>
             </tr>
             <tr>
               <td><b>Descartado</b></td>
               <td>
-                Avatares de colores, porcentajes inventados, «Siniestros», selección múltiple y
-                recordatorios por SMS.
+                Avatares de colores, porcentajes inventados, «Siniestros», selección múltiple,
+                recordatorios por SMS, modo oscuro y el detalle en ventana modal.
               </td>
             </tr>
           </table>
@@ -1237,17 +1247,16 @@
               <b>Reglas, color y componentes</b> con los valores finales y el contraste calculado.
             </li>
             <li>
-              <b>Pantallas del diseño final</b>, tomadas del prototipo. Donde el diseño no cambia la
-              estructura (validar, rechazar, recibos, verificación), la página conserva su captura
-              de la SPA con la etiqueta «Interfaz actual · S4».
+              <b>Pantallas implementadas</b>, capturadas de la SPA v1.0.0, con notas que dicen lo
+              que hace hoy cada una.
             </li>
             <li>
-              <b>Plan base</b> al final: componentes, pantallas y brechas de API para planificar la
-              fase de diseño del S5.
+              <b>Pantallas pendientes</b>, del prototipo: la carga de la notificación (HU-50) y la
+              recuperación de la contraseña (HU-31) en el S8; el resto, para una versión posterior.
             </li>
             <li>
-              El cliente reporta con comprobante lo que pagó por un medio distinto del débito
-              (HU-17); las aseguradoras notifican los cobros (HU-50).
+              <b>Implementación y estado</b> al final: qué tiene la SPA, qué queda y cómo se
+              comprueba.
             </li>
           </ul>
         </div>
@@ -1314,8 +1323,8 @@
           <div class="regla">
             <h3><i>7</i>Desde 360 px</h3>
             <p>
-              Una columna, cuerpo de 16 px, objetivos de 44 px o más y navegación inferior en el
-              teléfono; las listas del personal se apilan.
+              Una columna, cuerpo de 16 px, objetivos de 44 px o más y barra inferior en el
+              teléfono, también para el personal; las filas de lista pasan a tarjetas.
             </p>
             <small>RNF-20 · WCAG 2.5.8</small>
           </div>
@@ -1341,11 +1350,11 @@
           En cada pantalla, los círculos numerados remiten a las notas, que citan el requisito de la
           ERS, la historia del backlog, el criterio WCAG o la heurística de Nielsen que justifica la
           decisión. La etiqueta
-          <span class="etq actual" style="margin: 0">Interfaz actual · S4</span> marca una captura
-          de la SPA;
-          <span class="etq diseno" style="margin: 0">Diseño final · fase de diseño del S5</span>,
-          una captura del prototipo (<code>docs/diseno/prototipo/index.html</code>) para la fase o
-          el sprint indicado.
+          <span class="etq actual" style="margin: 0">Implementado · v1.0.0</span> marca una captura
+          de la SPA; <span class="etq diseno" style="margin: 0">Diseño · S8</span> o
+          <span class="etq diseno" style="margin: 0">Diseño · versión posterior</span>, una captura
+          del prototipo (<code>docs/diseno/prototipo/index.html</code>) de una pantalla que la SPA
+          aún no tiene.
         </p>
       </div>
     </section>
@@ -1389,22 +1398,22 @@
               <td>350 ms</td>
               <td>cajón</td>
               <td>
-                Un momento por vista (<code>animate-vista</code>); las filas escalonan 30–35 ms,
-                máximo 8.
+                Un momento por vista (<code>animate-vista</code>); las filas escalonan 40 ms, máximo
+                8.
               </td>
             </tr>
             <tr>
               <td>Menús y select</td>
               <td>opacidad + escala 0,97 → 1</td>
-              <td>160 ms</td>
+              <td>180 ms · salida 120 ms</td>
               <td>ease-out fuerte</td>
               <td>Crece desde el control que lo abrió.</td>
             </tr>
             <tr>
-              <td>Diálogos de validar y rechazar</td>
-              <td>opacidad + escala 0,97 → 1</td>
-              <td>200 ms · salida 150 ms</td>
-              <td>ease-out fuerte</td>
+              <td>Ventanas (validar, rechazar, altas)</td>
+              <td>opacidad + escala 0,97 → 1 · velo 200 ms</td>
+              <td>250 ms · salida 150 ms</td>
+              <td>cajón</td>
               <td>El foco va al primer campo o al botón seguro.</td>
             </tr>
             <tr>
@@ -1415,13 +1424,6 @@
               <td><code>aria-live</code>; el éxito se cierra solo, los errores quedan.</td>
             </tr>
             <tr>
-              <td>Leyenda de estados</td>
-              <td>chevron <code>rotate(180°)</code></td>
-              <td>150 ms</td>
-              <td>ease</td>
-              <td>Solo el icono gira; el contenido aparece sin desplazar la tabla.</td>
-            </tr>
-            <tr>
               <td>Recibo «En proceso» → «Verificable»</td>
               <td>solo color</td>
               <td>200 ms</td>
@@ -1429,11 +1431,41 @@
               <td>La lista se actualiza sola; la insignia cambia sin mover la fila.</td>
             </tr>
             <tr>
-              <td>Teléfono: avance y retroceso</td>
-              <td><code>translateX(60 %)</code> / <code>(-30 %)</code> + opacidad</td>
-              <td>280 ms</td>
+              <td>Cambio de página</td>
+              <td>contenido: sale con opacidad, entra con <code>translateY(8px)</code></td>
+              <td>120 ms · 300 ms</td>
               <td>cajón</td>
-              <td>La dirección dice si se entra o se vuelve (diseño del portal, S6).</td>
+              <td>View Transitions nativas; riel, cabecera y barras quedan quietos (ADR-033).</td>
+            </tr>
+            <tr>
+              <td>Ítem activo del riel y las barras</td>
+              <td>fondo único que se desliza</td>
+              <td>300 ms</td>
+              <td>cajón</td>
+              <td>Un solo elemento detrás del texto: se ve moverse de un ítem al otro.</td>
+            </tr>
+            <tr>
+              <td>Riel expandir o contraer</td>
+              <td>ancho 248 ↔ 92 px</td>
+              <td>250 ms</td>
+              <td>cajón</td>
+              <td>Única excepción al «solo transform».</td>
+            </tr>
+            <tr>
+              <td>Hojas inferiores (Más, Filtros)</td>
+              <td><code>translateY</code> desde abajo</td>
+              <td>320 ms · salida 200 ms</td>
+              <td>cajón</td>
+              <td>Suben desde la barra que las abre.</td>
+            </tr>
+            <tr>
+              <td>Cifras del inicio</td>
+              <td>el número cuenta hasta su valor</td>
+              <td>700 ms</td>
+              <td>salida exponencial</td>
+              <td>
+                Sin <code>matchMedia</code> (o con movimiento reducido) muestra el valor final.
+              </td>
             </tr>
             <tr>
               <td>Bienvenida del ingreso</td>
@@ -1457,8 +1489,9 @@
             <h3>Solo transform y opacity</h3>
             <p>
               Nada de animar <code>width</code>, <code>height</code>, <code>margin</code> ni
-              <code>padding</code>; nada de <code>transition: all</code>. El catálogo vive en las
-              utilidades <code>animate-*</code> de <code>src/index.css</code>.
+              <code>padding</code> (salvo el ancho del riel); nada de <code>transition: all</code>.
+              El catálogo vive en las utilidades <code>animate-*</code> de
+              <code>src/index.css</code>.
             </p>
           </div>
           <div class="noche">
@@ -1642,7 +1675,7 @@
                 <td>Pasó su fecha de vencimiento sin cubrirse.</td>
               </tr>
               <tr>
-                <td><b>Verificación</b> · VALIDO</td>
+                <td><b>Verificación</b> · AUTENTICO</td>
                 <td>
                   <span class="ins exito"
                     ><svg class="i"><use href="#i-shield-check" /></svg>Auténtico</span
@@ -1651,7 +1684,7 @@
                 <td>El recibo fue emitido por Oasis Seguros y no ha cambiado.</td>
               </tr>
               <tr>
-                <td>HASH_INCONSISTENTE</td>
+                <td>NO_COINCIDE</td>
                 <td>
                   <span class="ins error"
                     ><svg class="i"><use href="#i-shield-x" /></svg>No coincide</span
@@ -1663,7 +1696,7 @@
                 </td>
               </tr>
               <tr>
-                <td>NO_ANCLADO</td>
+                <td>EN_PROCESO</td>
                 <td>
                   <span class="ins proceso"
                     ><svg class="i"><use href="#i-hourglass" /></svg>En proceso</span
@@ -1713,10 +1746,12 @@
         <p class="fino">
           El vocabulario vive en <code>apps/web/src/components/estados.ts</code>: el tipo exige
           texto, icono, tono y descripción, y la leyenda, el portal y la verificación leen esa misma
-          fuente. «Por validar» describe lo que falta, no lo que ya pasó. Del diseño de sprints
-          futuros: «En validación» para la cuota con un pago por validar (portal, S6), «Lista para
-          registrar» y el error por fila de la carga (HU-50, S8) y «Segundo factor activo · por
-          activar» (HU-52, versión posterior).
+          fuente. «Por validar» describe lo que falta, no lo que ya pasó. Del diseño aún sin
+          implementar: «Lista para registrar» y el error por fila de la carga (HU-50, S8) y «Segundo
+          factor activo · por activar» (HU-52, versión posterior). También están en
+          <code>estados.ts</code> el pago «Anulado» (su recibo se anuló), la cuenta del cliente (Sin
+          cuenta, Pendiente de primer ingreso, Activa, Desactivada) y la solicitud del titular (Por
+          resolver, Resuelta, Rechazada).
         </p>
       </div>
     </section>
@@ -1754,7 +1789,8 @@
               pasa a papel. El dorado es el botón de los paneles de noche.
             </li>
             <li>
-              <b>La tarea manda.</b> El inicio abre con lo que hay que hacer, no con gráficos.
+              <b>La tarea manda.</b> El inicio abre con lo que hay que hacer; un gráfico entra solo
+              si responde una pregunta de trabajo y lleva a su lista.
             </li>
             <li>
               <b>El oro vive en la noche.</b> Como texto o trazo solo aparece sobre negro (9,5:1);
@@ -1773,7 +1809,7 @@
             <h3>Ventajas</h3>
             <ul class="lista">
               <li>Fiel al manual: negro, café y el degradado del isologo.</li>
-              <li>El riel deja más ancho a las tablas.</li>
+              <li>El riel se contrae a 92 px y deja más ancho a las tablas.</li>
               <li>Un portal móvil amable para el asegurado.</li>
             </ul>
           </div>
@@ -1795,9 +1831,9 @@
           <div class="tarjeta">
             <h3>Estado</h3>
             <p>
-              Diseño final aprobado el 05/11/2026. La SPA implementa el diseño del S4 (HT-13 y Etapa
-              C); llevarla a este diseño es una fase de diseño del S5. Las pantallas de S5 a S8 se
-              construyen con este sistema.
+              Diseño final aprobado el 05/11/2026 y ampliado con el ADR-033 (11/2026) y el ADR-034
+              (12/2026). La SPA lo implementa desde el S6 y así se evalúa la v1.0.0; las pantallas
+              del S8 se construyen con este sistema.
             </p>
           </div>
         </div>
@@ -1975,15 +2011,19 @@
             </tr>
             <tr>
               <td><b>Filas</b></td>
-              <td>56 px en listas · 12 px de padding en tablas</td>
+              <td>64 px en listas (avatar de 40 px y dos líneas) · 8 por página</td>
             </tr>
             <tr>
               <td><b>Riel</b></td>
-              <td>92 px · ítems de 56 px · barra superior bajo 760 px · avatar de 44 × 44 px</td>
+              <td>
+                248 px expandido o 92 px contraído · cuenta al pie · barra inferior bajo 760 px
+              </td>
             </tr>
             <tr>
               <td><b>Teléfono</b></td>
-              <td>Cuerpo de 16 px · 4 pestañas · pie fijo con la acción del paso</td>
+              <td>
+                Cuerpo de 16 px · cabecera de 56 px · barra de 4 pestañas (portal) o 5 (personal)
+              </td>
             </tr>
             <tr>
               <td><b>Espaciado</b></td>
@@ -2038,54 +2078,74 @@
         <h2>Inicio de sesión</h2>
         <span class="folio"></span>
       </header>
-      <div class="cuerpo pantalla">
+      <div class="cuerpo doble" style="--c: 4">
         <figure class="marco">
           <div class="barra">
             <i></i><i></i><i></i><span>srpp.oasisseguros.ec/login</span
-            ><b class="etq diseno">Diseño final · fase del S5</b>
+            ><b class="etq actual">Implementado · v1.0.0</b>
           </div>
           <div class="vista">
-            <img src="capturas/proto-login.jpg" alt="Ingreso del diseño final" /><b
+            <img src="capturas/spa-ingreso.jpg" alt="Ingreso de la SPA" /><b
               class="m"
-              style="--x: 26%; --y: 26%"
+              style="--x: 8%; --y: 38%"
               >1</b
-            ><b class="m" style="--x: 57%; --y: 43%">2</b
-            ><b class="m" style="--x: 86%; --y: 55.6%">3</b
-            ><b class="m" style="--x: 81.3%; --y: 64%">4</b
-            ><b class="m" style="--x: 60.5%; --y: 73%">5</b
-            ><b class="m" style="--x: 55.5%; --y: 81%">6</b>
+            ><b class="m" style="--x: 97%; --y: 27%">2</b
+            ><b class="m" style="--x: 97%; --y: 39%">3</b
+            ><b class="m" style="--x: 97%; --y: 48%">4</b
+            ><b class="m" style="--x: 97%; --y: 56%">5</b
+            ><b class="m" style="--x: 90%; --y: 84%">6</b>
+          </div>
+        </figure>
+        <figure class="marco">
+          <div class="barra">
+            <i></i><i></i><i></i><span>srpp.oasisseguros.ec/login</span
+            ><b class="etq diseno">Diseño · S8</b>
+          </div>
+          <div class="vista">
+            <img
+              src="capturas/proto-login.jpg"
+              alt="Ingreso del prototipo con «¿Olvidó su contraseña?»"
+            />
           </div>
         </figure>
         <ol class="notas">
           <li>
-            <b>Foto de marca con velo medido</b>Isologo y título sobre la foto; título ≥ 3:1 y
-            subtítulo ≥ 4,5:1 en el peor píxel.<small>WCAG 1.4.3</small>
-          </li>
-          <li>
-            <b>Una sola puerta para todos</b>Personal y clientes ingresan con correo y contraseña;
-            el rol decide la vista.<small>RF-01 · RF-04 · HU-03</small>
-          </li>
-          <li>
-            <b>Mostrar u ocultar la contraseña</b>Botón con texto «Mostrar»/«Ocultar» y
-            <code>aria-pressed</code>.<small>HU-01 · Nielsen 5</small>
-          </li>
-          <li>
-            <b>Recuperar la contraseña</b>El enlace abre un paso real: pide el correo y confirma el
-            envío del enlace de 30 minutos.<small>HU-31 · S8</small>
-          </li>
-          <li>
-            <b>Una sola acción primaria</b>«Ingresar», de 56 px y en tinta. El administrador pasa a
-            un segundo paso con su código.<small>Regla 8 · ADR-027</small>
-          </li>
-          <li>
-            <b>Límite de intentos y pie legal</b>Tras 5 intentos fallidos espera 60 s y lo dice
-            antes de que ocurra; Privacidad, Términos y Ayuda al pie.<small
-              >RNF-29 · Nielsen 5</small
+            <b>Foto de marca con velo medido</b>Isologo, «Bienvenido a Oasis Seguros» y el subtítulo
+            sobre la foto; título ≥ 3:1 y subtítulo ≥ 4,5:1 en el peor píxel.<small
+              >WCAG 1.4.3</small
             >
           </li>
+          <li>
+            <b>Una sola puerta para todos</b>Personal y clientes entran con correo y contraseña; el
+            rol decide si abre el inicio del personal o el portal.<small>HU-03 · ADR-015</small>
+          </li>
+          <li>
+            <b>Mostrar u ocultar</b>Botón con texto «Mostrar»/«Ocultar» y
+            <code>aria-pressed</code> dentro del campo.<small>HU-01 · Nielsen 5</small>
+          </li>
+          <li>
+            <b>Una sola acción primaria</b>«Ingresar», de 56 px y en tinta, con la flecha.<small
+              >Regla 8</small
+            >
+          </li>
+          <li>
+            <b>Límite dicho antes</b>«Después de 5 intentos fallidos en un minuto deberá esperar…» y
+            a quién acudir si no puede entrar.<small>RNF-29 · Nielsen 5</small>
+          </li>
+          <li>
+            <b>Tres garantías y el pie</b>Recibos verificables, datos protegidos y soporte; al pie,
+            para qué se usan los datos.<small>LOPDP · Nielsen 10</small>
+          </li>
+          <li>
+            <b>Recuperar la contraseña (S8)</b>El prototipo suma «¿Olvidó su contraseña?», que pide
+            el correo y envía un enlace de 30 minutos. Hasta entonces, el administrador restablece
+            la contraseña.<small>HU-31 · S8</small>
+          </li>
           <li class="mas">
-            <b>Cuentas de ejemplo</b>Solo en el prototipo: rellena el formulario con las tres
-            cuentas de prueba.<small>Prototipo</small>
+            <b>Segundo paso del administrador</b>El código de la aplicación autenticadora tras la
+            contraseña queda para una versión posterior (página «ingreso con segundo factor»).<small
+              >HU-52 · ADR-027</small
+            >
           </li>
         </ol>
       </div>
@@ -2098,54 +2158,208 @@
         <span class="folio"></span>
       </header>
       <div class="cuerpo pantalla">
+        <div>
+          <figure class="marco">
+            <div class="barra">
+              <i></i><i></i><i></i><span>srpp.oasisseguros.ec</span
+              ><b class="etq actual">Implementado · v1.0.0</b>
+            </div>
+            <div class="vista">
+              <img src="capturas/spa-inicio-operador.jpg" alt="Inicio del operador" /><b
+                class="m"
+                style="--x: 57%; --y: 4%"
+                >1</b
+              ><b class="m" style="--x: 89%; --y: 9%">2</b
+              ><b class="m" style="--x: 31%; --y: 23%">3</b
+              ><b class="m" style="--x: 36%; --y: 72%">4</b
+              ><b class="m" style="--x: 81%; --y: 26%">5</b
+              ><b class="m" style="--x: 40%; --y: 84%">6</b
+              ><b class="m" style="--x: 14%; --y: 63%">7</b>
+            </div>
+          </figure>
+          <p class="pie" style="grid-column: 1/-1; margin: 0">
+            Datos del seed y de las pruebas e2e. <code>GET /indicadores</code> entró con el ADR-033
+            aunque HU-30 pasó a una versión posterior.
+          </p>
+        </div>
+        <ol class="notas">
+          <li>
+            <b>Cabecera fija</b>Buscador con <code>/</code> y Ctrl/⌘K; la campana de avisos marca lo
+            pendiente.<small>ADR-033 · Nielsen 7</small>
+          </li>
+          <li>
+            <b>Fecha de Guayaquil</b>El día y el saludo salen de la hora de Ecuador.<small
+              >RN-10</small
+            >
+          </li>
+          <li>
+            <b>Lo que hay que hacer, primero</b>«Por validar» es el único panel de noche: cifra en
+            oro y los pagos que más esperan.<small>The Task First Rule</small>
+          </li>
+          <li><b>Validar pagos</b>Abre Pagos ya filtrado en «Por validar».<small>HU-18</small></li>
+          <li>
+            <b>Cobranza del mes</b>Comparación en texto, avance de lo que vence y 12 meses con su
+            promedio.<small>ADR-033</small>
+          </li>
+          <li>
+            <b>Cifras que llevan a su lista</b>Pólizas vigentes, prima, clientes activos y en
+            mora.<small>M5</small>
+          </li>
+          <li>
+            <b>Riel expandido</b>248 px con secciones; «Pagos» lleva la pendiente y la cuenta va al
+            pie.<small>ADR-033</small>
+          </li>
+        </ol>
+      </div>
+    </section>
+
+    <!-- 101 · Inicio con indicadores -->
+    <section class="hoja">
+      <header class="cab">
+        <h2>Inicio con indicadores: registro rápido, cartera y anclaje</h2>
+        <span class="folio"></span>
+      </header>
+      <div class="cuerpo doble" style="--c: 4">
         <figure class="marco">
           <div class="barra">
             <i></i><i></i><i></i><span>srpp.oasisseguros.ec</span
-            ><b class="etq diseno">Diseño final · fase del S5</b>
+            ><b class="etq actual">Implementado · v1.0.0</b>
           </div>
           <div class="vista">
-            <img src="capturas/proto-inicio-registro.jpg" alt="Inicio del operador" /><b
-              class="m"
-              style="--x: 40%; --y: 4.8%"
-              >1</b
-            ><b class="m" style="--x: 82.5%; --y: 4.8%">2</b
-            ><b class="m" style="--x: 28.5%; --y: 25.5%">3</b
-            ><b class="m" style="--x: 72.5%; --y: 25.5%">4</b
-            ><b class="m" style="--x: 9.8%; --y: 44.5%">5</b
-            ><b class="m" style="--x: 28.5%; --y: 68%">6</b
-            ><b class="m" style="--x: 3.6%; --y: 15%">7</b>
+            <img
+              src="capturas/spa-inicio-operador-cartera.jpg"
+              alt="Registro rápido, próximas cuotas y actividad reciente"
+            /><b class="m" style="--x: 35%; --y: 12%">1</b
+            ><b class="m" style="--x: 40%; --y: 41%">2</b
+            ><b class="m" style="--x: 85%; --y: 41%">3</b>
+          </div>
+        </figure>
+        <figure class="marco">
+          <div class="barra">
+            <i></i><i></i><i></i><span>srpp.oasisseguros.ec</span
+            ><b class="etq actual">Implementado · v1.0.0</b>
+          </div>
+          <div class="vista">
+            <img
+              src="capturas/spa-inicio-admin.jpg"
+              alt="Prima por ramo, salud del anclaje y recibos del administrador"
+            /><b class="m" style="--x: 34%; --y: 30%">4</b
+            ><b class="m" style="--x: 39%; --y: 68%">5</b
+            ><b class="m" style="--x: 72%; --y: 68%">6</b
+            ><b class="m" style="--x: 14%; --y: 63%">7</b>
           </div>
         </figure>
         <ol class="notas">
           <li>
-            <b>Buscador global</b>Clientes, pólizas y recibos agrupados; la tecla <code>/</code> lo
-            enfoca.<small>Nielsen 7 · ADR-031</small>
+            <b>Registro rápido</b>Póliza, cuota, monto (se llena con lo pendiente) y referencia en
+            una fila; las mismas reglas que el formulario completo, que se abre desde el
+            enlace.<small>RN-01 · RN-02 · RN-22</small>
           </li>
           <li>
-            <b>Avisos y usuario</b>Campana con lo pendiente y menú con «Mi cuenta» y «Cerrar
-            sesión».<small>ADR-031</small>
+            <b>Próximas cuotas</b>Del vencimiento más cercano, con el plazo en texto e ícono
+            («Venció hace 337 días»); «Ver la cartera».<small>HU-38 · WCAG 1.4.1</small>
           </li>
           <li>
-            <b>Lo que hay que hacer, primero</b>«Por validar» en el panel de noche, con la cifra en
-            dorado.<small>The Task First Rule · RF-35</small>
+            <b>Actividad reciente</b>Pagos validados y por validar en una línea de tiempo con su
+            insignia; «Ver los pagos».<small>HU-20</small>
           </li>
           <li>
-            <b>La cifra filtra</b>Validados hoy, cuotas vencidas y recaudado; cada una lleva a su
-            lista.<small>M5 · Nielsen 7</small>
+            <b>Prima por ramo y por aseguradora</b>Barras horizontales: cobrado en tinta y pendiente
+            en borde de campo, con el ícono del ramo y la leyenda en texto.<small
+              >ADR-033 · M1</small
+            >
           </li>
           <li>
-            <b>Registro rápido</b>Póliza, cuota, monto y referencia en una fila; queda «Por
-            validar».<small>RN-01 · RN-02</small>
+            <b>Salud del anclaje (solo ADMIN)</b>Saldo de la cuenta operadora en cifra dorada, barra
+            contra el umbral y hora de la lectura.<small>HU-42</small>
           </li>
           <li>
-            <b>Por validar y vencen esta semana</b>Listas cortas, de la más antigua a la más
-            reciente, con su acción.<small>HU-38</small>
+            <b>Recibos en la cadena</b>Verificables, en proceso y que requieren atención, con «Ver
+            los recibos».<small>HU-24 · HU-26</small>
           </li>
           <li>
-            <b>Riel del personal</b>Inicio, Clientes, Pólizas, Pagos, Cartera, Recibos y Reportes;
-            sin avatar ni «Registrar».<small>ADR-031 · WCAG 2.5.8</small>
+            <b>Administración en el riel</b>El administrador ve además la sección Administración con
+            «Admin.».<small>HU-03</small>
+          </li>
+          <li class="mas">
+            <b>Cartera</b>Barra apilada al día, por vencer y vencida en los tonos de estado, con su
+            leyenda en texto (fuera de la vista).<small>ADR-033</small>
           </li>
         </ol>
+      </div>
+    </section>
+
+    <!-- 102 · Navegación del personal -->
+    <section class="hoja">
+      <header class="cab">
+        <h2>Navegación del personal: buscador global</h2>
+        <span class="folio"></span>
+      </header>
+      <div class="cuerpo doble" style="--c: 4">
+        <figure class="marco">
+          <div class="barra">
+            <i></i><i></i><i></i><span>srpp.oasisseguros.ec</span
+            ><b class="etq actual">Implementado · v1.0.0</b>
+          </div>
+          <div class="vista">
+            <img
+              src="capturas/spa-buscador.jpg"
+              alt="Buscador global abierto con los accesos rápidos"
+            /><b class="m" style="--x: 58%; --y: 4%">1</b
+            ><b class="m" style="--x: 52%; --y: 14%">2</b
+            ><b class="m" style="--x: 53%; --y: 47%">3</b>
+          </div>
+        </figure>
+        <figure class="marco">
+          <div class="barra">
+            <i></i><i></i><i></i><span>srpp.oasisseguros.ec</span
+            ><b class="etq actual">Implementado · v1.0.0</b>
+          </div>
+          <div class="vista">
+            <img
+              src="capturas/spa-buscador-cliente.jpg"
+              alt="Buscador global con un cliente encontrado"
+            /><b class="m" style="--x: 52%; --y: 14%">4</b>
+          </div>
+        </figure>
+        <ol class="notas">
+          <li>
+            <b>Siempre a mano</b>En la cabecera fija; <code>/</code> o Ctrl/⌘K lo enfocan desde
+            cualquier pantalla.<small>Nielsen 7 · ADR-033</small>
+          </li>
+          <li>
+            <b>Accesos rápidos</b>Con el campo vacío: pagos por validar, registrar pago, nueva
+            póliza, cartera vencida y verificar recibo.<small>DESIGN.md · Cabecera</small>
+          </li>
+          <li>
+            <b>Teclado primero</b>Flechas para moverse, Enter para abrir y Esc para cerrar, dicho al
+            pie de la lista.<small>WCAG 2.1.1</small>
+          </li>
+          <li>
+            <b>Clientes</b>Busca sin tildes por nombre o identificación y abre
+            <code>/clientes?q=</code> con el cliente.<small>D8 de S6</small>
+          </li>
+          <li>
+            <b>Riel expandible</b>248 px desde 1280 px y 92 px al contraerlo («Contraer menú»); la
+            preferencia se recuerda. La página de Pagos se muestra contraída.<small>ADR-033</small>
+          </li>
+          <li>
+            <b>Indicador deslizante</b>El fondo del ítem activo es un solo elemento detrás del texto
+            que se desliza en 300 ms.<small>DESIGN.md · Navigation</small>
+          </li>
+          <li>
+            <b>Transiciones de vista</b>El contenido sale en 120 ms y entra subiendo 8 px en 300 ms;
+            la navegación queda quieta.<small>ADR-033 · WCAG 2.3.3</small>
+          </li>
+          <li class="mas">
+            <b>En el teléfono</b>Barra inferior con «Más» y el buscador en un diálogo: páginas de
+            teléfono del personal.<small>ADR-033</small>
+          </li>
+        </ol>
+        <p class="pie" style="grid-column: 1/-1; margin: 0">
+          Pólizas, pagos y recibos no entran todavía en el buscador: la búsqueda global completa es
+          HU-57 (versión posterior).
+        </p>
       </div>
     </section>
 
@@ -2156,49 +2370,114 @@
         <span class="folio"></span>
       </header>
       <div class="cuerpo pantalla">
-        <figure class="marco">
-          <div class="barra">
-            <i></i><i></i><i></i><span>srpp.oasisseguros.ec/pagos</span
-            ><b class="etq diseno">Diseño final · fase del S5</b>
-          </div>
-          <div class="vista">
-            <img src="capturas/proto-pagos.jpg" alt="Pagos del diseño final" /><b
-              class="m"
-              style="--x: 68.8%; --y: 17.5%"
-              >1</b
-            ><b class="m" style="--x: 28.5%; --y: 25.5%">2</b
-            ><b class="m" style="--x: 41%; --y: 45%">3</b
-            ><b class="m" style="--x: 37%; --y: 68%">4</b
-            ><b class="m" style="--x: 71.5%; --y: 58.5%">5</b
-            ><b class="m" style="--x: 89.8%; --y: 58.5%">6</b>
-          </div>
-        </figure>
+        <div>
+          <figure class="marco">
+            <div class="barra">
+              <i></i><i></i><i></i><span>srpp.oasisseguros.ec/pagos</span
+              ><b class="etq actual">Implementado · v1.0.0</b>
+            </div>
+            <div class="vista">
+              <img src="capturas/spa-pagos.jpg" alt="Pagos con el riel contraído" /><b
+                class="m"
+                style="--x: 83%; --y: 17%"
+                >1</b
+              ><b class="m" style="--x: 36%; --y: 27%">2</b
+              ><b class="m" style="--x: 28%; --y: 45%">3</b
+              ><b class="m" style="--x: 24%; --y: 59%">4</b
+              ><b class="m" style="--x: 69%; --y: 71%">5</b
+              ><b class="m" style="--x: 85%; --y: 71%">6</b
+              ><b class="m" style="--x: 5%; --y: 72%">7</b>
+            </div>
+          </figure>
+        </div>
         <ol class="notas">
           <li>
-            <b>Dos formas de registrar</b>«Registrar pago» en tinta y «Cargar notificación» de la
-            aseguradora en papel.<small>HU-16 · HU-50</small>
+            <b>Una acción primaria</b>«Registrar pago» en tinta.<small>HU-16 · Regla 8</small>
           </li>
           <li>
-            <b>Las cifras filtran</b>Por validar (noche), Validados con el monto de hoy, Rechazados
-            y Todos; la activa lleva aro y marca.<small>M5 · Nielsen 7</small>
+            <b>Las cifras filtran</b>Por validar, Validados y Rechazados; la activa lleva aro y
+            marca.<small>M5</small>
+          </li>
+          <li><b>Leyenda de estados</b>Un <code>&lt;details&gt;</code> nativo.<small>M2</small></li>
+          <li>
+            <b>Filtros en la URL</b>Estado, fechas, póliza y cliente; se recargan y se
+            comparten.<small>HU-20</small>
           </li>
           <li>
-            <b>Buscar y exportar</b>Por cliente, póliza o referencia; «Exportar» como acción de
-            texto.<small>HU-20 · HU-21</small>
-          </li>
-          <li>
-            <b>Antigüedad en texto</b>«hace 7 días» en aviso cuando un pago espera demasiado.<small
+            <b>Estado y antigüedad</b>Insignia con texto e ícono y «Registrado ayer».<small
               >WCAG 1.4.1</small
             >
           </li>
-          <li><b>Estado del pago</b>Texto, ícono y color.<small>WCAG 1.4.1</small></li>
           <li>
-            <b>La acción en la fila</b>«Revisar» abre la mesa de validación; ya resueltos,
-            «Recibo».<small>RNF-21 · HU-18 · HU-19</small>
+            <b>Tres acciones en la fila</b>«Ver» abre la página; «Validar» y «Rechazar», su
+            ventana.<small>ADR-034 · RNF-21</small>
           </li>
+          <li><b>Riel contraído</b>92 px: caben todas las columnas.<small>ADR-033</small></li>
           <li class="mas">
-            <b>Paginación y leyenda</b>Ocho filas por página con números, y «¿Qué significa cada
-            estado?» al pie.<small>M2 · ADR-031</small>
+            <b>Paginación</b>Ocho filas por página. «Exportar» es HU-21 (versión posterior).<small
+              >DESIGN.md</small
+            >
+          </li>
+        </ol>
+      </div>
+    </section>
+
+    <!-- 111 · Detalle del pago -->
+    <section class="hoja">
+      <header class="cab">
+        <h2>Página del pago</h2>
+        <span class="folio"></span>
+      </header>
+      <div class="cuerpo pantalla">
+        <div>
+          <figure class="marco">
+            <div class="barra">
+              <i></i><i></i><i></i><span>srpp.oasisseguros.ec/pagos/:id</span
+              ><b class="etq actual">Implementado · v1.0.0</b>
+            </div>
+            <div class="vista">
+              <img
+                src="capturas/spa-pago-detalle.jpg"
+                alt="Página de detalle de un pago validado"
+              /><b class="m" style="--x: 73%; --y: 4%">1</b
+              ><b class="m" style="--x: 87%; --y: 15%">2</b
+              ><b class="m" style="--x: 37%; --y: 27%">3</b
+              ><b class="m" style="--x: 79%; --y: 40%">4</b
+              ><b class="m" style="--x: 76%; --y: 54%">5</b
+              ><b class="m" style="--x: 72%; --y: 79%">6</b
+              ><b class="m" style="--x: 30%; --y: 79%">7</b>
+            </div>
+          </figure>
+        </div>
+        <ol class="notas">
+          <li>
+            <b>Migas</b>«Pagos / Detalle de pago» en la cabecera; la página tiene URL y se
+            recarga.<small>ADR-034</small>
+          </li>
+          <li>
+            <b>Volver</b>Regresa con el historial o, si se entró por un enlace, a la lista de
+            pagos.<small>ADR-034 · Nielsen 3</small>
+          </li>
+          <li>
+            <b>Resumen de noche</b>Monto en oro, fecha, método, referencia y el estado.<small
+              >DESIGN.md · Páginas de detalle</small
+            >
+          </li>
+          <li>
+            <b>Cuotas que cubre</b>La aplicación del pago a cada cuota, con su vencimiento y su
+            monto.<small>D12 y D13 de S5</small>
+          </li>
+          <li>
+            <b>Seguimiento</b>Registrado, revisado y validado con recibo, cada paso con su
+            fecha.<small>M6 · HU-18</small>
+          </li>
+          <li>
+            <b>Recibo</b>Código, insignia y «Ver recibo»; un pago por validar ofrece aquí validar o
+            rechazar.<small>HU-22</small>
+          </li>
+          <li>
+            <b>Cliente y póliza</b>Tarjetas con enlace a sus páginas, el contacto y el saldo de la
+            póliza.<small>ADR-034</small>
           </li>
         </ol>
       </div>
@@ -2214,7 +2493,7 @@
         <figure class="marco">
           <div class="barra">
             <i></i><i></i><i></i><span>srpp.oasisseguros.ec/pagos/cargar</span
-            ><b class="etq diseno">Diseño · se implementa en S8</b>
+            ><b class="etq diseno">Diseño · S8</b>
           </div>
           <div class="vista">
             <img src="capturas/proto-cargar.jpg" alt="Vista previa de la carga de cobros" />
@@ -2256,20 +2535,25 @@
       <div class="cuerpo doble" style="--c: 4">
         <figure class="marco">
           <div class="barra">
-            <i></i><i></i><i></i><span>/pagos · Validar pago</span
-            ><b class="etq actual">Interfaz actual · S4</b>
+            <i></i><i></i><i></i><span>srpp.oasisseguros.ec/pagos · Validar pago</span
+            ><b class="etq actual">Implementado · v1.0.0</b>
           </div>
           <div class="vista">
-            <img src="capturas/spa-dialogo-validar.jpg" alt="Diálogo Validar pago" />
-            <b class="m" style="--x: 30.5%; --y: 25%">1</b
-            ><b class="m" style="--x: 30.5%; --y: 37%">2</b
-            ><b class="m" style="--x: 30.5%; --y: 60%">3</b
-            ><b class="m" style="--x: 55%; --y: 72.6%">4</b>
+            <img src="capturas/spa-dialogo-validar.jpg" alt="Ventana Validar pago" /><b
+              class="m"
+              style="--x: 27%; --y: 20%"
+              >1</b
+            ><b class="m" style="--x: 37%; --y: 31%">2</b
+            ><b class="m" style="--x: 29%; --y: 58%">3</b
+            ><b class="m" style="--x: 70%; --y: 35%">4</b
+            ><b class="m" style="--x: 72%; --y: 52%">5</b
+            ><b class="m" style="--x: 75%; --y: 59%">6</b
+            ><b class="m" style="--x: 80%; --y: 83%">7</b>
           </div>
         </figure>
         <figure class="marco">
           <div class="barra">
-            <i></i><i></i><i></i><span>/pagos/validar · notificación</span
+            <i></i><i></i><i></i><span>srpp.oasisseguros.ec/pagos/validar · notificación</span
             ><b class="etq diseno">Diseño · versión posterior</b>
           </div>
           <div class="vista">
@@ -2282,33 +2566,36 @@
         <ol class="notas">
           <li>
             <b>La consecuencia, en llano</b>«Se emitirá el recibo y se registrará para que
-            cualquiera pueda verificarlo. El cliente lo verá en su portal. La acción no se puede
-            deshacer.»<small>M8 · Nielsen 2</small>
+            cualquiera pueda verificarlo. El cliente lo verá en su portal.»<small
+              >M8 · Nielsen 2</small
+            >
           </li>
           <li>
-            <b>El pago a la vista</b>Póliza, monto, fecha, método y referencia sobre arena
+            <b>El pago como hoja</b>Referencia, monto, fecha, método y póliza sobre arena
             hundida.<small>HU-18 · Nielsen 6</small>
           </li>
           <li>
-            <b>Confirmación explícita</b>La casilla es obligatoria; la nota de auditoría, opcional.
-            RN-01 y RN-02 se vuelven a exigir al validar.<small>HU-18 · RN-01 · RN-02</small>
+            <b>Comprobaciones</b>Póliza vigente, monto dentro del saldo y referencia, con ícono y
+            texto.<small>RN-01 · RN-02 · Nielsen 1</small>
           </li>
           <li>
-            <b>Tres acciones como máximo</b>«Validar» en la fila, casilla y «Validar y emitir
-            recibo», la única dorada.<small>RNF-21</small>
+            <b>Monto y saldo</b>Panel de noche con el monto en oro, el cliente y el saldo tras
+            validar.<small>RN-02</small>
           </li>
           <li>
-            <b>Mesa en dos paneles</b>La notificación de la aseguradora (archivo y fila) a la
-            izquierda, la decisión a la derecha.<small>HU-50 · HU-18</small>
+            <b>Cuotas que cubre</b>«Al validar: la cuota 4 queda Pagada.»<small>D12 de S5</small>
           </li>
           <li>
-            <b>El sistema compara</b>Monto contra la cuota, referencia sin uso previo y póliza de la
-            aseguradora.<small>RN-02 · RN-22 · RN-23</small>
+            <b>Confirmación explícita</b>Casilla obligatoria y nota de auditoría opcional; RN-01 y
+            RN-02 se vuelven a exigir al validar.<small>HU-18</small>
           </li>
           <li>
-            <b>Rechazar junto a validar</b>Contorno rojo; abre el motivo en el mismo panel.<small
-              >HU-19</small
-            >
+            <b>Tres acciones como máximo</b>«Validar» en la fila, la casilla y «Validar y emitir
+            recibo».<small>RNF-21</small>
+          </li>
+          <li class="mas">
+            <b>Mesa en dos paneles</b>Con la notificación de la aseguradora a la izquierda y la
+            decisión a la derecha (prototipo, versión posterior).<small>HU-50 · HU-17</small>
           </li>
         </ol>
       </div>
@@ -2323,23 +2610,24 @@
       <div class="cuerpo doble" style="--c: 4">
         <figure class="marco">
           <div class="barra">
-            <i></i><i></i><i></i><span>/pagos · Rechazar pago</span
-            ><b class="etq actual">Interfaz actual · S4</b>
+            <i></i><i></i><i></i><span>srpp.oasisseguros.ec/pagos · Rechazar pago</span
+            ><b class="etq actual">Implementado · v1.0.0</b>
           </div>
           <div class="vista">
             <img
               src="capturas/spa-dialogo-rechazar.jpg"
-              alt="Diálogo Rechazar pago con un motivo elegido"
-            />
-            <b class="m" style="--x: 30.5%; --y: 14.8%">1</b
-            ><b class="m" style="--x: 30.5%; --y: 55%">2</b
-            ><b class="m" style="--x: 30.5%; --y: 75%">3</b
-            ><b class="m" style="--x: 57%; --y: 85.5%">4</b>
+              alt="Ventana Rechazar pago con un motivo elegido"
+            /><b class="m" style="--x: 60%; --y: 10%">1</b
+            ><b class="m" style="--x: 50%; --y: 22%">2</b
+            ><b class="m" style="--x: 45%; --y: 41%">3</b
+            ><b class="m" style="--x: 46%; --y: 64%">4</b
+            ><b class="m" style="--x: 60%; --y: 79%">5</b
+            ><b class="m" style="--x: 71%; --y: 84%">6</b>
           </div>
         </figure>
         <figure class="marco">
           <div class="barra">
-            <i></i><i></i><i></i><span>/pagos/validar · comprobante</span
+            <i></i><i></i><i></i><span>srpp.oasisseguros.ec/pagos/validar · comprobante</span
             ><b class="etq diseno">Diseño · versión posterior</b>
           </div>
           <div class="vista">
@@ -2351,35 +2639,35 @@
         </figure>
         <ol class="notas">
           <li>
-            <b>El cliente lo verá</b>«El cliente verá el motivo en su portal», en negrita.<small
-              >M8 · HU-19</small
+            <b>El cliente lo verá</b>«El cliente verá el motivo en su portal», en negrita, antes de
+            decidir.<small>M8 · HU-19</small>
+          </li>
+          <li>
+            <b>El pago a la vista</b>Póliza, monto, fecha, método y referencia.<small
+              >Nielsen 6</small
             >
           </li>
           <li>
-            <b>Motivos frecuentes en chips</b>Un toque llena el motivo; el elegido se pinta en tinta
+            <b>Motivos frecuentes</b>Chips que llenan el motivo; el elegido va en tinta con su marca
             y se puede editar.<small>Nielsen 7</small>
           </li>
           <li>
-            <b>Motivo de 5 a 300 caracteres</b>Contador visible; el botón se habilita dentro del
-            rango.<small>HU-19 · WCAG 3.3.2</small>
+            <b>Motivo obligatorio</b>De 5 a 300 caracteres; la ayuda dice que el cliente lo leerá
+            tal cual.<small>HU-19 · WCAG 3.3.2</small>
+          </li>
+          <li>
+            <b>Contador visible</b>El botón se habilita solo dentro del rango.<small
+              >WCAG 3.3.1</small
+            >
           </li>
           <li>
             <b>Rojo sólido solo aquí</b>Rechazar es final: la única acción en rojo sólido.<small
               >RN-03</small
             >
           </li>
-          <li>
-            <b>Comprobante como hoja</b>El documento del cliente (HU-17) se distingue de la interfaz
-            con un giro de -0,6°.<small>HU-17 · Gestalt</small>
-          </li>
-          <li>
-            <b>Comprobaciones visibles</b>Lo que el sistema ya cotejó, con icono y texto.<small
-              >Nielsen 1</small
-            >
-          </li>
-          <li>
-            <b>Mismo rechazo en la mesa</b>Chips, motivo obligatorio y «Rechazar pago» en rojo
-            sólido.<small>HU-19 · HU-39</small>
+          <li class="mas">
+            <b>Comprobante como hoja</b>En la mesa del prototipo, el documento del cliente con un
+            giro de -0,6° (HU-17, versión posterior).<small>HU-17 · Gestalt</small>
           </li>
         </ol>
       </div>
@@ -2392,37 +2680,42 @@
         <span class="folio"></span>
       </header>
       <div class="cuerpo pantalla">
-        <figure class="marco">
-          <div class="barra">
-            <i></i><i></i><i></i><span>/pagos · Registrar pago</span
-            ><b class="etq actual">Interfaz actual · S4</b>
-          </div>
-          <div class="vista">
-            <img
-              src="capturas/spa-formulario-pago.jpg"
-              alt="Formulario de registro de pago con las ayudas de cada campo"
-            />
-            <b class="m" style="--x: 30.5%; --y: 29%">1</b
-            ><b class="m" style="--x: 30.5%; --y: 43.7%">2</b
-            ><b class="m" style="--x: 50%; --y: 44.5%">3</b
-            ><b class="m" style="--x: 30.5%; --y: 63%">4</b
-            ><b class="m" style="--x: 30.5%; --y: 74.4%">5</b
-            ><b class="m" style="--x: 30.5%; --y: 79.4%">6</b>
-          </div>
-        </figure>
+        <div>
+          <figure class="marco">
+            <div class="barra">
+              <i></i><i></i><i></i><span>srpp.oasisseguros.ec/pagos · Registrar pago</span
+              ><b class="etq actual">Implementado · v1.0.0</b>
+            </div>
+            <div class="vista">
+              <img
+                src="capturas/spa-formulario-pago.jpg"
+                alt="Ventana Registrar pago con la ayuda de cada campo"
+              /><b class="m" style="--x: 44%; --y: 7%">1</b
+              ><b class="m" style="--x: 37%; --y: 22%">2</b
+              ><b class="m" style="--x: 38%; --y: 37%">3</b
+              ><b class="m" style="--x: 60%; --y: 37%">4</b
+              ><b class="m" style="--x: 39%; --y: 62%">5</b
+              ><b class="m" style="--x: 40%; --y: 73%">6</b
+              ><b class="m" style="--x: 56%; --y: 91%">7</b>
+            </div>
+          </figure>
+        </div>
         <ol class="notas">
           <li>
-            <b>Solo pólizas vigentes</b>Combobox con búsqueda en el servidor; la ayuda lo dice antes
-            de buscar.<small>RN-01 · M4 · Nielsen 6</small>
+            <b>Las reglas, antes</b>«El pago queda por validar. La póliza debe estar vigente y el
+            monto no puede superar su saldo pendiente.»<small>M4 · Nielsen 5</small>
           </li>
           <li>
-            <b>Monto con su regla</b>La ayuda pide dólares con punto decimal y avisa que el monto no
-            puede superar el saldo pendiente de la póliza.<small>RN-02 · M4</small>
+            <b>Solo pólizas vigentes</b>Combobox ARIA 1.2 con búsqueda en el servidor; la ayuda lo
+            dice antes de buscar.<small>RN-01 · Nielsen 6</small>
           </li>
           <li>
-            <b>Fecha</b>«El día en que se hizo el pago; no puede ser posterior a hoy.»<small
-              >D6 · M4</small
-            >
+            <b>Monto con su regla</b>Dólares con punto decimal, sin superar el saldo; el error trae
+            el saldo permitido.<small>RN-02 · WCAG 3.3.3</small>
+          </li>
+          <li>
+            <b>Fecha</b>«El día en que se hizo el pago; no puede ser posterior a hoy» (hoy de
+            Guayaquil).<small>D6</small>
           </li>
           <li>
             <b>Débito bancario primero</b>El medio con el que cobran las aseguradoras.<small
@@ -2430,17 +2723,12 @@
             >
           </li>
           <li>
-            <b>Referencia única</b>La ayuda avisa que la referencia es única en cada póliza; un
-            duplicado sale como error bajo el campo.<small>RN-22 · WCAG 3.3.1</small>
+            <b>Referencia única</b>No se repite en la misma póliza; un duplicado sale bajo el
+            campo.<small>RN-22 · WCAG 3.3.1</small>
           </li>
           <li>
-            <b>Ayuda y error enlazados</b><code>aria-describedby</code> lee primero la ayuda y luego
-            el error, que trae el valor permitido.<small>WCAG 3.3.3 · 1.3.1</small>
-          </li>
-          <li class="mas">
-            <b>Después</b>Saldo pendiente antes de guardar y cuotas que cubre el pago.<small
-              >HU-15 · S6 · HU-36 · S5</small
-            >
+            <b>Una acción primaria</b>«Registrar pago» en tinta; la X y Esc cierran sin
+            guardar.<small>Regla 8 · WCAG 2.1.2</small>
           </li>
         </ol>
       </div>
@@ -2449,44 +2737,60 @@
     <!-- 16 · Cartera -->
     <section class="hoja">
       <header class="cab">
-        <h2>Cartera: cuotas vencidas</h2>
+        <h2>Cartera: cuotas por vencer y vencidas</h2>
         <span class="folio"></span>
       </header>
       <div class="cuerpo pantalla">
-        <figure class="marco">
-          <div class="barra">
-            <i></i><i></i><i></i><span>srpp.oasisseguros.ec/cartera</span
-            ><b class="etq diseno">Diseño · implementado en S5</b>
-          </div>
-          <div class="vista">
-            <img src="capturas/proto-cartera.jpg" alt="Cuotas vencidas" />
-          </div>
-        </figure>
-        <ol class="notas sinpin">
+        <div>
+          <figure class="marco">
+            <div class="barra">
+              <i></i><i></i><i></i><span>srpp.oasisseguros.ec/cartera</span
+              ><b class="etq actual">Implementado · v1.0.0</b>
+            </div>
+            <div class="vista">
+              <img src="capturas/spa-cartera.jpg" alt="Cartera de cuotas" /><b
+                class="m"
+                style="--x: 45%; --y: 27%"
+                >1</b
+              ><b class="m" style="--x: 54%; --y: 19.5%">2</b
+              ><b class="m" style="--x: 42%; --y: 46%">3</b
+              ><b class="m" style="--x: 30%; --y: 61%">4</b
+              ><b class="m" style="--x: 52%; --y: 73%">5</b
+              ><b class="m" style="--x: 74%; --y: 73%">6</b
+              ><b class="m" style="--x: 96%; --y: 74%">7</b>
+            </div>
+          </figure>
+        </div>
+        <ol class="notas">
           <li>
-            <b>Antigüedad a la vista</b>Venció, días de atraso y monto en columnas propias.<small
-              >HU-38 · RF-43</small
-            >
+            <b>Cifras que filtran</b>Por vencer (7 días), Vencidas y Todas.<small>M5 · HU-38</small>
           </li>
           <li>
-            <b>Atraso en texto y tono</b>Más de 20 días en error; menos, en aviso.<small
+            <b>Cuánto y cuándo</b>Lo vencido y lo que vence esta semana.<small>Nielsen 1</small>
+          </li>
+          <li><b>Leyenda</b>También aquí.<small>M2</small></li>
+          <li>
+            <b>Filtros en la URL</b>Cliente, aseguradora y vencimiento.<small>D16 de S5</small>
+          </li>
+          <li>
+            <b>Plazo en texto</b>«Venció hace 337 días», con su ícono, bajo la fecha.<small
               >WCAG 1.4.1</small
             >
           </li>
           <li>
-            <b>Ramo con su ícono</b><code>RamoEtiqueta</code>, igual que en Pólizas.<small
-              >M1</small
-            >
-          </li>
-          <li><b>Leyenda</b>«¿Qué significa cada estado?» también aquí.<small>M2</small></li>
-          <li>
-            <b>Recordar en la fila</b>Envía el correo con monto y fecha.<small
-              >HU-40 · versión posterior</small
+            <b>Pendiente y atraso</b>Lo que falta, lo abonado y los días de atraso.<small
+              >RN-16 · Q18</small
             >
           </li>
           <li>
-            <b>Recordar a todos</b>Botón de papel: la vista no tiene acción primaria que
-            compita.<small>HU-40 · RF-45</small>
+            <b>Registrar desde la fila</b>Abre el formulario con la póliza elegida.<small
+              >HU-16</small
+            >
+          </li>
+          <li class="mas">
+            <b>Recordar</b>El recordatorio por correo es HU-40 (versión posterior).<small
+              >HU-40</small
+            >
           </li>
         </ol>
       </div>
@@ -2499,260 +2803,325 @@
         <span class="folio"></span>
       </header>
       <div class="cuerpo pantalla">
-        <figure class="marco">
-          <div class="barra">
-            <i></i><i></i><i></i><span>srpp.oasisseguros.ec/clientes</span
-            ><b class="etq diseno">Diseño final · fase del S5</b>
-          </div>
-          <div class="vista">
-            <img src="capturas/proto-clientes.jpg" alt="Lista de clientes" /><b
-              class="m"
-              style="--x: 84.5%; --y: 17.5%"
-              >1</b
-            ><b class="m" style="--x: 73%; --y: 25.5%">2</b
-            ><b class="m" style="--x: 64.5%; --y: 45%">3</b
-            ><b class="m" style="--x: 10%; --y: 58.5%">4</b
-            ><b class="m" style="--x: 64.8%; --y: 58.5%">5</b
-            ><b class="m" style="--x: 76.5%; --y: 58.5%">6</b
-            ><b class="m" style="--x: 91.2%; --y: 58.5%">7</b>
-          </div>
-        </figure>
+        <div>
+          <figure class="marco">
+            <div class="barra">
+              <i></i><i></i><i></i><span>srpp.oasisseguros.ec/clientes</span
+              ><b class="etq actual">Implementado · v1.0.0</b>
+            </div>
+            <div class="vista">
+              <img src="capturas/spa-clientes.jpg" alt="Lista de clientes" /><b
+                class="m"
+                style="--x: 91%; --y: 13%"
+                >1</b
+              ><b class="m" style="--x: 79%; --y: 13%">2</b
+              ><b class="m" style="--x: 64%; --y: 27%">3</b
+              ><b class="m" style="--x: 50%; --y: 57%">4</b
+              ><b class="m" style="--x: 46%; --y: 64%">5</b
+              ><b class="m" style="--x: 24%; --y: 72%">6</b
+              ><b class="m" style="--x: 60%; --y: 70%">7</b
+              ><b class="m" style="--x: 86%; --y: 70%">8</b>
+            </div>
+          </figure>
+        </div>
         <ol class="notas">
           <li>
-            <b>Una acción primaria</b>«Nuevo cliente» en tinta abre el diálogo de alta.<small
+            <b>Una acción primaria</b>«Nuevo cliente» en tinta abre la ventana de alta.<small
               >HU-07 · Regla 8</small
             >
           </li>
           <li>
-            <b>Cifras que filtran</b>Todos, Activos, En mora (noche) y Sin póliza vigente; volver a
-            pulsar la activa quita el filtro.<small>M5 · Nielsen 7</small>
+            <b>Importar</b>Lleva a la importación de clientes y pólizas desde una plantilla.<small
+              >HU-34</small
+            >
           </li>
           <li>
-            <b>Barra de la lista</b>Conteo, buscador por nombre, identificación o póliza, tipo y
-            «Exportar».<small>HU-09</small>
+            <b>Cifras que filtran</b>Total, Activos (noche, activa) e Inactivos.<small>M5</small>
+          </li>
+          <li><b>Buscar sin tildes</b>Por nombre o identificación.<small>D8 de S6</small></li>
+          <li><b>Filtro visible</b>Chip con su X y «Limpiar todo».<small>Nielsen 1</small></li>
+          <li>
+            <b>Identidad en dos líneas</b>Avatar (círculo persona, cuadrado sociedad), nombre y
+            cédula o RUC.<small>RN-11</small>
           </li>
           <li>
-            <b>Identidad en dos líneas</b>Avatar con iniciales (círculo para personas, cuadrado para
-            sociedades), nombre e identificación enmascarada.<small>RN-11 · ADR-031</small>
-          </li>
-          <li>
-            <b>Pólizas por ramo</b>Conteo e íconos de ramo apilados; el nombre accesible lista los
+            <b>Pólizas por ramo</b>Íconos apilados y el conteo; el nombre accesible lista los
             ramos.<small>M1</small>
           </li>
           <li>
-            <b>Estado del cliente</b>Activo, En mora, Sin póliza vigente o Sin pólizas, siempre con
-            texto e ícono.<small>WCAG 1.4.1</small>
-          </li>
-          <li>
-            <b>Ver</b>Abre la ventana del cliente; la fila entera también.<small>ADR-031</small>
+            <b>Fila que navega</b>Abre la ficha; el menú «⋯» guarda editar y desactivar.<small
+              >ADR-034</small
+            >
           </li>
         </ol>
       </div>
     </section>
 
-    <!-- 171 · Pólizas -->
+    <!-- 171 · Ficha del cliente -->
+    <section class="hoja">
+      <header class="cab">
+        <h2>Ficha del cliente</h2>
+        <span class="folio"></span>
+      </header>
+      <div class="cuerpo pantalla">
+        <div>
+          <figure class="marco">
+            <div class="barra">
+              <i></i><i></i><i></i><span>srpp.oasisseguros.ec/clientes/:id</span
+              ><b class="etq actual">Implementado · v1.0.0</b>
+            </div>
+            <div class="vista">
+              <img src="capturas/spa-cliente-ficha.jpg" alt="Página de detalle de un cliente" /><b
+                class="m"
+                style="--x: 60%; --y: 15%"
+                >1</b
+              ><b class="m" style="--x: 50%; --y: 26%">2</b
+              ><b class="m" style="--x: 37%; --y: 48%">3</b
+              ><b class="m" style="--x: 31%; --y: 62%">4</b
+              ><b class="m" style="--x: 70%; --y: 49%">5</b
+              ><b class="m" style="--x: 78%; --y: 4%">6</b>
+            </div>
+          </figure>
+        </div>
+        <ol class="notas">
+          <li>
+            <b>Acciones del cliente</b>«Volver», «Editar», «Escribir» y «Llamar» en el
+            encabezado.<small>ADR-034</small>
+          </li>
+          <li>
+            <b>Resumen de noche</b>Avatar en oro, cliente desde, estado, pólizas vigentes, prima,
+            saldo pendiente en oro y en mora.<small>DESIGN.md · Páginas de detalle</small>
+          </li>
+          <li>
+            <b>Cuenta del portal</b>Activa, desactivada, pendiente de primer ingreso o sin cuenta;
+            el ADMIN la crea aquí con su contraseña temporal.<small>HU-05</small>
+          </li>
+          <li>
+            <b>Pólizas</b>Tarjetas con ramo, aseguradora, estado, saldo y plazo; cada una abre su
+            página.<small>HU-10</small>
+          </li>
+          <li>
+            <b>Pagos</b>Los últimos pagos con su estado y «Ver los N en Pagos», ya filtrado por el
+            cliente.<small>HU-20</small>
+          </li>
+          <li><b>Migas</b>«Clientes / Detalle de cliente».<small>ADR-034</small></li>
+          <li class="mas">
+            <b>Contacto</b>Correo y teléfono debajo; un dato que falta se dice («Sin
+            teléfono»).<small>Nielsen 1</small>
+          </li>
+        </ol>
+      </div>
+    </section>
+
+    <!-- 172 · Pólizas -->
     <section class="hoja">
       <header class="cab">
         <h2>Pólizas: vigencia y mora</h2>
         <span class="folio"></span>
       </header>
       <div class="cuerpo pantalla">
-        <figure class="marco">
-          <div class="barra">
-            <i></i><i></i><i></i><span>srpp.oasisseguros.ec/polizas</span
-            ><b class="etq diseno">Diseño final · fase del S5</b>
-          </div>
-          <div class="vista">
-            <img src="capturas/proto-polizas.jpg" alt="Lista de pólizas" /><b
-              class="m"
-              style="--x: 85.2%; --y: 17.5%"
-              >1</b
-            ><b class="m" style="--x: 85.5%; --y: 25.5%">2</b
-            ><b class="m" style="--x: 61%; --y: 45%">3</b
-            ><b class="m" style="--x: 10%; --y: 59.8%">4</b
-            ><b class="m" style="--x: 52.8%; --y: 62.5%">5</b
-            ><b class="m" style="--x: 76%; --y: 59.8%">6</b
-            ><b class="m" style="--x: 90.2%; --y: 59.8%">7</b>
-          </div>
-        </figure>
+        <div>
+          <figure class="marco">
+            <div class="barra">
+              <i></i><i></i><i></i><span>srpp.oasisseguros.ec/polizas</span
+              ><b class="etq actual">Implementado · v1.0.0</b>
+            </div>
+            <div class="vista">
+              <img src="capturas/spa-polizas.jpg" alt="Lista de pólizas con el riel contraído" /><b
+                class="m"
+                style="--x: 91%; --y: 12%"
+                >1</b
+              ><b class="m" style="--x: 80%; --y: 12%">2</b
+              ><b class="m" style="--x: 34%; --y: 27%">3</b
+              ><b class="m" style="--x: 18%; --y: 61%">4</b
+              ><b class="m" style="--x: 55%; --y: 73%">5</b
+              ><b class="m" style="--x: 79%; --y: 73%">6</b
+              ><b class="m" style="--x: 85%; --y: 73%">7</b>
+            </div>
+          </figure>
+          <p class="pie" style="grid-column: 1/-1; margin: 0">
+            A 1280 px el número de la póliza se abrevia («POL-E2E-…»); su texto completo está en la
+            página de la póliza.
+          </p>
+        </div>
         <ol class="notas">
           <li>
-            <b>Una acción primaria</b>«Nueva póliza» en tinta abre el diálogo de alta.<small
+            <b>Una acción primaria</b>«Nueva póliza» en tinta abre la ventana de alta.<small
               >HU-12 · Regla 8</small
             >
           </li>
+          <li><b>Importar</b>También pólizas, con la misma vista previa.<small>HU-34</small></li>
           <li>
-            <b>Cifras que filtran</b>Todas, Vigentes, Vencen en 30 días y En mora (noche).<small
-              >M5 · Nielsen 7</small
-            >
+            <b>Cifras que filtran</b>Vigentes (con la prima y cuántas en mora), Vencidas y
+            Canceladas.<small>M5</small>
           </li>
+          <li><b>Filtros de trabajo</b>Cliente, aseguradora y estado.<small>HU-14</small></li>
           <li>
-            <b>Filtros de trabajo</b>Búsqueda por número, cliente o ramo; aseguradora y ramo.<small
-              >HU-14</small
-            >
-          </li>
-          <li>
-            <b>Póliza y cliente juntos</b>Número como dato principal y el cliente debajo, con su
-            avatar.<small>ADR-031</small>
-          </li>
-          <li>
-            <b>Vigencia con su plazo</b>Las dos fechas y, debajo, «Vence en 6 días» o «Venció hace 4
-            días», con ícono.<small>HU-14 · WCAG 1.4.1</small>
+            <b>Vigencia con su plazo</b>Las dos fechas, la barra del tiempo transcurrido y «Vence en
+            12 meses».<small>HU-14 · WCAG 1.4.1</small>
           </li>
           <li>
             <b>Estado y mora</b>«En mora» se suma a «Vigente»; no lo reemplaza.<small>RN-16</small>
           </li>
           <li>
-            <b>Cuotas</b>Abre la ventana de la póliza con su plan de cuotas.<small>ADR-020</small>
+            <b>Cuotas</b>Abre el plan de cuotas en una ventana; la fila abre la página de la
+            póliza.<small>ADR-020 · ADR-034</small>
           </li>
         </ol>
       </div>
     </section>
 
-    <!-- 172 · Ventanas -->
+    <!-- 173 · Detalle de póliza -->
     <section class="hoja">
       <header class="cab">
-        <h2>Detalle sin salir de la lista: ventana modal</h2>
+        <h2>Página de la póliza y plan de cuotas</h2>
         <span class="folio"></span>
       </header>
       <div class="cuerpo doble" style="--c: 4">
         <figure class="marco">
           <div class="barra">
-            <i></i><i></i><i></i><span>Ventana del cliente</span
-            ><b class="etq diseno">Diseño final · fase del S5</b>
+            <i></i><i></i><i></i><span>srpp.oasisseguros.ec/polizas/:id</span
+            ><b class="etq actual">Implementado · v1.0.0</b>
           </div>
           <div class="vista">
-            <img src="capturas/proto-cliente-ventana.jpg" alt="Ventana modal del cliente" /><b
+            <img src="capturas/spa-poliza-detalle.jpg" alt="Página de detalle de una póliza" /><b
               class="m"
-              style="--x: 39%; --y: 11%"
+              style="--x: 57%; --y: 15%"
               >1</b
-            ><b class="m" style="--x: 50%; --y: 29%">2</b
-            ><b class="m" style="--x: 50%; --y: 63%">3</b
-            ><b class="m" style="--x: 50%; --y: 84%">4</b>
+            ><b class="m" style="--x: 40%; --y: 25%">2</b
+            ><b class="m" style="--x: 42%; --y: 42%">3</b
+            ><b class="m" style="--x: 35%; --y: 53%">4</b
+            ><b class="m" style="--x: 72%; --y: 54%">5</b
+            ><b class="m" style="--x: 77%; --y: 4%">6</b>
           </div>
         </figure>
         <figure class="marco">
           <div class="barra">
-            <i></i><i></i><i></i><span>Ventana de la póliza</span
-            ><b class="etq diseno">Diseño final · fase del S5</b>
+            <i></i><i></i><i></i><span>srpp.oasisseguros.ec/polizas/:id · Cuotas</span
+            ><b class="etq actual">Implementado · v1.0.0</b>
           </div>
           <div class="vista">
-            <img src="capturas/proto-poliza-ventana.jpg" alt="Ventana modal de la póliza" /><b
+            <img src="capturas/spa-plan-cuotas.jpg" alt="Ventana del plan de cuotas" /><b
               class="m"
-              style="--x: 32%; --y: 14%"
-              >5</b
-            ><b class="m" style="--x: 50%; --y: 38%">6</b
-            ><b class="m" style="--x: 50%; --y: 53%">7</b
-            ><b class="m" style="--x: 50%; --y: 70%">8</b>
+              style="--x: 49%; --y: 21%"
+              >7</b
+            ><b class="m" style="--x: 64%; --y: 76%">8</b>
           </div>
         </figure>
         <ol class="notas">
           <li>
-            <b>Encabezado de noche</b>Avatar en oro, nombre o número, identificación y estado; la X
-            cierra, igual que Esc o un clic fuera.<small>ADR-031 · WCAG 2.1.2</small>
+            <b>Acciones con una primaria</b>«Registrar pago» en tinta; «Volver», «Cuotas» y «Editar»
+            en papel. Una póliza no vigente deshabilita el registro y dice por qué.<small
+              >RN-01 · ADR-034</small
+            >
           </li>
           <li>
-            <b>Contacto con «No registrado»</b>El dato faltante se dice; tres filas con su
-            ícono.<small>Nielsen 1</small>
+            <b>Resumen de noche</b>Número, estado, prima, pagado y el saldo en oro.<small
+              >DESIGN.md · Páginas de detalle</small
+            >
           </li>
           <li>
-            <b>Pólizas navegables</b>Cada una abre la suya dentro de la misma ventana, con «Volver a
-            María».<small>Nielsen 3</small>
+            <b>Avance y vigencia</b>Barra dorada de lo pagado, cuotas pagadas y «Termina en 5
+            meses».<small>HU-15</small>
           </li>
           <li>
-            <b>Actividad reciente</b>Pagos validados, por validar, rechazados y cuotas vencidas, con
-            su fecha.<small>HU-10</small>
+            <b>Plan de cuotas</b>Cada cuota con su vencimiento, cuándo se pagó y su insignia, en
+            línea de tiempo.<small>RN-15 · ADR-020</small>
           </li>
           <li>
-            <b>Resumen de la póliza</b>Prima, pagado y saldo en un panel de noche con la barra de
-            avance.<small>ADR-020</small>
+            <b>Pagos</b>Los pagos de la póliza con su estado; cada uno abre su página.<small
+              >ADR-034</small
+            >
           </li>
           <li>
-            <b>Aviso de mora</b>Dice qué hacer: comunicarse con el cliente.<small>Nielsen 9</small>
+            <b>Migas</b>«Pólizas / Detalle de póliza»; cobertura y condiciones debajo.<small
+              >HU-51</small
+            >
           </li>
           <li>
-            <b>Cuotas con estado</b>Fecha, monto y estado de cada una; las vencidas arriba del
-            plazo.<small>RN-15 · RN-16</small>
+            <b>Plan en una ventana</b>Acción corta sobre la página: lo pagado y las cuotas con su
+            estado.<small>ADR-034</small>
           </li>
-          <li class="mas">
-            <b>Pie con la acción</b>«Registrar pago» en tinta, deshabilitado si la póliza no está
-            vigente, con la razón.<small>RN-01</small>
+          <li>
+            <b>Dice por qué</b>«El plan no se puede cambiar: la póliza ya tiene pagos validados.»
+            Sin pagos, «Cambiar plan» y «Proponer».<small>RN-15 · Nielsen 9</small>
           </li>
         </ol>
       </div>
     </section>
 
-    <!-- 173 · Diálogos -->
+    <!-- 174 · Diálogos -->
     <section class="hoja">
       <header class="cab">
-        <h2>Diálogos de alta: nuevo cliente y nueva póliza</h2>
+        <h2>Ventanas de alta: nuevo cliente y nueva póliza</h2>
         <span class="folio"></span>
       </header>
       <div class="cuerpo doble" style="--c: 4">
         <figure class="marco">
           <div class="barra">
-            <i></i><i></i><i></i><span>Nuevo cliente</span
-            ><b class="etq diseno">Diseño final · fase del S5</b>
+            <i></i><i></i><i></i><span>srpp.oasisseguros.ec/clientes · Nuevo cliente</span
+            ><b class="etq actual">Implementado · v1.0.0</b>
           </div>
           <div class="vista">
-            <img src="capturas/proto-dialogo-cliente.jpg" alt="Diálogo de nuevo cliente" /><b
+            <img src="capturas/spa-dialogo-cliente.jpg" alt="Ventana Nuevo cliente" /><b
               class="m"
-              style="--x: 40%; --y: 38%"
+              style="--x: 43%; --y: 6%"
               >1</b
-            ><b class="m" style="--x: 38%; --y: 53%">2</b
-            ><b class="m" style="--x: 70%; --y: 53%">3</b
-            ><b class="m" style="--x: 38%; --y: 72%">4</b>
+            ><b class="m" style="--x: 45%; --y: 24%">2</b
+            ><b class="m" style="--x: 39%; --y: 48%">3</b
+            ><b class="m" style="--x: 59%; --y: 83%">4</b>
           </div>
         </figure>
         <figure class="marco">
           <div class="barra">
-            <i></i><i></i><i></i><span>Nueva póliza</span
-            ><b class="etq diseno">Diseño final · fase del S5</b>
+            <i></i><i></i><i></i><span>srpp.oasisseguros.ec/polizas · Nueva póliza</span
+            ><b class="etq actual">Implementado · v1.0.0</b>
           </div>
           <div class="vista">
-            <img src="capturas/proto-dialogo-poliza.jpg" alt="Diálogo de nueva póliza" /><b
+            <img src="capturas/spa-dialogo-poliza.jpg" alt="Ventana Nueva póliza" /><b
               class="m"
-              style="--x: 50%; --y: 42%"
+              style="--x: 42%; --y: 6%"
               >5</b
-            ><b class="m" style="--x: 38%; --y: 52%">6</b
-            ><b class="m" style="--x: 38%; --y: 65%">7</b
-            ><b class="m" style="--x: 50%; --y: 88%">8</b>
+            ><b class="m" style="--x: 38%; --y: 31%">6</b
+            ><b class="m" style="--x: 41%; --y: 46%">7</b
+            ><b class="m" style="--x: 40%; --y: 75%">8</b>
           </div>
         </figure>
         <ol class="notas">
           <li>
-            <b>Tipo de cliente</b>Persona o sociedad cambia la identificación pedida: cédula de 10
-            dígitos o RUC de 13.<small>RN-11 · ADR-017</small>
+            <b>Privacidad dicha</b>«Los datos personales nunca salen del sistema: el recibo
+            verificable no los incluye.»<small>ADR-004 · LOPDP</small>
           </li>
           <li>
-            <b>Ayuda siempre visible</b>Bajo cada campo, la regla antes del error: «10 dígitos, sin
-            guiones».<small>M4 · WCAG 3.3.2</small>
-          </li>
-          <li>
-            <b>Error junto al campo</b>Con <code>role="alert"</code>; el foco pasa al primero con
-            error.<small>WCAG 3.3.1</small>
-          </li>
-          <li>
-            <b>Una acción primaria</b>«Crear cliente» en tinta; «Cancelar» en hueso.<small
-              >Regla 8</small
+            <b>Tipo de identificación</b>Cédula, RUC o pasaporte cambia la regla del campo.<small
+              >RN-11 · ADR-017</small
             >
           </li>
           <li>
-            <b>Cliente y ramo</b>Solo los ramos activos del catálogo, y la aseguradora.<small
-              >HU-12 · ADR-018</small
+            <b>Ayuda siempre visible</b>«10 dígitos» bajo el campo, antes del error; la cédula y el
+            RUC se comprueban antes de guardar.<small>M4 · WCAG 3.3.2</small>
+          </li>
+          <li>
+            <b>Para qué el correo</b>«Aquí llegan la validación de cada pago y los
+            recordatorios.»<small>HU-39</small>
+          </li>
+          <li>
+            <b>Nace vigente</b>«La póliza se registra como vigente; la prima debe ser mayor que
+            cero.»<small>ADR-018</small>
+          </li>
+          <li>
+            <b>Cliente con búsqueda</b>Combobox de clientes activos, con la regla escrita.<small
+              >HU-12</small
             >
           </li>
           <li>
-            <b>Vigencia y prima</b>Muestra cuándo termina; la prima acepta el formato de
-            Ecuador.<small>RN-10</small>
+            <b>Catálogos activos</b>Aseguradoras y ramos activos del catálogo.<small
+              >D18 de S5</small
+            >
           </li>
           <li>
-            <b>Plan de cuotas en vivo</b>«12 cuotas de $100,00. La primera vence el 06/10/2026»
-            antes de guardar.<small>RN-15 · ADR-020</small>
-          </li>
-          <li>
-            <b>Nace vigente</b>La póliza se crea vigente y con su plan; después se abre su
-            ventana.<small>ADR-018</small>
+            <b>Prima y plan</b>«Con varias cuotas, el plan se recalcula.» El error va bajo el campo
+            con <code>role="alert"</code>.<small>ADR-020 · WCAG 3.3.1</small>
           </li>
         </ol>
       </div>
@@ -2761,104 +3130,112 @@
     <!-- 18 · Recibos y verificación -->
     <section class="hoja">
       <header class="cab">
-        <h2>Recibos y verificación (personal)</h2>
+        <h2>Recibos y verificación</h2>
         <span class="folio"></span>
       </header>
       <div
         class="cuerpo"
         style="
           display: grid;
-          grid-template-columns: 1fr 1fr;
+          grid-template-columns: 1.15fr 1fr;
           grid-template-rows: auto 1fr;
           gap: var(--e-md);
         "
       >
         <figure class="marco">
           <div class="barra">
-            <i></i><i></i><i></i><span>/recibos</span><b class="etq actual">Interfaz actual · S4</b>
+            <i></i><i></i><i></i><span>srpp.oasisseguros.ec/recibos</span
+            ><b class="etq actual">Implementado · v1.0.0</b>
           </div>
           <div class="vista">
-            <img src="capturas/spa-07-recibos-escritorio.jpg" alt="Lista de recibos" />
-            <b class="m" style="--x: 28%; --y: 16.4%">1</b
-            ><b class="m" style="--x: 27%; --y: 38.7%">2</b
-            ><b class="m" style="--x: 38.6%; --y: 38.6%">3</b
-            ><b class="m" style="--x: 87%; --y: 38.8%">4</b>
+            <img src="capturas/spa-recibos.jpg" alt="Lista de recibos" /><b
+              class="m"
+              style="--x: 40%; --y: 25%"
+              >1</b
+            ><b class="m" style="--x: 78%; --y: 41%">2</b
+            ><b class="m" style="--x: 40%; --y: 60%">3</b
+            ><b class="m" style="--x: 61%; --y: 76%">4</b
+            ><b class="m" style="--x: 84%; --y: 76%">5</b
+            ><b class="m" style="--x: 89%; --y: 76%">6</b>
           </div>
         </figure>
         <figure class="marco">
           <div class="barra">
             <i></i><i></i><i></i><span>/recibos/verificar/:codigo · los cinco resultados</span
-            ><b class="etq actual">Interfaz actual · S4</b>
+            ><b class="etq actual">Implementado · v1.0.0</b>
           </div>
           <div
             style="
-              display: flex;
-              flex-direction: column;
+              display: grid;
+              grid-template-columns: 1fr 1fr;
               gap: var(--e-xs);
               padding: var(--e-xs);
               background: var(--lienzo);
-              position: relative;
+              align-items: start;
             "
           >
             <img
-              src="capturas/spa-10-verificacion-valido-resultado.jpg"
+              src="capturas/spa-verificacion-autentico.jpg"
               alt="Recibo auténtico"
               style="width: 100%; display: block; border-radius: 6px"
-            />
-            <img
-              src="capturas/spa-10-verificacion-hash_inconsistente-resultado.jpg"
+            /><img
+              src="capturas/spa-verificacion-no-coincide.jpg"
               alt="El recibo no coincide"
               style="width: 100%; display: block; border-radius: 6px"
-            />
-            <img
-              src="capturas/spa-10-verificacion-no_anclado-resultado.jpg"
+            /><img
+              src="capturas/spa-verificacion-en-proceso.jpg"
               alt="Recibo en proceso"
               style="width: 100%; display: block; border-radius: 6px"
-            />
-            <img
-              src="capturas/spa-10-verificacion-anulado-resultado.jpg"
+            /><img
+              src="capturas/spa-verificacion-anulado.jpg"
               alt="Recibo anulado"
               style="width: 100%; display: block; border-radius: 6px"
-            />
-            <img
-              src="capturas/spa-10-verificacion-no_encontrado-resultado.jpg"
+            /><img
+              src="capturas/spa-verificacion-no-encontrado.jpg"
               alt="Recibo no encontrado"
               style="width: 100%; display: block; border-radius: 6px"
             />
-            <b class="m" style="--x: 4%; --y: 10%">5</b>
           </div>
         </figure>
         <ol
           class="notas"
-          style="grid-column: 1/-1; display: grid; grid-template-columns: repeat(5, 1fr)"
+          style="grid-column: 1/-1; display: grid; grid-template-columns: repeat(4, 1fr)"
         >
           <li>
-            <b>Leyenda de recibos</b>«En proceso» aparece una vez aunque dos estados la
-            compartan.<small>M2</small>
+            <b>Verificar arriba</b>El código impreso en el recibo; el QR lleva a
+            <code>/recibos/verificar/:codigo</code>.<small>HU-28 · D4</small>
           </li>
           <li>
-            <b>Cada recibo con su estado</b>Del más reciente al más antiguo; la lista se actualiza
-            sola.<small>RF-29 · HU-24</small>
+            <b>Cifras que filtran</b>Anclados, En proceso, Fallidos (noche) y Anulados.<small
+              >M5</small
+            >
+          </li>
+          <li>
+            <b>Leyenda</b>«En proceso» aparece una vez aunque dos estados la compartan.<small
+              >M2</small
+            >
           </li>
           <li>
             <b>Lo técnico, solo para el personal</b>La transacción abreviada vive en su
             columna.<small>Regla 6</small>
           </li>
           <li>
-            <b>Ver detalle</b>Datos, QR y enlace al explorador (página 19). Vacío: «Sin recibos
-            todavía» e «Ir a Pagos».<small>HU-22 · M3</small>
+            <b>Estado del recibo</b>Verificable, En proceso, Requiere atención o Anulado; la lista
+            se actualiza sola.<small>HU-24</small>
           </li>
+          <li><b>Ver detalle</b>Abre la página del recibo.<small>ADR-034</small></li>
           <li>
-            <b>Resultado en palabras</b>Título, insignia y la frase de cada estado, sin «hash» ni
-            «blockchain»; el hash y la transacción quedan debajo, en su bloque.<small
-              >RF-34 · M8 · D4</small
+            <b>Resultado en palabras</b>Título, insignia y la frase del estado, sin «hash» ni
+            «blockchain»; el código, la fecha, el explorador y los detalles técnicos debajo.<small
+              >HU-28 · M8 · D2</small
             >
           </li>
         </ol>
         <p class="pie" style="grid-column: 1/-1; margin: 0">
-          Verificación: el primer resultado sale del recibo anclado; los otros cuatro usan
-          respuestas del API simuladas en la captura, porque el seed solo produce recibos
-          auténticos. Para el CLIENTE, la verificación llega en el S5 (HU-28, ADR-015).
+          Verificación: «En proceso», «Anulado» y «No encontrado» son respuestas reales. «Auténtico»
+          y «No coincide» simulan la respuesta del API sobre un recibo real, porque el nodo local se
+          reinició y ya no tiene los registros. Al CLIENTE se le omiten el hash registrado y el
+          contrato (D3).
         </p>
       </div>
     </section>
@@ -2866,63 +3243,75 @@
     <!-- 19 · Recibo -->
     <section class="hoja">
       <header class="cab">
-        <h2>Recibo: documento y registro en la red</h2>
+        <h2>Página del recibo y recibo imprimible</h2>
         <span class="folio"></span>
       </header>
-      <div class="cuerpo doble" style="--c: 4">
+      <div class="cuerpo doble" style="--c: 5">
         <figure class="marco">
           <div class="barra">
-            <i></i><i></i><i></i><span>/recibos/:id</span
-            ><b class="etq actual">Interfaz actual · S4</b>
+            <i></i><i></i><i></i><span>srpp.oasisseguros.ec/recibos/:id</span
+            ><b class="etq actual">Implementado · v1.0.0</b>
           </div>
           <div class="vista">
-            <img src="capturas/spa-recibo-detalle.jpg" alt="Detalle del recibo" />
-            <b class="m" style="--x: 26.5%; --y: 3.8%">1</b
-            ><b class="m" style="--x: 23%; --y: 16.7%">2</b
-            ><b class="m" style="--x: 32%; --y: 66.6%">3</b
-            ><b class="m" style="--x: 73.5%; --y: 30%">4</b>
+            <img src="capturas/spa-recibo-detalle.jpg" alt="Página de detalle del recibo" /><b
+              class="m"
+              style="--x: 76%; --y: 4%"
+              >1</b
+            ><b class="m" style="--x: 78%; --y: 15%">2</b
+            ><b class="m" style="--x: 48%; --y: 27%">3</b
+            ><b class="m" style="--x: 37%; --y: 38%">4</b
+            ><b class="m" style="--x: 35%; --y: 66%">5</b
+            ><b class="m" style="--x: 94%; --y: 60%">6</b
+            ><b class="m" style="--x: 73%; --y: 88%">7</b>
           </div>
         </figure>
         <figure class="marco">
           <div class="barra">
-            <i></i><i></i><i></i><span>/recibos/OAS-2026-000212</span
-            ><b class="etq diseno">Diseño · implementado en S5 y S6</b>
+            <i></i><i></i><i></i><span>srpp.oasisseguros.ec/recibos/:id/imprimir</span
+            ><b class="etq actual">Implementado · v1.0.0</b>
           </div>
           <div class="vista">
-            <img
-              src="capturas/proto-recibo-anclaje.jpg"
-              alt="Recibo como documento con la línea de tiempo del anclaje"
-            />
+            <img src="capturas/spa-recibo-imprimible.jpg" alt="Recibo imprimible" /><b
+              class="m"
+              style="--x: 79%; --y: 13%"
+              >8</b
+            ><b class="m" style="--x: 73%; --y: 89%">9</b>
           </div>
         </figure>
         <ol class="notas">
+          <li><b>Migas</b>«Recibos / Detalle de recibo».<small>ADR-034</small></li>
           <li>
-            <b>Migas de pan</b>«Recibos / código»; el estado a la derecha del título.<small
-              >DESIGN.md · Navegación</small
+            <b>Volver e imprimir</b>En papel; el ADMIN ve además «Anular recibo» con un recibo
+            verificable.<small>HU-27</small>
+          </li>
+          <li>
+            <b>Código en la noche</b>El código del recibo con su insignia de estado.<small
+              >DESIGN.md</small
             >
           </li>
           <li>
-            <b>Datos del recibo</b>Póliza, pago, fechas, transacción, bloque y gas: el detalle
-            técnico es del personal.<small>HU-22 · HU-23</small>
+            <b>Estado del anclaje</b>Creado, enviado y anclado con su fecha; se actualiza cada 10 s
+            mientras el registro está en curso.<small>HU-24</small>
           </li>
           <li>
-            <b>Al explorador</b>Enlace a la transacción en una pestaña nueva.<small>HU-24</small>
+            <b>Al explorador</b>«Ver transacción» en una pestaña nueva; red, póliza, intentos y
+            fechas debajo.<small>HU-23</small>
           </li>
           <li>
-            <b>QR que exige sesión</b>Lleva a <code>/recibos/verificar/:codigo</code>; «Abrir
-            verificación» es la acción primaria.<small>HU-25 · HU-28</small>
+            <b>QR que exige sesión</b>Lleva a <code>/recibos/verificar/:codigo</code>; quien lo
+            escanea debe iniciar sesión.<small>HU-25 · ADR-015</small>
           </li>
           <li>
-            <b>El recibo como documento</b>Isologo, código y monto arriba; datos del pago
-            debajo.<small>HU-25 · S5</small>
+            <b>Abrir verificación</b>La acción primaria del panel, con el hash abreviado
+            debajo.<small>HU-28</small>
           </li>
           <li>
-            <b>El anclaje como línea de tiempo</b>Creado, enviado y anclado con fecha y bloque, con
-            los puntos de <code>SeguimientoPago</code>.<small>HU-24 · S5</small>
+            <b>Imprimir o guardar PDF</b>Hoja A4 con isologo y datos del pago, la póliza y el
+            cliente; <code>@media print</code> oculta la navegación.<small>HU-25 · D8</small>
           </li>
           <li>
-            <b>Enviar al cliente</b>El correo lleva el PDF y el código para verificarlo.<small
-              >HU-39 · S6</small
+            <b>Identificación enmascarada</b>«******0569»: sin sal, payload ni hashes.<small
+              >RN-07 · D7</small
             >
           </li>
         </ol>
@@ -2948,8 +3337,8 @@
             entra, que cada recibo llegue a la red, qué se cambió y cuánto se debe.
           </p>
           <p class="muted">
-            El backlog v1.5 nombra solo al gerente como ADMIN; la segunda cuenta, la del
-            administrador técnico, está registrada en
+            El backlog nombra solo al gerente como ADMIN; la segunda cuenta, la del administrador
+            técnico, está registrada en
             <code style="background: var(--noche-alta); color: var(--luna)"
               >apps/web/PRODUCT.md</code
             >.
@@ -2971,16 +3360,28 @@
               <td>HU-16 · HU-18 · HU-19 · S4</td>
             </tr>
             <tr>
+              <td>Importar clientes y pólizas</td>
+              <td>✓</td>
+              <td>✓</td>
+              <td>HU-34 · S6</td>
+            </tr>
+            <tr>
+              <td>Solicitudes del titular</td>
+              <td>✓</td>
+              <td>✓ (eliminar)</td>
+              <td>HU-53 · S6</td>
+            </tr>
+            <tr>
               <td>Cargar la notificación de la aseguradora</td>
               <td>✓</td>
               <td>✓</td>
               <td>HU-50 · S8</td>
             </tr>
             <tr>
-              <td>Salud del anclaje (saldo de la cuenta)</td>
+              <td>Salud del anclaje · reintentar recibos</td>
               <td>—</td>
               <td>✓</td>
-              <td>HU-42 · S4</td>
+              <td>HU-42 · S4 · HU-26 · S5</td>
             </tr>
             <tr>
               <td>Usuarios del personal</td>
@@ -3001,22 +3402,10 @@
               <td>HU-11 · S2 · HU-46 · versión posterior</td>
             </tr>
             <tr>
-              <td>Reintentar recibos</td>
-              <td>—</td>
-              <td>✓</td>
-              <td>HU-26 · S5</td>
-            </tr>
-            <tr>
               <td>Cuentas de clientes · anular recibos</td>
               <td>—</td>
               <td>✓</td>
               <td>HU-05 · HU-27 · S6</td>
-            </tr>
-            <tr>
-              <td>Indicadores · conciliación</td>
-              <td>— · ✓</td>
-              <td>✓</td>
-              <td>HU-30 · HU-43 · versión posterior</td>
             </tr>
             <tr>
               <td>Segundo factor al ingresar</td>
@@ -3025,10 +3414,10 @@
               <td>HU-52 · versión posterior</td>
             </tr>
             <tr>
-              <td>Cartera vencida</td>
-              <td>—</td>
+              <td>Conciliación · cartera vencida</td>
+              <td>✓ · —</td>
               <td>✓</td>
-              <td>HU-44 · versión posterior</td>
+              <td>HU-43 · HU-44 · versión posterior</td>
             </tr>
           </table>
         </div>
@@ -3037,13 +3426,13 @@
             <h3>Dónde vive cada función</h3>
             <ul class="lista">
               <li>
-                <b>Hoy:</b> el riel del ADMIN suma «Usuarios» y «Bitácora»; el inicio suma la salud
-                del anclaje.
+                <b>Hoy:</b> el riel del ADMIN suma la sección Administración con «Admin.», un hub de
+                cuatro pestañas (Usuarios, Bitácora, Aseguradoras y Anclaje); su inicio suma la
+                salud del anclaje y los recibos en la cadena.
               </li>
               <li>
-                <b>Diseño:</b> «Admin.» en el riel abre un hub de cinco pestañas (Usuarios, Anclaje
-                de recibos, Bitácora, Aseguradoras y catálogos, Seguridad); «Reportes» para los dos
-                roles.
+                <b>Versión posterior:</b> las pestañas Catálogos, Seguridad y Sistema, y «Reportes»
+                en el riel.
               </li>
             </ul>
           </div>
@@ -3096,192 +3485,81 @@
       </div>
     </section>
 
-    <!-- 22 · Admin inicio -->
-    <section class="hoja">
-      <header class="cab">
-        <h2>Administración · inicio</h2>
-        <span class="folio"></span>
-      </header>
-      <div class="cuerpo doble" style="--c: 3">
-        <figure class="marco">
-          <div class="barra">
-            <i></i><i></i><i></i><span>srpp.oasisseguros.ec</span
-            ><b class="etq actual">Interfaz actual · S4</b>
-          </div>
-          <div class="vista">
-            <img
-              src="capturas/spa-09-inicio-admin-escritorio.jpg"
-              alt="Inicio del administrador con la salud del anclaje"
-            />
-            <b class="m" style="--x: 21.5%; --y: 37%">1</b
-            ><b class="m" style="--x: 20.3%; --y: 49.8%">2</b
-            ><b class="m" style="--x: 6.4%; --y: 68%">3</b>
-          </div>
-        </figure>
-        <figure class="marco">
-          <div class="barra">
-            <i></i><i></i><i></i><span>srpp.oasisseguros.ec</span
-            ><b class="etq diseno">Diseño · adelantado en S6 (HU-30)</b>
-          </div>
-          <div class="vista">
-            <img
-              src="capturas/proto-admin-inicio.jpg"
-              alt="Inicio del administrador con indicadores"
-            />
-          </div>
-        </figure>
-        <ol class="notas">
-          <li>
-            <b>Salud del anclaje</b>Saldo de la cuenta operadora en cifra dorada sobre la noche,
-            barra contra el umbral y hora de la lectura; solo el ADMIN la ve.<small
-              >HU-42 · RF-47</small
-            >
-          </li>
-          <li>
-            <b>Umbral y aviso</b>Bajo el umbral, la barra pasa a rojo claro y aparece el aviso con
-            icono.<small>HU-42 · WCAG 1.4.1</small>
-          </li>
-          <li>
-            <b>Usuarios y Bitácora en el riel</b>Solo para el ADMIN; se ocultan al operador.<small
-              >HU-03 · HU-04 · HU-45</small
-            >
-          </li>
-          <li>
-            <b>Indicadores del panel</b>Por validar, validados del mes, recibos verificables y con
-            atención; cada uno abre su lista.<small>HU-30 · RF-35</small>
-          </li>
-          <li>
-            <b>Lo que requiere al administrador</b>Recibos fallidos con enlace directo al
-            anclaje.<small>HU-26</small>
-          </li>
-          <li>
-            <b>Saldo en recibos restantes</b>Anclados del mes, en proceso y con atención junto al
-            saldo.<small>HU-30 · versión posterior</small>
-          </li>
-        </ol>
-      </div>
-    </section>
-
     <!-- 23 · Usuarios -->
     <section class="hoja">
       <header class="cab">
         <h2>Administración · usuarios y cuentas</h2>
         <span class="folio"></span>
       </header>
-      <div class="cuerpo doble" style="--c: 4">
+      <div class="cuerpo doble" style="--c: 5">
         <figure class="marco">
           <div class="barra">
-            <i></i><i></i><i></i><span>/usuarios</span
-            ><b class="etq actual">Interfaz actual · S4</b>
-          </div>
-          <div class="vista">
-            <img src="capturas/spa-usuarios.jpg" alt="Usuarios del personal" />
-            <b class="m" style="--x: 84%; --y: 7.4%">1</b
-            ><b class="m" style="--x: 64.9%; --y: 42.5%">2</b
-            ><b class="m" style="--x: 73.5%; --y: 37.3%">3</b
-            ><b class="m" style="--x: 89.5%; --y: 28.7%">4</b>
-          </div>
-        </figure>
-        <figure class="marco">
-          <div class="barra">
-            <i></i><i></i><i></i><span>/admin/usuarios</span
-            ><b class="etq diseno">Diseño · implementado en S6; sesiones en versión posterior</b>
+            <i></i><i></i><i></i><span>srpp.oasisseguros.ec/admin?pestana=usuarios</span
+            ><b class="etq actual">Implementado · v1.0.0</b>
           </div>
           <div class="vista">
             <img
-              src="capturas/proto-admin-usuarios.jpg"
+              src="capturas/spa-admin-usuarios.jpg"
               alt="Hub de administración, pestaña Usuarios"
-            />
+            /><b class="m" style="--x: 20.5%; --y: 23%">1</b
+            ><b class="m" style="--x: 79%; --y: 23%">2</b
+            ><b class="m" style="--x: 71%; --y: 17%">3</b
+            ><b class="m" style="--x: 82%; --y: 34%">4</b
+            ><b class="m" style="--x: 65%; --y: 40%">5</b
+            ><b class="m" style="--x: 76%; --y: 40%">6</b
+            ><b class="m" style="--x: 86%; --y: 40%">7</b>
+          </div>
+        </figure>
+        <figure class="marco">
+          <div class="barra">
+            <i></i><i></i><i></i><span>srpp.oasisseguros.ec/admin · Nuevo usuario</span
+            ><b class="etq actual">Implementado · v1.0.0</b>
+          </div>
+          <div class="vista">
+            <img src="capturas/spa-usuario-nuevo.jpg" alt="Ventana Nuevo usuario" /><b
+              class="m"
+              style="--x: 43%; --y: 23%"
+              >8</b
+            ><b class="m" style="--x: 37%; --y: 56%">9</b>
           </div>
         </figure>
         <ol class="notas">
-          <li><b>Nuevo usuario</b>Única acción primaria de la vista.<small>HU-04</small></li>
           <li>
-            <b>Rol como etiqueta</b>«Administrador» en oro sobre la noche; no es un estado y no
-            lleva icono.<small>HU-03 · DESIGN.md</small>
+            <b>Hub con pestañas</b>Usuarios, Bitácora, Aseguradoras y Anclaje; la pestaña vive en la
+            URL (<code>?pestana=</code>).<small>D4 de S6</small>
           </li>
           <li>
-            <b>Estado de la cuenta</b>«Activa» o «Desactivada», con icono y la frase de la
-            leyenda.<small>M2 · WCAG 1.4.1</small>
+            <b>Alertas en palabras</b>La pestaña Anclaje dice «2 recibos fallidos» en el texto, no
+            solo con color.<small>WCAG 1.4.1</small>
           </li>
           <li>
-            <b>Acciones en un menú</b>Restablecer, cambiar el rol o desactivar cierran las sesiones
-            del usuario.<small>HU-04 · ADR-016</small>
+            <b>Resumen con cifras</b>Usuarios activos, eventos de hoy y aseguradoras del catálogo en
+            una frase.<small>Nielsen 1</small>
+          </li>
+          <li><b>Nuevo usuario</b>Única acción primaria de la pestaña.<small>HU-04</small></li>
+          <li>
+            <b>Rol como etiqueta</b>«Administrador» en oro sobre la noche y «Operador» en arena; no
+            es un estado.<small>HU-03 · DESIGN.md</small>
           </li>
           <li>
-            <b>Hub de administración</b>Cinco pestañas; la de anclaje suma sus alertas en el
-            texto.<small>DESIGN.md · Administración</small>
+            <b>Estado de la cuenta</b>«Activa» o «Desactivada», con ícono.<small>WCAG 1.4.1</small>
           </li>
           <li>
-            <b>Segundo factor por usuario</b>Activo o por activar, solo para administradores.<small
-              >HU-52 · versión posterior</small
+            <b>Acciones</b>Editar y el menú «⋯»: restablecer, cambiar el rol o desactivar cierran
+            las sesiones.<small>HU-04 · ADR-016</small>
+          </li>
+          <li>
+            <b>Contraseña temporal</b>«Se generará una contraseña temporal que se muestra una sola
+            vez.»<small>HU-04 · Nielsen 1</small>
+          </li>
+          <li>
+            <b>Rol explicado</b>Operador u Administrador con lo que puede hacer cada uno.<small
+              >HU-03 · M4</small
             >
           </li>
           <li class="mas">
-            <b>Cuentas de clientes</b>Una por cliente, con contraseña temporal que se cambia en el
-            primer ingreso (debajo de Personal).<small>HU-05 · S6</small>
-          </li>
-        </ol>
-      </div>
-    </section>
-
-    <!-- 24 · Crear usuario -->
-    <section class="hoja">
-      <header class="cab">
-        <h2>Administración · crear un usuario</h2>
-        <span class="folio"></span>
-      </header>
-      <div class="cuerpo doble" style="--c: 3">
-        <figure class="marco">
-          <div class="barra">
-            <i></i><i></i><i></i><span>/usuarios · Nuevo usuario</span
-            ><b class="etq actual">Interfaz actual · S4</b>
-          </div>
-          <div class="vista">
-            <img src="capturas/spa-usuario-nuevo.jpg" alt="Diálogo Nuevo usuario" />
-            <b class="m" style="--x: 30.5%; --y: 29.6%">1</b
-            ><b class="m" style="--x: 30.5%; --y: 42%">2</b
-            ><b class="m" style="--x: 30.5%; --y: 64.6%">3</b>
-          </div>
-        </figure>
-        <figure class="marco">
-          <div class="barra">
-            <i></i><i></i><i></i><span>/admin/usuarios</span
-            ><b class="etq diseno">Diseño · versión posterior</b>
-          </div>
-          <div class="vista">
-            <img
-              src="capturas/proto-admin-usuario-nuevo.jpg"
-              alt="Formulario de usuario en el hub"
-            />
-          </div>
-        </figure>
-        <ol class="notas">
-          <li>
-            <b>Contraseña temporal una sola vez</b>El diálogo lo dice antes de crear; se muestra una
-            vez al terminar.<small>HU-04 · Nielsen 1</small>
-          </li>
-          <li>
-            <b>Correo único</b>Si ya existe una cuenta, el error lo dice bajo el campo.<small
-              >HU-04 · WCAG 3.3.1</small
-            >
-          </li>
-          <li>
-            <b>Rol</b>Operador por defecto; «Crear usuario» es la acción primaria.<small
-              >HU-03 · HU-04</small
-            >
-          </li>
-          <li>
-            <b>Rol y segundo factor</b>Un administrador nuevo activa el segundo factor en su primer
-            ingreso; la ayuda lo dice junto al rol.<small>HU-52 · M4</small>
-          </li>
-          <li>
-            <b>Contraseña por correo</b>Se cambia en el primer ingreso por una de 12 caracteres o
-            más.<small>HU-52 · HT-12</small>
-          </li>
-          <li>
-            <b>En la misma pestaña</b>El formulario se abre sobre la lista, sin perderla de
-            vista.<small>Nielsen 6</small>
+            <b>Pendiente</b>Sesiones abiertas y segundo factor por usuario (HU-52, versión
+            posterior).<small>HU-52</small>
           </li>
         </ol>
       </div>
@@ -3290,67 +3568,70 @@
     <!-- 25 · Anclaje -->
     <section class="hoja">
       <header class="cab">
-        <h2>Administración · anclaje de recibos</h2>
+        <h2>Administración · anclaje y recibos con atención</h2>
         <span class="folio"></span>
       </header>
-      <div class="cuerpo pantalla">
+      <div class="cuerpo doble" style="--c: 4">
         <figure class="marco">
           <div class="barra">
-            <i></i><i></i><i></i><span>/admin/anclaje</span
-            ><b class="etq diseno">Diseño · implementado en S5</b>
+            <i></i><i></i><i></i><span>srpp.oasisseguros.ec/admin?pestana=anclaje</span
+            ><b class="etq actual">Implementado · v1.0.0</b>
           </div>
           <div class="vista">
-            <img src="capturas/proto-admin-anclaje.jpg" alt="Anclaje de recibos" />
+            <img src="capturas/spa-admin-anclaje.jpg" alt="Pestaña Anclaje" /><b
+              class="m"
+              style="--x: 39%; --y: 34%"
+              >1</b
+            ><b class="m" style="--x: 32%; --y: 49%">2</b
+            ><b class="m" style="--x: 68%; --y: 34%">3</b
+            ><b class="m" style="--x: 95%; --y: 47%">4</b
+            ><b class="m" style="--x: 79%; --y: 23%">5</b>
           </div>
         </figure>
-        <ol class="notas sinpin">
-          <li>
-            <b>Saldo de la cuenta de anclaje</b>Cifra dorada sobre la noche y barra contra el
-            umbral; aviso si baja. Hoy se ve en el inicio del ADMIN.<small>HU-42 · S4</small>
-          </li>
-          <li>
-            <b>Umbral visible</b>Hoy se fija en el entorno del worker
-            (<code>UMBRAL_SALDO_OPERADORA_POL</code>); el diseño permite editarlo.<small
-              >HU-42</small
-            >
-          </li>
-          <li>
-            <b>Reintentar sin técnicos</b>Devuelve el recibo FALLIDO a la cola; única acción
-            dorada.<small>HU-26 · S5</small>
-          </li>
-          <li><b>En proceso</b>Se consultan hasta quedar verificables.<small>HU-24 · S5</small></li>
-        </ol>
-      </div>
-    </section>
-
-    <!-- 26 · Recibo fallido -->
-    <section class="hoja">
-      <header class="cab">
-        <h2>Recibo con atención: reintentar el anclaje</h2>
-        <span class="folio"></span>
-      </header>
-      <div class="cuerpo pantalla">
         <figure class="marco">
           <div class="barra">
-            <i></i><i></i><i></i><span>/recibos/OAS-2026-000209</span
-            ><b class="etq diseno">Diseño · implementado en S5</b>
+            <i></i><i></i><i></i><span>srpp.oasisseguros.ec/recibos/:id</span
+            ><b class="etq actual">Implementado · v1.0.0</b>
           </div>
           <div class="vista">
-            <img src="capturas/proto-recibo-fallido.jpg" alt="Recibo con anclaje fallido" />
+            <img src="capturas/spa-recibo-fallido.jpg" alt="Recibo que requiere atención" /><b
+              class="m"
+              style="--x: 81%; --y: 26%"
+              >6</b
+            ><b class="m" style="--x: 36%; --y: 57%">7</b
+            ><b class="m" style="--x: 39%; --y: 67%">8</b>
           </div>
         </figure>
-        <ol class="notas sinpin">
+        <ol class="notas">
           <li>
-            <b>El fallo en la línea de tiempo</b>Envío fallido tras 5 intentos con espera creciente;
-            el anclaje queda pendiente.<small>HU-23 · HU-24</small>
+            <b>Saldo de la cuenta operadora</b>Cifra dorada sobre la noche y hora de la lectura;
+            aviso con ícono si baja del umbral.<small>HU-42</small>
           </li>
           <li>
-            <b>Reintentar</b>Solo el administrador y solo recibos FALLIDOS, con confirmación; queda
-            quién lo hizo.<small>HU-26 · S5 D10</small>
+            <b>Umbral</b>Marcado en la barra; se fija en el entorno del worker
+            (<code>UMBRAL_SALDO_OPERADORA_POL</code>).<small>HU-42</small>
           </li>
           <li>
-            <b>Lo que ve el cliente</b>«En proceso»: el estado fallido nunca se muestra fuera del
-            personal.<small>RN-20 · Nielsen 2</small>
+            <b>Recibos en la cadena</b>Verificables, en proceso y que requieren atención, con «Ver
+            los recibos».<small>HU-24</small>
+          </li>
+          <li>
+            <b>Lo que pide al administrador</b>«El anclaje falló: revíselos.»<small>HU-26</small>
+          </li>
+          <li>
+            <b>Pestaña con su alerta</b>«Anclaje · 2 recibos fallidos».<small>WCAG 1.4.1</small>
+          </li>
+          <li>
+            <b>Requiere atención</b>Así ve el personal un recibo FALLIDO; el cliente ve «En
+            proceso».<small>RN-20 · Nielsen 2</small>
+          </li>
+          <li>
+            <b>El fallo en la línea de tiempo</b>Creado, enviado pendiente y fallido, con el motivo
+            del último intento.<small>HU-23 · HU-24</small>
+          </li>
+          <li>
+            <b>Reintentar anclaje</b>Solo el ADMIN y solo con recibos FALLIDOS, con confirmación;
+            queda en la bitácora.<small>HU-26 · D10 de S5</small>
           </li>
         </ol>
       </div>
@@ -3363,29 +3644,41 @@
         <span class="folio"></span>
       </header>
       <div class="cuerpo pantalla">
-        <figure class="marco">
-          <div class="barra">
-            <i></i><i></i><i></i><span>/recibos/OAS-2026-000212</span
-            ><b class="etq diseno">Diseño · implementado en S6</b>
-          </div>
-          <div class="vista">
-            <img src="capturas/proto-recibo-anular.jpg" alt="Anulación de un recibo" />
-          </div>
-        </figure>
-        <ol class="notas sinpin">
+        <div>
+          <figure class="marco">
+            <div class="barra">
+              <i></i><i></i><i></i><span>srpp.oasisseguros.ec/recibos/:id · Anular</span
+              ><b class="etq actual">Implementado · v1.0.0</b>
+            </div>
+            <div class="vista">
+              <img src="capturas/spa-recibo-anular.jpg" alt="Ventana Anular el recibo" /><b
+                class="m"
+                style="--x: 81%; --y: 9%"
+                >1</b
+              ><b class="m" style="--x: 57%; --y: 31%">2</b
+              ><b class="m" style="--x: 49%; --y: 45%">3</b
+              ><b class="m" style="--x: 60.5%; --y: 61%">4</b
+              ><b class="m" style="--x: 71.5%; --y: 67%">5</b>
+            </div>
+          </figure>
+        </div>
+        <ol class="notas">
           <li>
-            <b>Solo recibos anclados</b>La acción aparece solo para el administrador y solo si el
-            recibo es verificable.<small>HU-27</small>
+            <b>Solo recibos verificables</b>«Anular recibo» aparece solo para el ADMIN y solo con el
+            recibo anclado.<small>HU-27 · D17 de S6</small>
           </li>
           <li>
-            <b>Motivo obligatorio</b>Se registra también con <code>anular()</code> en el
-            contrato.<small>HU-27 · RF-32</small>
+            <b>La consecuencia, antes</b>El recibo queda anulado, el pago deja de contar para el
+            saldo y el cliente lo verá; no se puede deshacer.<small>M8 · RN-05</small>
           </li>
           <li>
-            <b>Rojo sólido: no se deshace</b>El recibo no se borra; queda «Anulado» y la
-            verificación lo muestra así. El texto dice la consecuencia.<small
-              >RN-05 · RN-09 · M8</small
-            >
+            <b>Motivo obligatorio</b>Entre 10 y 300 caracteres, sin datos personales: su hash se
+            registra con <code>anular()</code> en el contrato.<small>HU-27 · D18 de S6</small>
+          </li>
+          <li><b>Contador</b>51/300, visible mientras se escribe.<small>WCAG 3.3.2</small></li>
+          <li>
+            <b>Rojo sólido: no se deshace</b>«Anular definitivamente»; el recibo no se borra y la
+            verificación responde «Anulado».<small>RN-09 · Regla 3</small>
           </li>
         </ol>
       </div>
@@ -3398,42 +3691,46 @@
         <span class="folio"></span>
       </header>
       <div class="cuerpo pantalla">
-        <figure class="marco">
-          <div class="barra">
-            <i></i><i></i><i></i><span>/bitacora</span
-            ><b class="etq actual">Interfaz actual · S4</b>
-          </div>
-          <div class="vista">
-            <img src="capturas/spa-bitacora.jpg" alt="Bitácora de auditoría" />
-            <b class="m" style="--x: 15%; --y: 13.8%">1</b
-            ><b class="m" style="--x: 33%; --y: 13.8%">2</b
-            ><b class="m" style="--x: 50%; --y: 13.8%">3</b
-            ><b class="m" style="--x: 62.5%; --y: 39.8%">4</b
-            ><b class="m" style="--x: 92%; --y: 39.8%">5</b>
-          </div>
-        </figure>
+        <div>
+          <figure class="marco">
+            <div class="barra">
+              <i></i><i></i><i></i><span>srpp.oasisseguros.ec/admin?pestana=bitacora</span
+              ><b class="etq actual">Implementado · v1.0.0</b>
+            </div>
+            <div class="vista">
+              <img src="capturas/spa-admin-bitacora.jpg" alt="Pestaña Bitácora" /><b
+                class="m"
+                style="--x: 30%; --y: 41%"
+                >1</b
+              ><b class="m" style="--x: 34%; --y: 53%">2</b
+              ><b class="m" style="--x: 44%; --y: 57%">3</b
+              ><b class="m" style="--x: 96%; --y: 58%">4</b
+              ><b class="m" style="--x: 87%; --y: 33%">5</b>
+            </div>
+          </figure>
+        </div>
         <ol class="notas">
           <li>
-            <b>Filtrar por usuario</b>Personal, clientes y tareas del sistema.<small>HU-45</small>
-          </li>
-          <li>
-            <b>Filtrar por acción</b>Validar, rechazar, anular, iniciar sesión y más.<small
+            <b>Filtros</b>Usuario, acción y rango de fechas, con «Limpiar filtros».<small
               >HU-45</small
             >
           </li>
-          <li><b>Rango de fechas</b>Desde y hasta, con «Limpiar filtros».<small>HU-45</small></li>
           <li>
-            <b>Cada registro completo</b>Fecha y hora de Ecuador, usuario, acción en palabras,
-            entidad y registro.<small>HU-45 · RNF-27</small>
-          </li>
-          <li>
-            <b>IP de origen</b>La real detrás de Caddy (<code>trust proxy</code>).<small
-              >RNF-27</small
+            <b>Agrupada por día</b>«Hoy · 6 eventos», de lo más reciente a lo más antiguo.<small
+              >Gestalt · proximidad</small
             >
           </li>
-          <li class="mas">
-            <b>Solo lectura</b>Nada se modifica ni elimina: la tabla es de solo inserción. En el
-            diseño pasa a una pestaña del hub.<small>RN-17 · ADR-013</small>
+          <li>
+            <b>Cada registro en palabras</b>Acción y entidad («Inicio de sesión · Usuario»), quién y
+            la hora de Ecuador.<small>HU-45 · RN-10</small>
+          </li>
+          <li>
+            <b>Detalle al desplegar</b>El chevron abre lo demás: registro, IP de origen (la real
+            detrás de Caddy) y datos.<small>RNF-27</small>
+          </li>
+          <li>
+            <b>Solo lectura</b>«Cada acción del personal queda registrada y no se puede editar ni
+            borrar»: la tabla es de solo inserción.<small>RN-17 · ADR-013</small>
           </li>
         </ol>
       </div>
@@ -3448,19 +3745,23 @@
       <div class="cuerpo doble" style="--c: 3">
         <figure class="marco">
           <div class="barra">
-            <i></i><i></i><i></i><span>/aseguradoras</span
-            ><b class="etq actual">Interfaz actual · S4</b>
+            <i></i><i></i><i></i><span>srpp.oasisseguros.ec/admin?pestana=aseguradoras</span
+            ><b class="etq actual">Implementado · v1.0.0</b>
           </div>
           <div class="vista">
-            <img src="capturas/spa-aseguradoras.jpg" alt="Aseguradoras" />
-            <b class="m" style="--x: 36%; --y: 15.8%">1</b
-            ><b class="m" style="--x: 44.7%; --y: 37.3%">2</b
-            ><b class="m" style="--x: 81.8%; --y: 7.4%">3</b>
+            <img src="capturas/spa-admin-aseguradoras.jpg" alt="Pestaña Aseguradoras" /><b
+              class="m"
+              style="--x: 34%; --y: 30%"
+              >1</b
+            ><b class="m" style="--x: 56%; --y: 32%">2</b
+            ><b class="m" style="--x: 90%; --y: 37.5%">3</b
+            ><b class="m" style="--x: 51%; --y: 46%">4</b
+            ><b class="m" style="--x: 25%; --y: 46%">5</b>
           </div>
         </figure>
         <figure class="marco">
           <div class="barra">
-            <i></i><i></i><i></i><span>/admin/catalogos</span
+            <i></i><i></i><i></i><span>srpp.oasisseguros.ec/admin/catalogos</span
             ><b class="etq diseno">Diseño · versión posterior</b>
           </div>
           <div class="vista">
@@ -3472,28 +3773,28 @@
         </figure>
         <ol class="notas">
           <li>
-            <b>Buscar por nombre o RUC</b>Las aseguradoras son datos, no usuarias.<small
+            <b>Datos, no usuarias</b>«Cobran las primas y notifican los pagos; no tienen acceso al
+            sistema.»<small>ADR-015</small>
+          </li>
+          <li><b>Buscar por nombre o RUC</b>Con cifras tabulares.<small>HU-11</small></li>
+          <li>
+            <b>Nueva aseguradora</b>Única acción primaria; el RUC de 13 dígitos se valida.<small
+              >HU-11 · RN-11</small
+            >
+          </li>
+          <li>
+            <b>Cartera por aseguradora</b>Pólizas vigentes, prima y pendiente en cada fila.<small
               >HU-11</small
             >
           </li>
           <li>
-            <b>RUC de 13 dígitos</b>Validado (RN-11); cifras tabulares.<small
-              >HU-11 · ADR-017</small
+            <b>Identidad</b>Avatar cuadrado de sociedad, nombre y RUC.<small
+              >DESIGN.md · Lista de datos</small
             >
           </li>
-          <li><b>Nueva aseguradora</b>Única acción primaria.<small>HU-11</small></li>
-          <li>
-            <b>Ramos con su ícono</b>El mismo mapa por código de <code>RamoEtiqueta</code>.<small
-              >M1</small
-            >
-          </li>
-          <li>
-            <b>Interruptor accesible</b><code>role="switch"</code> con su estado y la regla escrita
-            en la fila.<small>WCAG 4.1.2</small>
-          </li>
-          <li>
-            <b>Desactivar, nunca borrar</b>Lo que está en uso deja de aparecer en los
-            formularios.<small>HU-46 · RN-09</small>
+          <li class="mas">
+            <b>Catálogos (versión posterior)</b>Ramos y aseguradoras con interruptor
+            <code>role="switch"</code>: desactivar, nunca borrar.<small>HU-46 · RN-09</small>
           </li>
         </ol>
       </div>
@@ -3536,46 +3837,59 @@
     <!-- 301 · Mi cuenta -->
     <section class="hoja">
       <header class="cab">
-        <h2>Mi cuenta y sesiones</h2>
+        <h2>Mi cuenta</h2>
         <span class="folio"></span>
       </header>
       <div class="cuerpo pantalla">
-        <figure class="marco">
-          <div class="barra">
-            <i></i><i></i><i></i><span>srpp.oasisseguros.ec/cuenta</span
-            ><b class="etq diseno">Diseño final · fase del S5</b>
-          </div>
-          <div class="vista">
-            <img src="capturas/proto-cuenta.jpg" alt="Mi cuenta del administrador" /><b
-              class="m"
-              style="--x: 14.5%; --y: 19%"
-              >1</b
-            ><b class="m" style="--x: 86%; --y: 17.5%">2</b
-            ><b class="m" style="--x: 53%; --y: 48%">3</b
-            ><b class="m" style="--x: 88%; --y: 33%">4</b
-            ><b class="m" style="--x: 23%; --y: 95%">5</b>
-          </div>
-        </figure>
+        <div>
+          <figure class="marco">
+            <div class="barra">
+              <i></i><i></i><i></i><span>srpp.oasisseguros.ec/cuenta</span
+              ><b class="etq actual">Implementado · v1.0.0</b>
+            </div>
+            <div class="vista">
+              <img src="capturas/spa-cuenta.jpg" alt="Mi cuenta del administrador" /><b
+                class="m"
+                style="--x: 41%; --y: 24%"
+                >1</b
+              ><b class="m" style="--x: 38%; --y: 50%">2</b
+              ><b class="m" style="--x: 66%; --y: 23%">3</b
+              ><b class="m" style="--x: 87%; --y: 63%">4</b
+              ><b class="m" style="--x: 49%; --y: 86%">5</b
+              ><b class="m" style="--x: 71%; --y: 4%">6</b>
+            </div>
+          </figure>
+        </div>
         <ol class="notas">
           <li>
-            <b>Datos de solo lectura</b>Nombre, correo, rol, cargo y último ingreso; los cambia un
-            administrador.<small>ADR-015</small>
+            <b>Datos de solo lectura</b>Nombre, correo, rol y último ingreso; «los datos de la
+            cuenta los actualiza Oasis Seguros».<small>ADR-015</small>
           </li>
           <li>
-            <b>Cerrar sesión, a la vista</b>Botón de papel junto al título; ya no es un clic en el
-            avatar.<small>Nielsen 3</small>
+            <b>Rol como etiqueta</b>«Administrador» en oro sobre la noche.<small
+              >DESIGN.md · Administración</small
+            >
           </li>
           <li>
-            <b>Cambiar contraseña</b>Actual, nueva y repetición; los requisitos se marcan en vivo y
-            el error va bajo el campo.<small>HU-06 · WCAG 3.3.1</small>
+            <b>Cambiar contraseña</b>Actual, nueva y confirmación, cada una con «Mostrar»; cambiarla
+            cierra las otras sesiones.<small>HU-06 · ADR-016</small>
           </li>
           <li>
-            <b>Segundo factor</b>Obligatorio para administradores; los códigos de recuperación se
-            gestionan en Administración.<small>ADR-027 · HU-52</small>
+            <b>Requisitos en vivo</b>Fuerza, 12 caracteres, mayúscula y minúscula y un número se
+            marcan al escribir.<small>WCAG 3.3.2</small>
           </li>
           <li>
-            <b>Sesiones abiertas</b>Dispositivo, ciudad y cuándo; cerrar una o las otras. Cierre por
-            inactividad a los 30 minutos.<small>ADR-016 · HU-32</small>
+            <b>El botón dice qué falta</b>Deshabilitado hasta cumplir los requisitos, con el motivo
+            debajo.<small>Nielsen 5 · DESIGN.md · Buttons</small>
+          </li>
+          <li>
+            <b>Migas</b>«Inicio / Mi cuenta»; se abre desde la cuenta al pie del riel.<small
+              >DESIGN.md · Navigation</small
+            >
+          </li>
+          <li class="mas">
+            <b>Pendiente</b>Sesiones abiertas y segundo factor (HU-52, versión posterior). El
+            cliente usa <code>/portal/cuenta</code>.<small>HU-52</small>
           </li>
         </ol>
       </div>
@@ -3591,7 +3905,7 @@
         <figure class="marco">
           <div class="barra">
             <i></i><i></i><i></i><span>srpp.oasisseguros.ec/admin</span
-            ><b class="etq diseno">Diseño final · fase del S5</b>
+            ><b class="etq diseno">Diseño · versión posterior</b>
           </div>
           <div class="vista">
             <img src="capturas/proto-admin-sistema.jpg" alt="Pestaña Sistema" /><b
@@ -3606,12 +3920,12 @@
         </figure>
         <ol class="notas">
           <li>
-            <b>Pestaña nueva</b>Sistema se suma a Usuarios, Anclaje, Bitácora, Catálogos y
-            Seguridad.<small>ADR-031</small>
+            <b>Pestaña nueva</b>Sistema se sumaría a Usuarios, Bitácora, Aseguradoras y Anclaje, que
+            ya existen.<small>ADR-031</small>
           </li>
           <li>
             <b>Estado de los servicios</b>API, base de datos, Redis, worker y red, cada uno con
-            insignia y latencia.<small>Por confirmar</small>
+            insignia y latencia.<small>HU-56 · versión posterior</small>
           </li>
           <li>
             <b>Tareas programadas</b>Horario, última ejecución y «Ejecutar ahora» para marcar cuotas
@@ -3628,6 +3942,93 @@
             >
           </li>
         </ol>
+      </div>
+    </section>
+
+    <!-- 303 · Importación y solicitudes -->
+    <section class="hoja">
+      <header class="cab">
+        <h2>Importación y solicitudes del titular</h2>
+        <span class="folio"></span>
+      </header>
+      <div class="cuerpo doble" style="--c: 5">
+        <figure class="marco">
+          <div class="barra">
+            <i></i><i></i><i></i><span>srpp.oasisseguros.ec/importar</span
+            ><b class="etq actual">Implementado · v1.0.0</b>
+          </div>
+          <div class="vista">
+            <img
+              src="capturas/spa-importar.jpg"
+              alt="Vista previa de una importación de clientes"
+            /><b class="m" style="--x: 53%; --y: 27%">1</b
+            ><b class="m" style="--x: 37%; --y: 45%">2</b
+            ><b class="m" style="--x: 47%; --y: 59%">3</b
+            ><b class="m" style="--x: 63%; --y: 86%">4</b
+            ><b class="m" style="--x: 80%; --y: 95%">5</b>
+          </div>
+        </figure>
+        <figure class="marco">
+          <div class="barra">
+            <i></i><i></i><i></i><span>srpp.oasisseguros.ec/solicitudes-titular</span
+            ><b class="etq actual">Implementado · v1.0.0</b>
+          </div>
+          <div class="vista">
+            <img src="capturas/spa-solicitudes.jpg" alt="Solicitudes del titular" /><b
+              class="m"
+              style="--x: 76%; --y: 17%"
+              >6</b
+            ><b class="m" style="--x: 43%; --y: 37%">7</b
+            ><b class="m" style="--x: 73.5%; --y: 33%">8</b
+            ><b class="m" style="--x: 91.5%; --y: 28.5%">9</b
+            ><b class="m" style="--x: 32%; --y: 82%">10</b>
+          </div>
+        </figure>
+        <ol class="notas">
+          <li>
+            <b>Cuatro pasos</b>Tipo, plantilla (Excel o CSV que genera el API), archivo y vista
+            previa.<small>HU-34 · ADR-022</small>
+          </li>
+          <li>
+            <b>Nada se guarda aún</b>«1 filas válidas de 4 · 4 errores»; la vista previa caduca a
+            los 30 minutos.<small>Nielsen 5</small>
+          </li>
+          <li>
+            <b>Errores por fila</b>Fila, columna y mensaje: cédula inválida, correo inválido.<small
+              >WCAG 3.3.1 · RN-11</small
+            >
+          </li>
+          <li>
+            <b>Ya existe</b>Una identificación registrada es error de fila, nunca una
+            actualización.<small>D10 de S6</small>
+          </li>
+          <li>
+            <b>Importar las válidas</b>Única acción primaria; «Atrás» vuelve al archivo.<small
+              >HU-34</small
+            >
+          </li>
+          <li>
+            <b>Plazo de la LOPDP</b>Acceso, rectificación y eliminación, con 10 días para
+            responder.<small>HU-53 · LOPDP</small>
+          </li>
+          <li>
+            <b>Vencida en rojo</b>«Venció hace 2 días»; «Vence hoy» en aviso.<small
+              >WCAG 1.4.1</small
+            >
+          </li>
+          <li>
+            <b>Por resolver</b>Insignia de aviso; las más urgentes arriba.<small>D12 de S6</small>
+          </li>
+          <li>
+            <b>Marcar resuelta</b>Pide una nota; la eliminación anonimiza al titular y solo la
+            resuelve el ADMIN.<small>D13 de S6</small>
+          </li>
+          <li><b>Resueltas</b>Con su fecha y la nota, en su propia lista.<small>HU-53</small></li>
+        </ol>
+        <p class="pie" style="grid-column: 1/-1; margin: 0">
+          La vista previa usa un archivo de ejemplo con cuatro filas; no se confirmó, así que no se
+          creó ningún cliente.
+        </p>
       </div>
     </section>
 
@@ -4191,7 +4592,7 @@
               ><span class="ramo"
                 ><svg class="i"><use href="#i-car" /></svg>Vehículos</span
               ><span class="ramo"
-                ><svg class="i"><use href="#i-stethoscope" /></svg>Salud</span
+                ><svg class="i"><use href="#i-stethoscope" /></svg>Asistencia médica</span
               ><span class="ramo"
                 ><svg class="i"><use href="#i-file-signature" /></svg>Fianzas</span
               ><span class="ramo"
@@ -4314,168 +4715,141 @@
     <!-- 35 · Teléfono 1 -->
     <section class="hoja">
       <header class="cab">
-        <h2>Teléfono · ingreso, política de datos e inicio</h2>
+        <h2>Teléfono · ingreso, política de datos e inicio del portal</h2>
         <span class="folio"></span>
       </header>
       <div class="cuerpo telefonos">
         <div class="fila-tel">
-          <figure class="tel">
+          <figure class="tel" style="--w: 50mm">
             <div class="pantallita">
-              <img src="capturas/spa-01-ingreso-360.jpg" alt="Ingreso a 360 px" /><b
-                class="m"
-                style="--x: 82%; --y: 11%"
-                >1</b
-              ><b class="m" style="--x: 64%; --y: 61.8%">2</b
-              ><b class="m" style="--x: 55%; --y: 94.5%">3</b>
+              <img src="capturas/spa-ingreso-tel.jpg" alt="Ingreso a 360 px" />
             </div>
-            <figcaption>Ingreso<span class="etq actual">Interfaz actual · S4</span></figcaption>
+            <figcaption>Ingreso<span class="etq actual">Implementado · v1.0.0</span></figcaption>
           </figure>
-          <figure class="tel">
+          <figure class="tel" style="--w: 50mm">
             <div class="pantallita">
-              <img src="capturas/proto-tel-datos.jpg" alt="Política de datos" /><b
-                class="m"
-                style="--x: 6.8%; --y: 59.5%"
-                >4</b
-              ><b class="m" style="--x: 14%; --y: 93.8%">5</b>
+              <img
+                src="capturas/spa-tel-politica.jpg"
+                alt="Política de datos en el primer ingreso"
+              />
             </div>
-            <figcaption>Primer ingreso<span class="etq diseno">Diseño · S6</span></figcaption>
+            <figcaption>
+              Primer ingreso<span class="etq actual">Implementado · v1.0.0</span>
+            </figcaption>
           </figure>
-          <figure class="tel">
+          <figure class="tel" style="--w: 50mm">
             <div class="pantallita">
-              <img src="capturas/spa-11-portal-360.jpg" alt="Inicio del portal" /><b
-                class="m"
-                style="--x: 44%; --y: 28.3%"
-                >6</b
-              ><b class="m" style="--x: 61%; --y: 72.4%">7</b
-              ><b class="m" style="--x: 35%; --y: 94.5%">8</b>
+              <img src="capturas/spa-tel-portal-inicio.jpg" alt="Inicio del portal" />
             </div>
-            <figcaption>Inicio<span class="etq actual">Interfaz actual · S4</span></figcaption>
+            <figcaption>Inicio<span class="etq actual">Implementado · v1.0.0</span></figcaption>
           </figure>
         </div>
-        <ol class="notas">
+        <ol class="notas sinpin" style="grid-template-columns: repeat(4, 1fr)">
           <li>
-            <b>Bienvenida de marca</b>Isologo y título sobre la foto con velo medido.<small
-              >WCAG 1.4.3</small
+            <b>Bienvenida de marca</b>La foto arriba con el isologo y el título; el formulario
+            debajo, con cuerpo de 16 px.<small>WCAG 1.4.3 · RNF-20</small>
+          </li>
+          <li>
+            <b>Mismo ingreso que el personal</b>El rol CLIENTE abre <code>/portal</code>.<small
+              >HU-03 · ADR-015</small
             >
           </li>
           <li>
-            <b>Mismo ingreso que el personal</b>El sistema abre el portal porque el rol es
-            CLIENTE.<small>RF-01 · HU-03</small>
+            <b>Política antes de usar el portal</b>Página sin barras: se lee completa y se acepta;
+            queda la versión y la fecha.<small>HU-33 · D4 de S6</small>
           </li>
           <li>
-            <b>Contraseña con «Ocultar»</b>Botón de 44 px dentro del campo.<small>WCAG 2.5.8</small>
+            <b>Aceptar se habilita al marcar</b>La casilla se pinta en éxito y la ayuda dice qué
+            registra el sistema.<small>Nielsen 5</small>
           </li>
           <li>
-            <b>Consentimiento en el primer ingreso</b>Se acepta antes de usar el portal y se guarda
-            la versión.<small>RF-38 · HU-33 · LOPDP</small>
-          </li>
-          <li>
-            <b>Aceptar se habilita al marcar</b>La acción del paso, abajo, al alcance del
-            pulgar.<small>Nielsen 5</small>
-          </li>
-          <li>
-            <b>Lo más reciente, en el héroe</b>El último pago con su estado, el monto en oro y qué
+            <b>Lo urgente, en el héroe</b>El pago por validar con su avance, el monto en oro y qué
             pasa ahora.<small>HU-29 · Nielsen 1</small>
           </li>
           <li>
-            <b>Cada póliza con su ramo</b>Ícono, estado y vigencia; la prima con cifras
-            tabulares.<small>M1 · HU-29</small>
+            <b>Dos acciones en la noche</b>«Ver mis pagos» en oro y «Ver mis pólizas» con contorno
+            claro.<small>DESIGN.md · Héroe del portal</small>
           </li>
           <li>
-            <b>Cuatro pestañas</b>Inicio, Pólizas, Recibos y Cuenta; la activa en café y 700.<small
-              >DESIGN.md · Navegación</small
-            >
+            <b>Resumen del año</b>Lo pagado en el año y los pagos validados, en tarjetas que se
+            desplazan.<small>HU-29</small>
+          </li>
+          <li>
+            <b>Cuatro pestañas</b>Inicio, Pólizas, Recibos y Cuenta; la activa con la píldora
+            deslizante.<small>DESIGN.md · Navigation</small>
           </li>
         </ol>
+        <p class="pie" style="grid-column: 1/-1; margin: 0">
+          «Primer ingreso»: la cuenta del seed ya aceptó la política; la captura simula
+          <code>politicaPendiente</code> en la respuesta de <code>/auth/me</code>. Portal de
+          <code>santiago.ortiz@correo.ec</code>, cliente del seed con un pago por validar.
+        </p>
       </div>
     </section>
 
     <!-- 36 · Teléfono 2 -->
     <section class="hoja">
       <header class="cab">
-        <h2>Teléfono · mora, póliza y reporte de pago</h2>
+        <h2>Teléfono · pólizas, mora y reporte de pago</h2>
         <span class="folio"></span>
       </header>
       <div class="cuerpo telefonos">
         <div class="fila-tel">
-          <figure class="tel">
+          <figure class="tel" style="--w: 54mm">
             <div class="pantallita">
-              <img
-                src="capturas/spa-12-portal-en-mora-360.jpg"
-                alt="Póliza en mora en el portal"
-              /><b class="m" style="--x: 88%; --y: 72.4%">1</b
-              ><b class="m" style="--x: 93%; --y: 80.3%">2</b>
+              <img src="capturas/spa-tel-portal-polizas.jpg" alt="Mis pólizas" />
             </div>
             <figcaption>
-              Póliza en mora<span class="etq actual">Interfaz actual · S4</span>
+              Mis pólizas<span class="etq actual">Implementado · v1.0.0</span>
             </figcaption>
           </figure>
-          <figure class="tel">
+          <figure class="tel" style="--w: 54mm">
             <div class="pantallita">
-              <img src="capturas/proto-tel-poliza.jpg" alt="Detalle de póliza" /><b
-                class="m"
-                style="--x: 50%; --y: 36%"
-                >3</b
-              ><b class="m" style="--x: 64%; --y: 55%">4</b
-              ><b class="m" style="--x: 14%; --y: 93.6%">5</b>
+              <img src="capturas/spa-tel-portal-poliza.jpg" alt="Detalle de póliza en el portal" />
             </div>
-            <figcaption>Póliza<span class="etq diseno">Diseño · S6</span></figcaption>
+            <figcaption>Póliza<span class="etq actual">Implementado · v1.0.0</span></figcaption>
           </figure>
-          <figure class="tel">
+          <figure class="tel" style="--w: 54mm">
             <div class="pantallita">
-              <img src="capturas/proto-tel-reportar.jpg" alt="Reportar pago" /><b
-                class="m"
-                style="--x: 17%; --y: 23.5%"
-                >6</b
-              ><b class="m" style="--x: 82%; --y: 70.2%">7</b
-              ><b class="m" style="--x: 14%; --y: 93.8%">8</b>
+              <img src="capturas/spa-tel-portal-mora.jpg" alt="Póliza en mora en el portal" />
+            </div>
+            <figcaption>En mora<span class="etq actual">Implementado · v1.0.0</span></figcaption>
+          </figure>
+          <figure class="tel" style="--w: 54mm">
+            <div class="pantallita">
+              <img src="capturas/proto-tel-reportar.jpg" alt="Reportar pago" />
             </div>
             <figcaption>
               Reportar pago<span class="etq diseno">Diseño · versión posterior</span>
             </figcaption>
           </figure>
         </div>
-        <ol class="notas">
+        <ol class="notas sinpin" style="grid-template-columns: repeat(5, 1fr)">
           <li>
-            <b>«En mora» junto al estado</b>Insignia de error, derivada de una cuota vencida.<small
-              >M7 · RN-16</small
+            <b>Cada póliza con su saldo</b>Ramo, aseguradora, estado, prima, saldo y una barra de lo
+            pagado.<small>HU-29 · M1</small>
+          </li>
+          <li>
+            <b>Página propia</b>La flecha «Volver» de 44 × 44 px; cobertura y cuotas debajo.<small
+              >ADR-034</small
             >
           </li>
           <li>
-            <b>Qué hacer</b>«Tiene una cuota vencida. Comuníquese con Oasis Seguros para ponerse al
-            día.»<small>M7 · Nielsen 9</small>
-          </li>
-          <li>
-            <b>Saldo de la póliza</b>Pagado, prima y saldo con una barra dorada.<small
-              >RF-16 · HU-15</small
+            <b>«En mora» junto al estado</b>Insignia de error derivada de una cuota vencida.<small
+              >RN-16 · M7</small
             >
           </li>
           <li>
-            <b>Cada cuota con su estado</b>Texto e icono, con la leyenda arriba.<small
-              >M2 · WCAG 1.4.1</small
-            >
+            <b>Qué falta</b>«Venció la cuota 5 el 01/11/2026 · faltan $72,00», calculado por fecha,
+            no por el cron.<small>D19 de S6 · Nielsen 9</small>
           </li>
           <li>
-            <b>Reportar desde la póliza</b>Explica que la aseguradora debita las cuotas y cuándo
-            reportar.<small>HU-17</small>
-          </li>
-          <li>
-            <b>Solo pólizas propias y vigentes</b>La póliza y la cuota vienen elegidas desde donde
-            se tocó.<small>RN-07 · RN-01</small>
-          </li>
-          <li>
-            <b>Ayudas como en el personal</b>Monto en dólares y fecha no posterior a hoy;
-            comprobante PDF, JPG o PNG de hasta 5 MB.<small>M4 · RNF-37</small>
-          </li>
-          <li>
-            <b>Enviar reporte</b>El pago queda «Por validar» y aparece en su seguimiento.<small
-              >HU-17 · RN-08</small
-            >
+            <b>Reportar desde la póliza</b>Monto, fecha y comprobante de hasta 5 MB; el pago queda
+            «Por validar».<small>HU-17 · versión posterior</small>
           </li>
         </ol>
         <p class="pie" style="grid-column: 1/-1; margin: 0">
-          «Póliza en mora»: la marca la tarea diaria del worker; en la captura,
-          <code>enMora</code> está simulado en la respuesta del API.
+          «En mora»: cuenta del seed <code>jorge.narvaez@correo.ec</code>, con una cuota vencida.
         </p>
       </div>
     </section>
@@ -4483,159 +4857,176 @@
     <!-- 37 · Teléfono 3 -->
     <section class="hoja">
       <header class="cab">
-        <h2>Teléfono · mis pagos, recibo y verificación</h2>
-        <span class="folio"></span>
-      </header>
-      <div class="cuerpo telefonos">
-        <div class="fila-tel" style="gap: var(--e-md)">
-          <figure class="tel" style="--w: 44mm">
-            <div class="pantallita">
-              <img src="capturas/spa-portal-pagos-360.jpg" alt="Mis pagos con el seguimiento" /><b
-                class="m"
-                style="--x: 75%; --y: 26.8%"
-                >1</b
-              ><b class="m" style="--x: 93%; --y: 43.5%">2</b>
-            </div>
-            <figcaption>Mis pagos<span class="etq actual">Actual · S4</span></figcaption>
-          </figure>
-          <figure class="tel" style="--w: 44mm">
-            <div class="pantallita">
-              <img src="capturas/spa-13-portal-vacio-360.jpg" alt="Portal sin pólizas" /><b
-                class="m"
-                style="--x: 68%; --y: 72%"
-                >3</b
-              >
-            </div>
-            <figcaption>Sin pólizas<span class="etq actual">Actual · S4</span></figcaption>
-          </figure>
-          <figure class="tel" style="--w: 44mm">
-            <div class="pantallita">
-              <img src="capturas/proto-tel-recibo.jpg" alt="Recibo en el teléfono" /><b
-                class="m"
-                style="--x: 60%; --y: 59.6%"
-                >4</b
-              ><b class="m" style="--x: 25%; --y: 76.8%">5</b>
-            </div>
-            <figcaption>Recibo<span class="etq diseno">Diseño · S6</span></figcaption>
-          </figure>
-          <figure class="tel" style="--w: 44mm">
-            <div class="pantallita">
-              <img src="capturas/proto-tel-verificar.jpg" alt="Recibo auténtico" /><b
-                class="m"
-                style="--x: 68%; --y: 18%"
-                >6</b
-              ><b class="m" style="--x: 93%; --y: 47.5%">7</b>
-            </div>
-            <figcaption>Verificar<span class="etq diseno">Diseño · S5</span></figcaption>
-          </figure>
-        </div>
-        <ol class="notas">
-          <li>
-            <b>¿Qué pasó con mi pago?</b>Registrado, en revisión por Oasis Seguros y el resultado,
-            cada paso con su estado en texto y su fecha.<small>M6 · D8</small>
-          </li>
-          <li>
-            <b>Rechazo con su motivo</b>El paso final en error y el motivo que escribió el
-            personal.<small>HU-19 · M6</small>
-          </li>
-          <li>
-            <b>Vacío que explica</b>«Cuando Oasis Seguros registre una póliza a su nombre, aparecerá
-            aquí.»<small>M3</small>
-          </li>
-          <li>
-            <b>Recibo verificable</b>QR y estado; nunca la palabra «hash» para el cliente.<small
-              >RF-30 · Nielsen 2</small
-            >
-          </li>
-          <li>
-            <b>Enviar a mi correo</b>El recibo llega en PDF.<small>HU-41 · versión posterior</small>
-          </li>
-          <li>
-            <b>Auténtico, en palabras</b>Resultado grande y la misma frase que ve el personal.<small
-              >RF-33 · RF-34 · HU-28</small
-            >
-          </li>
-          <li>
-            <b>Datos mínimos</b>Recibo, cliente, monto y fecha; solo se verifican recibos
-            propios.<small>RN-07 · ADR-015</small>
-          </li>
-        </ol>
-        <p class="pie" style="grid-column: 1/-1; margin: 0">
-          «Sin pólizas»: respuestas vacías del API simuladas en la captura. «Mis pagos» muestra
-          pagos reales del cliente del seed en los tres estados.
-        </p>
-      </div>
-    </section>
-
-    <!-- 381 · Teléfono 4 -->
-    <section class="hoja">
-      <header class="cab">
-        <h2>Teléfono · listas del personal y cuenta</h2>
+        <h2>Teléfono · recibos, verificación y cuenta</h2>
         <span class="folio"></span>
       </header>
       <div class="cuerpo telefonos">
         <div class="fila-tel">
-          <figure class="tel">
+          <figure class="tel" style="--w: 52mm">
             <div class="pantallita">
-              <img src="capturas/proto-movil-clientes.jpg" alt="Personal · Clientes" /><b
-                class="m"
-                style="--x: 50%; --y: 4%"
-                >1</b
-              ><b class="m" style="--x: 35%; --y: 13.5%">2</b>
+              <img src="capturas/spa-tel-portal-recibos.jpg" alt="Mis recibos" />
             </div>
             <figcaption>
-              Personal · Clientes<span class="etq diseno">Diseño final · S5</span>
+              Mis recibos<span class="etq actual">Implementado · v1.0.0</span>
             </figcaption>
           </figure>
-          <figure class="tel">
+          <figure class="tel" style="--w: 52mm">
             <div class="pantallita">
-              <img src="capturas/proto-tel-cuenta.jpg" alt="Asegurado · Cuenta" /><b
-                class="m"
-                style="--x: 50%; --y: 36%"
-                >3</b
-              >
+              <img src="capturas/spa-tel-portal-recibo.jpg" alt="Recibo en el teléfono" />
             </div>
-            <figcaption>
-              Asegurado · Cuenta<span class="etq diseno">Diseño final · S5</span>
-            </figcaption>
+            <figcaption>Recibo<span class="etq actual">Implementado · v1.0.0</span></figcaption>
           </figure>
-          <figure class="tel">
+          <figure class="tel" style="--w: 52mm">
             <div class="pantallita">
-              <img src="capturas/proto-tel-clave.jpg" alt="Asegurado · Contraseña" /><b
-                class="m"
-                style="--x: 30%; --y: 48%"
-                >4</b
-              ><b class="m" style="--x: 50%; --y: 64%">5</b>
+              <img src="capturas/spa-tel-portal-verificar.jpg" alt="Recibo auténtico" />
             </div>
-            <figcaption>
-              Asegurado · Contraseña<span class="etq diseno">Diseño final · S5</span>
-            </figcaption>
+            <figcaption>Verificar<span class="etq actual">Implementado · v1.0.0</span></figcaption>
+          </figure>
+          <figure class="tel" style="--w: 52mm">
+            <div class="pantallita">
+              <img src="capturas/spa-tel-portal-cuenta.jpg" alt="Mi cuenta del cliente" />
+            </div>
+            <figcaption>Cuenta<span class="etq actual">Implementado · v1.0.0</span></figcaption>
           </figure>
         </div>
-        <ol class="notas">
+        <ol class="notas sinpin" style="grid-template-columns: repeat(4, 1fr)">
           <li>
-            <b>Riel superior que se desplaza</b>Bajo 760 px el riel es una barra con las mismas
-            entradas; el buscador y los avisos siguen arriba.<small>ADR-031</small>
+            <b>Cada recibo verificable</b>Código, póliza, fecha, monto, estado y «Ver e
+            imprimir».<small>HU-29 · RN-07</small>
           </li>
           <li>
-            <b>Cifras y lista apiladas</b>Las cifras ocupan una columna y las columnas secundarias
-            de la lista se ocultan.<small>RNF-20 · WCAG 1.4.10</small>
+            <b>Recibo para imprimir</b>La misma hoja del personal, con «Imprimir o guardar PDF» y
+            «Volver al inicio».<small>HU-25 · D8 de S5</small>
+          </li>
+          <li>
+            <b>Auténtico, en palabras</b>Resultado grande con la frase de la leyenda; sin hash ni
+            contrato para el cliente.<small>HU-28 · D3 de S5</small>
+          </li>
+          <li>
+            <b>Solo lo propio</b>Un recibo ajeno responde igual que uno inexistente.<small
+              >RN-07</small
+            >
+          </li>
+          <li>
+            <b>Mi cuenta</b>Datos de solo lectura y el cambio de contraseña con sus
+            requisitos.<small>HU-06</small>
+          </li>
+          <li>
+            <b>Cómo cambiar sus datos</b>«Para cambiar su nombre o su correo, comuníquese con Oasis
+            Seguros.»<small>Nielsen 10</small>
           </li>
           <li class="mas">
-            <b>Filas con el detalle a un toque</b>La fila entera abre la ventana modal, que ocupa
-            casi todo el ancho.<small>WCAG 2.5.8</small>
+            <b>Recibo por correo</b>El PDF adjunto es HU-41 (versión posterior).<small>HU-41</small>
+          </li>
+        </ol>
+        <p class="pie" style="grid-column: 1/-1; margin: 0">
+          «Verificar»: el resultado simula la respuesta del API sobre un recibo real del cliente,
+          porque el nodo local se reinició.
+        </p>
+      </div>
+    </section>
+
+    <!-- 38 · Teléfono 4 -->
+    <section class="hoja">
+      <header class="cab">
+        <h2>Teléfono · navegación del personal</h2>
+        <span class="folio"></span>
+      </header>
+      <div class="cuerpo telefonos">
+        <div class="fila-tel">
+          <figure class="tel" style="--w: 54mm">
+            <div class="pantallita">
+              <img src="capturas/spa-tel-inicio-personal.jpg" alt="Inicio del personal a 360 px" />
+            </div>
+            <figcaption>Inicio<span class="etq actual">Implementado · v1.0.0</span></figcaption>
+          </figure>
+          <figure class="tel" style="--w: 54mm">
+            <div class="pantallita">
+              <img src="capturas/spa-tel-hoja-mas.jpg" alt="Hoja «Más» abierta" />
+            </div>
+            <figcaption>Hoja «Más»<span class="etq actual">Implementado · v1.0.0</span></figcaption>
+          </figure>
+          <figure class="tel" style="--w: 54mm">
+            <div class="pantallita">
+              <img src="capturas/spa-tel-buscador.jpg" alt="Buscador en un diálogo" />
+            </div>
+            <figcaption>Buscar<span class="etq actual">Implementado · v1.0.0</span></figcaption>
+          </figure>
+        </div>
+        <ol class="notas sinpin" style="grid-template-columns: repeat(3, 1fr)">
+          <li>
+            <b>Barra inferior</b>Inicio, Pagos (con la píldora de por validar en tinta), Pólizas,
+            Cartera y «Más».<small>ADR-033 · WCAG 2.5.8</small>
           </li>
           <li>
-            <b>Mi cuenta del asegurado</b>Mis datos, Cambiar contraseña, el cambio de diseño y
-            Cerrar sesión como filas de 64 px.<small>HU-47 · HU-29</small>
+            <b>Cabecera de 56 px</b>Isologo, «Buscar», la campana y la cuenta; fija al
+            desplazarse.<small>ADR-033</small>
           </li>
           <li>
-            <b>Contraseña con requisitos</b>Los requisitos se marcan al escribir; «Mostrar las
-            contraseñas» en una casilla de 44 px.<small>HU-06 · WCAG 3.3.2</small>
+            <b>Hoja «Más»</b>Clientes, Recibos, Solicitudes y, para el ADMIN, Admin.; debajo, la
+            cuenta con «Cambiar contraseña» y «Cerrar sesión».<small>DESIGN.md · Navigation</small>
           </li>
           <li>
-            <b>Acción al alcance del pulgar</b>«Guardar contraseña» ocupa el ancho y va en
-            tinta.<small>Nielsen 5</small>
+            <b>Buscador en un diálogo</b>Arriba, con los mismos accesos rápidos del
+            escritorio.<small>Nielsen 7</small>
+          </li>
+          <li>
+            <b>Una columna</b>El panel «Por validar» primero y las cifras debajo.<small
+              >RNF-20 · WCAG 1.4.10</small
+            >
+          </li>
+          <li>
+            <b>Foco nunca tapado</b>Las barras fijas no ocultan el elemento enfocado.<small
+              >WCAG 2.4.11</small
+            >
+          </li>
+        </ol>
+      </div>
+    </section>
+
+    <!-- 381 · Teléfono 5 -->
+    <section class="hoja">
+      <header class="cab">
+        <h2>Teléfono · listas y detalle del personal</h2>
+        <span class="folio"></span>
+      </header>
+      <div class="cuerpo telefonos">
+        <div class="fila-tel">
+          <figure class="tel" style="--w: 62mm">
+            <div class="pantallita">
+              <img src="capturas/spa-tel-pagos.jpg" alt="Pagos a 360 px" />
+            </div>
+            <figcaption>Pagos<span class="etq actual">Implementado · v1.0.0</span></figcaption>
+          </figure>
+          <figure class="tel" style="--w: 62mm">
+            <div class="pantallita">
+              <img src="capturas/spa-tel-filtros.jpg" alt="Hoja Filtros" />
+            </div>
+            <figcaption>Filtros<span class="etq actual">Implementado · v1.0.0</span></figcaption>
+          </figure>
+          <figure class="tel" style="--w: 62mm">
+            <div class="pantallita">
+              <img src="capturas/spa-tel-poliza-detalle.jpg" alt="Página de póliza a 360 px" />
+            </div>
+            <figcaption>Póliza<span class="etq actual">Implementado · v1.0.0</span></figcaption>
+          </figure>
+        </div>
+        <ol class="notas sinpin" style="grid-template-columns: repeat(4, 1fr)">
+          <li>
+            <b>Filas como tarjetas</b>Póliza, fecha, monto y estado; las acciones van en el menú
+            «⋯».<small>RNF-20 · DESIGN.md</small>
+          </li>
+          <li>
+            <b>Filtros en una hoja</b>El conteo y «Filtros» quedan visibles; la hoja aplica con «Ver
+            N resultados».<small>ADR-033</small>
+          </li>
+          <li>
+            <b>Cifras en una fila</b>Se desplazan de lado; ninguna página se desborda a 360
+            px.<small>WCAG 1.4.10</small>
+          </li>
+          <li>
+            <b>Detalle en una columna</b>Las acciones bajo el título y «Volver» de 44 × 44 px; el
+            resumen de noche primero.<small>ADR-034</small>
           </li>
         </ol>
       </div>
@@ -4644,116 +5035,104 @@
     <!-- 38 · Implementación -->
     <section class="hoja">
       <header class="cab">
-        <h2>Plan base: implementar el diseño final en la SPA</h2>
+        <h2>Implementación: qué tiene la SPA y qué queda</h2>
         <span class="folio"></span>
       </header>
-      <div class="cuerpo tres" style="grid-template-columns: 1fr 1.15fr 1fr">
+      <div class="cuerpo tres" style="grid-template-columns: 1.15fr 1fr 1fr">
         <div class="tarjeta" style="padding: var(--e-sm) var(--e-md)">
-          <h3>Tokens y botón</h3>
+          <h3>Implementado en v1.0.0 (S6)</h3>
           <table>
             <tr>
-              <td><code>--background</code></td>
-              <td>#f6f4f0 → #f0efed hueso</td>
-            </tr>
-            <tr>
-              <td><code>--foreground</code> · <code>--ring</code></td>
-              <td>#1a1714 → #1e1e1e</td>
-            </tr>
-            <tr>
-              <td><code>--sidebar</code></td>
-              <td>#14110d → #1e1e1e</td>
-            </tr>
-            <tr>
-              <td><code>--muted-foreground</code></td>
-              <td>#5e564b → #57514a</td>
-            </tr>
-            <tr>
-              <td><code>--link</code></td>
-              <td>#8a6122 → #8a6630</td>
-            </tr>
-            <tr>
-              <td><code>--sidebar-primary</code></td>
-              <td>#f0c878 → #e2bf7d</td>
-            </tr>
-            <tr>
-              <td><code>--destructive</code></td>
-              <td>#a2332b → #a1452c</td>
-            </tr>
-            <tr>
-              <td><code>--primary</code></td>
-              <td>#e2ad5b → #1e1e1e tinta (+ <code>--primary-hover</code>)</td>
-            </tr>
-            <tr>
-              <td><code>--gold-gradient</code></td>
-              <td>135° → metálico horizontal</td>
-            </tr>
-          </table>
-          <p class="fino" style="margin-top: var(--e-sm)">
-            <code>button.tsx</code>: <code>primary</code> en tinta y nueva variante
-            <code>dorado</code> para paneles de noche (héroe del portal). Valores completos en
-            <code>docs/diseno/README.md</code>.
-          </p>
-        </div>
-        <div class="tarjeta" style="padding: var(--e-sm) var(--e-md)">
-          <h3>Componentes</h3>
-          <table>
-            <tr>
-              <td><b>Nuevos</b></td>
+              <td><b>Tokens</b></td>
               <td>
-                Cabecera del personal, buscador global, menú de avisos, franja de cifras, lista de
-                datos con celda de identidad y ramos apilados, ventana de detalle, diálogos de alta,
-                registro rápido, Mi cuenta con sesiones, pestaña Sistema.
+                Paleta de la landing (ADR-030) en <code>apps/web/src/index.css</code>; botón
+                primario en tinta y variante dorada para la noche.
               </td>
             </tr>
             <tr>
-              <td><b>Cambian</b></td>
+              <td><b>Navegación</b></td>
               <td>
-                Riel (orden y sin avatar), paginación (números), tabla de datos, héroe del portal,
-                ingreso (recuperar y pie legal).
+                Riel expandible 248/92 px con la cuenta al pie, cabecera fija con buscador y avisos,
+                barra inferior del personal con la hoja «Más» y barra del portal (ADR-033).
               </td>
             </tr>
             <tr>
-              <td><b>Se reutilizan</b></td>
+              <td><b>Listas</b></td>
               <td>
-                <code>EstadoInsignia</code>, <code>RamoEtiqueta</code>, <code>LeyendaEstados</code>,
-                <code>Campo</code>, <code>LineaTiempo</code>, <code>PlanCuotasDialog</code>,
-                formularios de cliente y póliza.
+                Franja de cifras, <code>BarraFiltros</code> con hoja «Filtros», filtros en la URL,
+                filas con identidad, ramos apilados y paginación por números.
               </td>
             </tr>
             <tr>
-              <td><b>Pruebas</b></td>
+              <td><b>Detalle</b></td>
               <td>
-                <code>diseno.spec.ts</code> suma Clientes, Pólizas, Mi cuenta y Sistema; axe con la
-                paleta nueva.
+                Páginas de cliente, póliza, pago y recibo con <code>Migas</code> y «Volver»;
+                ventanas para validar, rechazar, plan de cuotas, anular y altas (ADR-034).
+              </td>
+            </tr>
+            <tr>
+              <td><b>Inicio</b></td>
+              <td>
+                Indicadores del personal y del cliente con gráficos propios en SVG y CSS (ADR-033).
+              </td>
+            </tr>
+            <tr>
+              <td><b>Movimiento</b></td>
+              <td>
+                View Transitions, indicador deslizante y cifras que cuentan, sin dependencias.
               </td>
             </tr>
           </table>
         </div>
         <div class="tarjeta" style="padding: var(--e-sm) var(--e-md)">
-          <h3>Brechas de API y datos</h3>
+          <h3>Diseño para el S8</h3>
           <ul class="lista">
             <li>
-              <b>Esquema:</b> <code>Cliente.direccion</code> y <code>Usuario.cargo</code> no
-              existen.
+              <b>Cargar la notificación de la aseguradora</b> (HU-50): vista previa con el error por
+              fila y registro de las filas válidas.
             </li>
             <li>
-              <b>Rutas que faltan:</b> búsqueda global, avisos, actividad del cliente, sesiones
-              abiertas, estado de servicios y ejecutar tareas.
-            </li>
-            <li>
-              <b>Cubiertas en parte:</b> recordatorios (HU-40, versión posterior) y «Exportar»
-              (HU-21, solo pagos, versión posterior); el módulo <code>reportes</code> está vacío
-              (ADR-028).
-            </li>
-            <li>
-              <b>Llega en S8:</b> recuperar contraseña (HU-31); el segundo factor (HU-52, ADR-027)
-              queda para una versión posterior.
+              <b>Recuperar la contraseña</b> (HU-31): «¿Olvidó su contraseña?» en el ingreso, con un
+              enlace de 30 minutos.
             </li>
           </ul>
-          <p class="fino" style="margin-top: var(--e-sm)">
-            Cada punto se confirma contra el backlog antes de construirse. Inventario completo en
-            <code>docs/diseno/README.md</code>.
-          </p>
+          <h3 style="margin-top: var(--e-md)">Diseño para una versión posterior</h3>
+          <ul class="lista">
+            <li>Mesa de validación en dos paneles y reporte de pago con comprobante (HU-17).</li>
+            <li>Segundo factor, sesiones abiertas y seguridad de la cuenta (HU-52).</li>
+            <li>Catálogos con interruptores (HU-46) y recordatorios de cuota (HU-40).</li>
+            <li>Reportes de conciliación y de cartera vencida (HU-43, HU-44); exportar (HU-21).</li>
+            <li>Recibo en PDF por correo (HU-41) y datos de contacto (HU-47).</li>
+            <li>Estado de servicios y tareas (HU-56) y búsqueda global completa (HU-57).</li>
+          </ul>
+        </div>
+        <div class="tarjeta" style="padding: var(--e-sm) var(--e-md)">
+          <h3>Cómo se comprueba</h3>
+          <ul class="lista">
+            <li>
+              <code>apps/web/e2e/diseno.spec.ts</code> recorre cada pantalla con axe (WCAG 2 A y
+              AA), foco visible, sin desborde a 360 px, recursos del mismo origen y objetivos de 44
+              × 44 px en el portal.
+            </li>
+            <li>
+              <code>components/estados.ts</code> exige texto, ícono, tono y descripción por estado:
+              omitir uno rompe el <code>typecheck</code>.
+            </li>
+            <li>
+              Las capturas de este documento se toman de la SPA con
+              <code>docs/diseno/pdf/capturar-spa.mjs</code>.
+            </li>
+          </ul>
+          <h3 style="margin-top: var(--e-md)">Brechas conocidas</h3>
+          <ul class="lista">
+            <li>
+              <code>Cliente.direccion</code> y <code>Usuario.cargo</code> no existen (HU-54, HU-55).
+            </li>
+            <li>
+              Indicadores: <code>/indicadores</code> y <code>/mis-indicadores</code> están en
+              v1.0.0, pero HU-30 pasó a una versión posterior y no se cierra contra sus criterios.
+            </li>
+          </ul>
         </div>
       </div>
     </section>
@@ -4770,11 +5149,11 @@
           <table>
             <tr>
               <td><code>apps/web/DESIGN.md</code></td>
-              <td>Diseño final: tokens normativos, componentes y reglas.</td>
+              <td>Fuente normativa: tokens, componentes y reglas. Si algo discrepa, gana.</td>
             </tr>
             <tr>
-              <td><code>apps/web/.impeccable/design.json</code></td>
-              <td>Rampas, sombras, movimiento y componentes de referencia.</td>
+              <td><code>apps/web/src/index.css</code></td>
+              <td>Tokens, utilidades <code>animate-*</code> y transiciones de vista.</td>
             </tr>
             <tr>
               <td><code>apps/web/PRODUCT.md</code></td>
@@ -4782,55 +5161,60 @@
             </tr>
             <tr>
               <td><code>docs/diseno/prototipo/</code></td>
-              <td>Prototipo navegable de los tres roles con el diseño final.</td>
+              <td>Prototipo navegable; referencia de las pantallas que aún no existen.</td>
             </tr>
             <tr>
               <td><code>docs/diseno/pdf/</code></td>
               <td>
-                Fuente de este documento: <code>index.html</code>, <code>capturas/</code> e
-                <code>imprimir.mjs</code>.
+                Fuente de este documento: <code>index.html</code>, <code>capturas/</code>,
+                <code>capturar-spa.mjs</code> e <code>imprimir.mjs</code>.
               </td>
             </tr>
             <tr>
-              <td><code>docs/diseno/README.md</code></td>
-              <td>Tokens finales e inventario para el plan de implementación.</td>
-            </tr>
-            <tr>
-              <td><code>docs/adr/ADR-030</code> · <code>ADR-031</code></td>
-              <td>Colores alineados con la landing y diseño final.</td>
+              <td>
+                <code>docs/adr/ADR-030</code> · <code>031</code> · <code>033</code> ·
+                <code>034</code>
+              </td>
+              <td>Colores, diseño final, amplificación y páginas de detalle.</td>
             </tr>
           </table>
           <p class="fino" style="margin-top: var(--e-sm)">
-            Para regenerar:
-            <code>pnpm --filter @oasis/web exec node ../../docs/diseno/pdf/imprimir.mjs</code>
-            (<code>--prototipo</code> recaptura el prototipo;
-            <code>--spa &lt;carpeta&gt;</code> importa capturas de la SPA;
-            <code>CHROMIUM_PATH</code> elige el navegador).
+            Con el sistema levantado y el seed:
+            <code
+              >pnpm --filter @oasis/web exec node ../../docs/diseno/pdf/capturar-spa.mjs
+              &lt;carpeta&gt;</code
+            >
+            toma los PNG y <code>imprimir.mjs --spa &lt;carpeta&gt;</code> los importa e imprime
+            (<code>--prototipo</code> recaptura el prototipo).
           </p>
         </div>
         <div class="tarjeta">
           <h3>Qué está hecho</h3>
           <ul class="lista">
             <li>Diseño final aprobado el 05/11/2026 (ADR-030 y ADR-031).</li>
-            <li>DESIGN.md, sidecar, prototipo y este documento al día con el diseño final.</li>
-            <li>Inventario de componentes, pantallas y brechas para planificar.</li>
+            <li>
+              Amplificación (ADR-033) y páginas de detalle (ADR-034) implementadas en el S6 (cerrado
+              el 27/11/2026; ejecución y evidencia completadas el 02 y 03/12/2026).
+            </li>
+            <li>La SPA de la versión evaluada, v1.0.0, usa este diseño en todas sus pantallas.</li>
+            <li>
+              Cada pantalla de este documento con la etiqueta «Implementado» es una captura de esa
+              SPA.
+            </li>
           </ul>
         </div>
         <div class="tarjeta">
           <h3>Qué falta</h3>
           <ul class="lista">
             <li>
-              <b>Implementar</b> el diseño en la SPA: una fase de diseño del S5, por planificar.
+              <b>S8</b> (cierre el 23/12/2026): la carga de la notificación (HU-50) y la
+              recuperación de la contraseña (HU-31) con este sistema.
             </li>
             <li>
-              <b>Confirmar contra el backlog</b> las piezas sin historia (búsqueda global, avisos,
-              sesiones abiertas, tareas a mano y configuración de recordatorios).
+              <b>Versión posterior:</b> las pantallas marcadas así, tomadas del prototipo, quedan
+              como diseño aceptado sin fecha.
             </li>
-            <li><b>Verificar</b> con axe, objetivos de 44 px y las capturas de la SPA nueva.</li>
-            <li>
-              Las páginas con la etiqueta «Interfaz actual · S4» muestran la SPA de hoy y son la
-              referencia de «antes».
-            </li>
+            <li>Cada pieza sin historia se confirma contra el backlog antes de construirse.</li>
           </ul>
         </div>
       </div>

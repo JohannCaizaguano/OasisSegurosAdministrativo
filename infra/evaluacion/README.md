@@ -2,9 +2,10 @@
 
 Herramientas para medir el SRPP con ISO/IEC 25023:2016 tal como lo define el capítulo III del
 trabajo de titulación (apartados 3.1.3 a 3.1.5). La evaluación se ejecuta en el sprint 7 sobre la
-versión `v1.0.0` en el VPS de pruebas, con datos sintéticos: piloto el 05/12/2026 (no se cuenta),
-diez repeticiones el 06 y el 07/12/2026 en el orden de `sortear_orden.py` y análisis el 08/12/2026.
-El entorno es el de la tabla 3-4 del trabajo de titulación (VPS OVHcloud, k6 en un equipo externo).
+nueva `v1.0.0`, que se etiqueta al terminar el código del S7 y se congela durante la medición. El
+piloto, las diez repeticiones en el orden de `sortear_orden.py` y el análisis quedan **por reprogramar**
+hasta que el VPS esté disponible; no se han registrado resultados. El entorno previsto es el de la
+tabla 3-4 del trabajo de titulación (VPS OVHcloud, k6 en un equipo externo).
 
 | Archivo                     | Qué hace                                                                                      |
 | --------------------------- | --------------------------------------------------------------------------------------------- |

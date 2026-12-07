@@ -20,7 +20,8 @@ excluidos de Prettier (`.prettierignore`).
 ## Diagramas originales
 
 La carpeta `arquitectura_img/` contiene los diagramas citados por
-`ARQUITECTURA.md`, extraídos del documento .docx (versión 1.9, 24/11/2026).
+`ARQUITECTURA.md`, extraídos del documento .docx. `ARQUITECTURA.md` y el .docx de Oasis se
+sincronizan en la versión 1.12 (06/12/2026); el Product Backlog pasa a la versión 2.0 (06/12/2026).
 
 ## Documentos complementarios
 

@@ -1,4 +1,4 @@
-> Documento de arquitectura del SRPP. Versión 1.9 (24/11/2026), transcrita del documento .docx entregado a Oasis Seguros. Los diagramas están en `arquitectura_img/`; el modelo de datos se transcribe en texto en el apartado 9.0. Las reglas de negocio (RN-xx) están en `REGLAS_NEGOCIO.md`.
+> Documento de arquitectura del SRPP. Versión 1.12 (06/12/2026), transcrita del documento .docx entregado a Oasis Seguros. Los diagramas están en `arquitectura_img/`; el modelo de datos se transcribe en texto en el apartado 9.0. Las reglas de negocio (RN-xx) están en `REGLAS_NEGOCIO.md`.
 
 # DOCUMENTO DE ARQUITECTURA DE SOFTWARE
 
@@ -10,7 +10,7 @@ Sistema de Registro de Pagos de Primas (SRPP)
 
 **Supervisión:** Ing. Diego Alejandro García Saraguro
 
-**Fecha:** 7 de septiembre de 2026
+**Fecha:** 6 de diciembre de 2026
 
 Documento elaborado en el marco del proyecto técnico de titulación de la Carrera de Software, Escuela Superior Politécnica de Chimborazo.
 
@@ -28,6 +28,9 @@ Documento elaborado en el marco del proyecto técnico de titulación de la Carre
 | 1.7 | 23/10/2026 | Atributo de eficiencia de desempeño con los requisitos RNF-01 a RNF-07 y RNF-44 de la ERS v1.8; el nivel de pruebas de rendimiento mide tiempos, rendimiento y uso de procesador, memoria y disco, sin capacidad | J. Caizaguano |
 | 1.8 | 04/11/2026 | Diagramas redibujados en notación UML 2.5 (componentes, secuencia, máquina de estados, actividad, despliegue y clases) con el formato del trabajo de titulación; API y worker en NestJS 11; Tabla 11-1 alineada con docs/adr del repositorio (ADR-001 a ADR-029); la carga de pagos notificados corresponde a ADR-024 | J. Caizaguano |
 | 1.9 | 24/11/2026 | Alineación con el trabajo de titulación: la arquitectura cliente-servidor en tres capas pasa a ser la principal (nuevo apartado 5.1 e Ilustración 5-1) y la hexagonal se aplica dentro de cada módulo del API; se retira la ERS: los atributos de calidad se expresan con los escenarios EC-xx y se eliminan las referencias a RNF y RN; EC-01 y EC-02 cubren las operaciones evaluadas; nota con los umbrales de disco y gas; Tabla 11-1 con ADR-030 y ADR-031 | J. Caizaguano |
+| 1.10 | 25/11/2026 | Integridad declarativa y nomenclatura física del modelo de datos (ADR-032) | J. Caizaguano |
+| 1.11 | 04/12/2026 | Amplificación de Claroscuro v2 y páginas de detalle (ADR-033 y ADR-034); actualización de estados y del alcance diferido | J. Caizaguano |
+| 1.12 | 06/12/2026 | Numeración automática de pólizas (ADR-035), vencimiento por fecha, renovación enlazada, último ingreso y validación en lote; HU-50 cruza por aseguradora, cliente y ramo; se retira del alcance vigente la funcionalidad no documentada | J. Caizaguano |
 
 ## 1. INTRODUCCIÓN
 
@@ -83,7 +86,7 @@ El SRPP es una aplicación web para el registro de pagos de primas de Oasis Segu
 | --- | --- |
 | Administrador de Oasis Seguros | Administra usuarios, recibos y la configuración operativa |
 | Personal administrativo | Gestiona clientes, pólizas y valida pagos; verifica recibos |
-| Cliente asegurado | Consulta pólizas y pagos, reporta con comprobante los pagos hechos fuera del débito bancario, descarga y verifica sus recibos |
+| Cliente asegurado | Consulta sus pólizas y pagos, e imprime y verifica sus recibos |
 
 Todos los usuarios acceden al SRPP mediante inicio de sesión. Las aseguradoras no son usuarias del sistema; se registran como datos de referencia de las pólizas. El sitio web institucional de Oasis Seguros, desarrollado como un proyecto independiente, ofrece el botón Iniciar sesión que dirige a la aplicación.
 
@@ -113,7 +116,7 @@ Todos los usuarios acceden al SRPP mediante inicio de sesión. Las aseguradoras 
 | Navegador de los usuarios | HTTPS, JSON | Acceso autenticado a la aplicación web, incluida la verificación de recibos |
 | Alchemy | JSON-RPC sobre HTTPS | Proveedor de nodo para Polygon PoS |
 | Contrato RegistroRecibos | ABI del contrato | Registro, anulación y consulta de recibos |
-| Servicio de correo | SMTP con TLS | Notificaciones, recordatorios y recuperación de contraseña |
+| Servicio de correo | SMTP con TLS | Notificaciones y recuperación de contraseña |
 | PolygonScan | Enlace web | Consulta pública de las transacciones de anclaje |
 | Sitio web de Oasis Seguros | Enlace web | Proyecto independiente; su botón Iniciar sesión dirige al SRPP |
 
@@ -124,7 +127,7 @@ Todos los usuarios acceden al SRPP mediante inicio de sesión. Las aseguradoras 
 | Nivel | Patrón | Aplicación en el SRPP |
 | --- | --- | --- |
 | Sistema | Cliente-servidor en tres capas | SPA React, API NestJS y PostgreSQL |
-| Sistema | Monolito modular | Un backend desplegable, dividido en nueve módulos: auth, usuarios, clientes, polizas, pagos, recibos, notificaciones, reportes y auditoria |
+| Sistema | Monolito modular | Un backend desplegable, dividido en doce módulos: auth, usuarios, clientes, aseguradoras, polizas, pagos, recibos, notificaciones, importaciones, titulares, reportes y auditoria |
 | Sistema | Proxy inverso | Caddy sirve la SPA, enruta /api al backend y gestiona TLS |
 | Backend | Hexagonal (puertos y adaptadores) | Estructura interna de cada módulo del API |
 | Backend | Inyección de dependencias | Los puertos se enlazan con sus adaptadores mediante tokens en el contenedor de NestJS |
@@ -132,7 +135,7 @@ Todos los usuarios acceden al SRPP mediante inicio de sesión. Las aseguradoras 
 | Backend | Caso de uso | Una clase por operación de negocio en application/use-cases |
 | Integración | Outbox transaccional | El recibo PENDIENTE_ANCLAJE se crea en la misma transacción que valida el pago |
 | Integración | Cola de trabajos y worker | BullMQ sobre Redis; colas anclaje-recibos y notificaciones en un proceso worker independiente |
-| Integración | Tareas programadas | @nestjs/schedule en el worker: barrido de recibos, vencimiento de cuotas y recordatorios |
+| Integración | Tareas programadas | @nestjs/schedule en el worker: barrido de recibos y vencimiento de cuotas y pólizas |
 | Integración | Consumidor idempotente | jobId igual al identificador del recibo y verificación previa en el contrato |
 | Integración | Reintento con espera exponencial | Hasta 5 intentos; luego el recibo pasa a FALLIDO |
 | Integración | Importación por lotes con vista previa | Lectura de Excel y CSV con validación por fila antes de confirmar; la usan la importación de cartera y la carga de notificaciones de pago |
@@ -164,7 +167,7 @@ Todos los usuarios acceden al SRPP mediante inicio de sesión. Las aseguradoras 
 - **Dominio:** entidades, objetos de valor, reglas de negocio y errores de dominio. No depende de NestJS, Prisma, viem ni BullMQ.
 - **Aplicación:** casos de uso y puertos (interfaces) que el dominio requiere del exterior.
 - **Adaptadores primarios: controladores REST (incluida la verificación de recibos, que exige sesión), procesador de la cola y tareas programadas.**
-- **Adaptadores secundarios:** repositorios Prisma (PostgreSQL), adaptador viem (Polygon), adaptador BullMQ (Redis), lector de archivos Excel y CSV y almacenamiento de comprobantes.
+- **Adaptadores secundarios:** repositorios Prisma (PostgreSQL), adaptador viem (Polygon), adaptador BullMQ (Redis) y lector de archivos Excel y CSV.
 - **Regla de dependencias:** las dependencias apuntan hacia el dominio; dependency-cruiser la verifica en la integración continua.
 
 ### 5.3. Anclaje con outbox transaccional
@@ -220,10 +223,9 @@ Todos los usuarios acceden al SRPP mediante inicio de sesión. Las aseguradoras 
 | usuarios | Cuentas del personal y de clientes, aceptación de la política de datos | Prisma |
 | clientes | Registro, consulta e importación de clientes | Prisma, exceljs |
 | polizas | Aseguradoras, pólizas, plan de cuotas, vencimientos y catálogos | Prisma, @nestjs/schedule |
-| pagos | Registro, validación, rechazo y aplicación de pagos a cuotas; comprobantes; carga de pagos notificados por las aseguradoras | Prisma, lector de Excel y CSV |
-| recibos | Emisión, anclaje, verificación, anulación y PDF de recibos; saldo de la cuenta operadora | viem, BullMQ, canonicalize, pdfkit |
+| pagos | Registro, validación individual y en lote, rechazo y aplicación de pagos a cuotas; carga de pagos notificados por las aseguradoras | Prisma, lector de Excel y CSV |
+| recibos | Emisión, anclaje, verificación y anulación de recibos; formato imprimible con QR y saldo de la cuenta operadora | viem, BullMQ, canonicalize, qrcode.react |
 | notificaciones | Plantillas y envío de correos | Nodemailer, BullMQ |
-| reportes | Conciliación por aseguradora y cartera vencida; exportación CSV y PDF | pdfkit |
 | auditoria | Registro y consulta de la bitácora de acciones | Prisma (solo inserción) |
 
 ### 6.2. Componentes del módulo Blockchain
@@ -356,17 +358,17 @@ oasis-seguros/
 | --- | --- | --- |
 | Barrido de recibos pendientes | Cada 30 segundos | Reencola recibos en PENDIENTE_ANCLAJE con más de 60 segundos |
 | Vencimiento de cuotas | Diaria, 00:05 | Marca como VENCIDA las cuotas no pagadas con fecha de vencimiento pasada |
-| Recordatorios de vencimiento | Diaria, 08:00 | Encola un correo por cada cuota que vence en 5 días |
+| Vencimiento de pólizas | Diaria, zona horaria de Guayaquil | Marca VENCIDA toda póliza VIGENTE cuya fecha de fin ya pasó; operación idempotente |
 | Saldo de la cuenta operadora | Cada hora | Consulta el saldo de POL y registra una alerta si es menor al umbral |
 
 ### 7.6. Pagos notificados por las aseguradoras
 
 Oasis Seguros no cobra primas: las aseguradoras las cobran, principalmente por débito bancario, y notifican al bróker los pagos cobrados. El SRPP no integra pasarela de pagos ni se conecta con bancos o con los sistemas de las aseguradoras (ADR-024).
 
-- Carga: el operador elige la aseguradora y sube el archivo Excel o CSV con número de póliza, fecha de cobro, monto y referencia, según la plantilla del SRPP.
-- Validación: el caso de uso aplica a cada fila las reglas del registro individual, comprueba que la póliza pertenezca a la aseguradora elegida y que la referencia no esté registrada para esa póliza; la vista previa muestra las filas válidas y los errores antes de confirmar.
+- Carga: el operador elige la aseguradora y sube el archivo Excel o CSV con identificación del cliente, ramo, fecha de cobro, monto y referencia, según la plantilla del SRPP.
+- Validación: el caso de uso aplica a cada fila las reglas del registro individual e identifica la póliza por aseguradora, cliente y ramo; si hay varias coincidencias, el operador elige una antes de confirmar. También comprueba que la referencia no esté registrada para esa póliza; la vista previa muestra las filas válidas y los errores antes de confirmar.
 - Registro: al confirmar, los pagos válidos se crean en estado REGISTRADO con el método Débito bancario, en una sola transacción, y la carga queda en la bitácora.
-- Validación y recibo: el operador valida los pagos de la carga uno a uno o todos con una sola confirmación; cada validación sigue el ciclo pago → recibo → anclaje de la sección 7.1.
+- Validación y recibo: el operador valida pagos individualmente o selecciona varios en lote; cada pago conserva sus reglas y su resultado, y cada validación sigue el ciclo pago → recibo → anclaje de la sección 7.1.
 
 ## 8. VISTA DE DESPLIEGUE
 
@@ -413,20 +415,20 @@ Todas las entidades usan `id: uuid` como clave primaria. Montos en `Decimal(12,2
 
 | Entidad | Campos | Relaciones |
 | --- | --- | --- |
-| Usuario | email (único), passwordHash, rol (ADMIN \| OPERADOR \| CLIENTE), activo, clienteId? (único, FK), politicaAceptadaEn, politicaVersion | 0..1 ↔ 1 Cliente; 1:N TokenRecuperacion; 1:N BitacoraAuditoria |
+| Usuario | email (único), passwordHash, rol (ADMIN \| OPERADOR \| CLIENTE), activo, clienteId? (único, FK), politicaAceptadaEn, politicaVersion, ultimoIngresoEn? | 0..1 ↔ 1 Cliente; 1:N TokenRecuperacion; 1:N BitacoraAuditoria |
 | TokenRecuperacion | usuarioId (FK), tokenHash, expiraEn, usadoEn | N:1 Usuario |
 | BitacoraAuditoria | usuarioId (FK), accion, entidad, entidadId, ip, detalle (json), creadoEn | N:1 Usuario; solo inserción |
 | Cliente | tipoIdentificacion (enum: cédula, RUC, pasaporte), identificacion (único), nombres / apellidos / razonSocial, email, telefono, activo | 1:N Poliza; 1:0..1 Usuario |
 | Aseguradora | nombre, ruc (único, 13 dígitos) | 1:N Poliza |
 | Ramo | nombre, activo | 1:N Poliza |
-| Poliza | numero (único), clienteId, aseguradoraId, ramoId (FK), primaTotal, fechaInicio, fechaFin, estado (VIGENTE \| VENCIDA \| CANCELADA) | 1:N Cuota; 1:N Pago |
+| Poliza | numero (único, asignado por el sistema), clienteId, aseguradoraId, ramoId (FK), primaTotal, fechaInicio, fechaFin, estado (VIGENTE \| VENCIDA \| CANCELADA), polizaAnteriorId? (autorrelación) | 1:N Cuota; 1:N Pago; 0..1:1 renovación |
 | Cuota | polizaId (FK), numero (int), valor, valorPagado, fechaVencimiento, estado (PENDIENTE \| PARCIAL \| PAGADA \| VENCIDA) | N:1 Poliza; 1:N AplicacionPago |
 | MetodoPago | nombre, activo | 1:N Pago |
-| Pago | polizaId (FK), monto, fechaPago, metodoPagoId (FK), referencia, comprobanteRuta?, estado (REGISTRADO \| VALIDADO \| RECHAZADO), registradoPorId, validadoPorId (FK), validadoEn, motivoRechazo | N:1 Poliza; 1:N AplicacionPago; 1:0..1 Recibo; 0..1:1 TransaccionPagoLinea |
+| Pago | polizaId (FK), monto, fechaPago, metodoPagoId (FK), referencia, estado (REGISTRADO \| VALIDADO \| RECHAZADO), registradoPorId, validadoPorId (FK), validadoEn, motivoRechazo | N:1 Poliza; 1:N AplicacionPago; 1:0..1 Recibo |
 | AplicacionPago | pagoId (FK), cuotaId (FK), monto | N:1 Pago; N:1 Cuota |
 | Recibo | codigo (único, de verificación), pagoId (FK, único), idOnchain, hashRecibo, sal (hex), payloadCanonico (text), estado (PENDIENTE_ANCLAJE \| ENVIADO \| ANCLADO \| FALLIDO \| ANULADO), txHash, blockNumber, gasUsed, creadoEn, enviadoEn, ancladoEn | 1:0..1 con Pago |
 
-La fuente exacta de los campos es `apps/api/prisma/schema.prisma`; esta tabla resume las entidades del diagrama.
+La fuente exacta de los campos es `apps/api/prisma/schema.prisma`; esta tabla resume las entidades del diagrama. El listado de pagos dispone del índice compuesto `(poliza_id, estado)` de HT-17.
 
 ### 9.1. Interfaz del contrato RegistroRecibos
 
@@ -462,7 +464,7 @@ La fuente exacta de los campos es `apps/api/prisma/schema.prisma`; esta tabla re
 - **Referencias:** OWASP Top 10:2025 para priorizar los riesgos, OWASP ASVS 5.0 nivel 2 como lista de verificación y OWASP Smart Contract Top 10 para el contrato, del que aplican el control de acceso, los errores de lógica, la validación de entradas y la denegación de servicio.
 - **Cadena de suministro:** Renovate con las acciones de GitHub fijadas por SHA, pnpm audit, Semgrep CE, gitleaks en la CI, secretlint en cada commit, zizmor para los workflows y Grype para las imágenes. Toda herramienta de terceros se fija por versión y SHA: en marzo de 2026 las etiquetas de trivy-action se movieron a commits maliciosos.
 - **Pruebas de seguridad:** pruebas e2e de acceso a recursos ajenos mediante el cambio de identificadores y escaneo base de OWASP ZAP contra el sistema desplegado.
-- **Archivos:** los comprobantes se validan por sus números mágicos (FileTypeValidator de NestJS), se guardan con un nombre aleatorio fuera de la carpeta pública, se entregan como descarga con nosniff y las imágenes se reprocesan con sharp para quitar metadatos. La importación usa SheetJS 0.20.3 desde su CDN oficial con límites de tamaño y filas, y la exportación CSV neutraliza las fórmulas.
+- **Archivos:** la importación usa SheetJS 0.20.3 desde su CDN oficial con límites de tamaño y filas, validación por fila y vista previa antes de confirmar.
 - **Cuentas del personal:** contraseñas de 12 caracteres o más evaluadas con zxcvbn-ts, segundo factor TOTP (otplib) para el rol ADMIN con códigos de recuperación guardados con argon2 y aviso por correo de los cambios de credenciales.
 - **Registro y alertas:** eventos de seguridad con su requestId y redacción de pino, alertas de Grafana por picos de inicios de sesión fallidos y de respuestas 403 y 429, y límite de solicitudes con almacenamiento en Redis (@nest-lab/throttler-storage-redis).
 - **Infraestructura:** contenedores sin root, de solo lectura, sin capacidades y con no-new-privileges; la aplicación usa un usuario de PostgreSQL sin permisos de DDL; Redis exige contraseña; los respaldos se cifran con restic y se copian fuera del servidor.
@@ -537,6 +539,7 @@ Cada decisión se registra en docs/adr/ del repositorio.
 | ADR-032 | Integridad declarativa y nomenclatura física del modelo de datos | Aceptada |
 | ADR-033 | Amplificación de Claroscuro v2 | Aceptada |
 | ADR-034 | Páginas de detalle y ventanas | Aceptada |
+| ADR-035 | Numeración automática de pólizas | Aceptada |
 
 ## 12. ESCENARIOS DE CALIDAD
 

@@ -1,22 +1,22 @@
 # Sprint S7 — Plan de implementación
 
-- **Historias:** HT-05 Contenerización con Docker (13 h), HT-06 Despliegue en VPS con CI/CD (13 h),
-  HT-07 Instrumentación y monitoreo (8 h) y HT-10 Evaluación de la eficiencia de desempeño (14 h).
-- **Horas:** 48 h de backlog sobre 56 h de capacidad. El informe reporta solo las horas de backlog
-  (D23). El scaffold ya trae el Dockerfile multi-stage, `compose.prod.yaml` con redes separadas,
-  `compose.monitoring.yaml`, `bootstrap-vps.sh`, `deploy.yml`, `backup-db.sh` y las herramientas de
-  la evaluación (sección 3).
-- **Épicas:** EP-07 (HT-05, HT-06) y EP-08 (HT-07, HT-10).
-- **Fechas:** 30/11/2026 – 11/12/2026 (tabla 6-1). **Hitos:** H4 `v1.0.0` desplegada por HTTPS en el
-  VPS el 05/12; H6 evaluación ISO/IEC 25023 concluida el 08/12 (sección 11).
-- **Nombre del sprint:** «Liberación y evaluación». Este plan se reescribió en la replanificación
-  del 04/12/2026 (backlog v1.9; sección 1.1).
+- **Historias:** HT-05 (8 h), HT-06 (8 h), HT-07 (5 h), HT-10 (14 h), HT-17 (1 h), HT-18 (1 h),
+  HT-19 (2 h), HU-60 (4 h), HU-65 (3 h), HU-66 (3 h), HU-67 (3 h) y HU-71 (4 h).
+- **Horas:** 56 h de backlog sobre 56 h de capacidad. El informe reporta solo horas de backlog (D23).
+  La reestimación aprovecha el scaffolding existente y no representa horas reales ya trabajadas.
+- **Épicas:** EP-01 (HU-60), EP-03 (HU-65, HU-66, HU-67), EP-04 (HU-71), EP-07 (HT-05, HT-06 y
+  HT-17 a HT-19) y EP-08 (HT-07, HT-10).
+- **Fechas:** 30/11/2026 – 11/12/2026 (tabla 6-1). **Hitos:** H4 y H6 quedan por reprogramar cuando
+  el VPS esté disponible; no se registran como cumplidos.
+- **Nombre del sprint:** «Liberación y evaluación». El alcance se actualizó el 06/12/2026 (backlog
+  v2.0). El desglose operativo de las historias añadidas y el prompt definitivo se redactan en la
+  siguiente etapa; el prompt anterior queda suspendido.
 - **Rama:** `feat/sprint-s7-liberacion-evaluacion`. **Tres commits** (D21) y un solo PR.
 - **Ejecuta:** la sesión principal con `subagent-driven-development` y los agentes de área de
   `.opencode/agents/` (sección 0.1). Los pasos en el VPS y en la evaluación los ejecuta el
   desarrollador (D19).
-- **Precondición:** VPS, dominio con DNS, Brevo y Backblaze B2 contratados por el autor (S6 §10). Si
-  faltan, aplica R1.
+- **Precondición remota:** VPS, dominio con DNS, Brevo y Backblaze B2 para HT-06 y HT-10. El trabajo
+  local puede continuar sin ellos; las fechas remotas se fijan cuando la infraestructura esté lista.
 
 Este documento es el Sprint Backlog de S7. Las reglas generales están en `AGENTS.md`, el mapa
 técnico en `CLAUDE.md` y las reglas de los módulos del API en `apps/api/src/modules/README.md`.
@@ -30,15 +30,16 @@ bloques **Ejemplo (orientativo)** muestran la forma o la parte delicada; se adap
 ## 0. Reglas de ejecución
 
 1. La sesión principal ejecuta las fases en orden: 0 → 1 → 2 → 3 → 4 → 5. Ningún agente arranca una
-   fase por su cuenta. **El calendario manda:** `v1.0.0` desplegada el 05/12, mediciones el 06 y el
-   07/12 y análisis el 08/12 (sección 1.1).
+   fase por su cuenta. La nueva `v1.0.0` se etiqueta al terminar el código del S7 y se congela
+   durante la medición. Las fechas de despliegue y evaluación se reprograman con el VPS disponible.
 2. TDD en toda lógica nueva (`test-driven-development`): primero la prueba en rojo, luego el código.
    Antes de cerrar una fase, la sesión principal usa `verification-before-completion` y guarda la
    salida en el ledger.
 3. Cada agente invoca al empezar las skills de su tarea en el orden de `AGENTS.md`: proceso →
    tecnología → `ponytail` decide el tamaño.
 4. Tras cambiar `packages/shared/src`: `pnpm --filter @oasis/shared build` y borrar
-   `apps/web/node_modules/.vite`. Este sprint no prevé cambios en `shared`.
+   `apps/web/node_modules/.vite`. HU-65 y HU-50 sí requieren contratos compartidos, que se detallarán
+   en el plan operativo.
 5. Nunca se edita `docs/referencia/`.
 6. **Tres commits (D21)**, hechos por la sesión principal, sin líneas de atribución: T11 (infra y
    herramientas), T22 (eventos de seguridad) y T24 (evidencia e informe). Antes, `git config user.name`
@@ -54,8 +55,8 @@ bloques **Ejemplo (orientativo)** muestran la forma o la parte delicada; se adap
     por la IA. Cada comando remoto lo ejecuta el desarrollador con `! ssh oasis@<vps> '…'` (o en la
     consola del proveedor) en esta sesión; la sesión principal lo propone, espera la salida, la
     verifica y solo entonces propone el siguiente.
-12. **Congelamiento (D1):** desde la etiqueta `v1.0.0` hasta el análisis del 08/12 no se cambia el
-    código de `apps/` ni de `packages/`.
+12. **Congelamiento (D1):** desde la nueva etiqueta `v1.0.0` hasta terminar el análisis no se cambia
+    el código de `apps/` ni de `packages/`.
 13. **Punto de control antes del commit 1 (D22):** la sesión principal se detiene en T10, presenta el
     resultado y espera un «aprobado» explícito.
 
@@ -78,10 +79,10 @@ Fase 1  ┌ infra ── T1 → T2 → T3 → T4 (contenedores, servidor, monito
 Fase 2  revisor ── T8 → dueños corrigen · sesión principal + desarrollador ── T9 preparación del VPS ·
         sesión principal ── T10 DoD local y PUNTO DE CONTROL → T11 COMMIT 1
         ── el desarrollador hace push y etiqueta v1.0.0 ──
-Fase 3  (H4, 05/12) T12 despliegue y TLS → T13 respaldos y restauración → T14 monitoreo en el VPS
-Fase 4  T15 piloto (05/12) → T16 diez repeticiones (06–07/12) → T17 análisis (08/12, H6) →
+Fase 3  (cuando el VPS esté disponible) T12 despliegue y TLS → T13 respaldos → T14 monitoreo
+Fase 4  T15 piloto → T16 diez repeticiones → T17 análisis (fechas por reprogramar) →
         documentacion ── T18 informe de desempeño
-Fase 5  (09–11/12) backend-api ── T19 eventos de seguridad → verificador ── T20 → revisor ── T21 →
+Fase 5  (después del análisis) backend-api ── T19 eventos de seguridad → verificador ── T20 → revisor ── T21 →
         sesión principal ── T22 COMMIT 2 · documentacion ── T23 · sesión principal ── T24 informe y COMMIT 3
 ```
 
@@ -163,18 +164,32 @@ git).
 - Se calculan el puntaje ponderado y el nivel de aceptación, cada medida se compara con su umbral y
   se contrasta la hipótesis en E2.
 
+### Historias añadidas el 06/12/2026
+
+- HT-17: índice `(poliza_id, estado)` antes de fijar la nueva `v1.0.0`.
+- HT-18: carga diferida de rutas y estabilización del paquete inicial.
+- HT-19: corrección de la causa de las tres pruebas intermitentes, sin reintentos que oculten el fallo.
+- HU-60: listado, restablecimiento de contraseña, activación y desactivación de cuentas CLIENTE.
+- HU-65: numeración automática; HU-34 deja de recibir el número y HU-50 cruza por aseguradora, cliente
+  y ramo, con selección explícita si hay varias coincidencias (ADR-035).
+- HU-66: vencimiento automático y bloqueo de pagos fuera de vigencia.
+- HU-67: filtros de pólizas por vencer a 30 o 60 días.
+- HU-71: selección y validación de pagos en lote reutilizando HU-18.
+
+El desglose de tareas, agentes y pruebas de estas historias se incorporará al plan operativo del S7.
+
 ### 1.1 Cronograma de la evaluación y de los hitos
 
-| Fecha          | Qué ocurre                                                                                     | Hito |
-| -------------- | ---------------------------------------------------------------------------------------------- | ---- |
-| 30/11 – 04/12  | Fases 0 a 2: contenedores, scripts, monitoreo, herramientas de carga, VPS preparado y commit 1 |      |
-| 05/12 (sábado) | Etiqueta `v1.0.0` y despliegue por HTTPS; respaldo y monitoreo; **piloto** (no se cuenta)      | H4   |
-| 06/12 – 07/12  | Diez repeticiones (cinco de E1 y cinco de E2) en el orden de `sortear_orden.py`                |      |
-| 08/12          | Análisis con `analisis_eficiencia.py`; el informe de desempeño y el cierre de la evaluación    | H6   |
-| 09/12 – 11/12  | Eventos de seguridad de HT-07 (código), revisión, informe y commits 2 y 3                      |      |
+| Momento                       | Qué ocurre                                                | Hito                |
+| ----------------------------- | --------------------------------------------------------- | ------------------- |
+| Al terminar el código del S7  | Se etiqueta la nueva `v1.0.0` y comienza el congelamiento |                     |
+| Cuando el VPS esté disponible | Despliegue por HTTPS, respaldos, monitoreo y piloto       | H4, por reprogramar |
+| Después del piloto            | Diez repeticiones en el orden de `sortear_orden.py`       |                     |
+| Al terminar las repeticiones  | Análisis e informe de desempeño                           | H6, por reprogramar |
+| Después del análisis          | Código de S8 y eventos de seguridad que salen en `v1.1.0` |                     |
 
-`v1.0.0` es lo que hay en `main` con el S6 (D1). Entre el piloto y el análisis no se cambia el código
-evaluado. Los hitos H0 a H3 no cambian; H5 (monitoreo y seguridad) y H7 (aceptación) son del S8.
+Entre el piloto y el análisis no se cambia el código evaluado. Los hitos H0 a H3 no cambian; H5 y H7
+son del S8 y sus fechas también dependen de cerrar la evaluación.
 
 ### 1.2 Pendientes heredados del S4 y del S6 (acciones del autor)
 
@@ -190,22 +205,21 @@ Pasan al S7 en la replanificación del 04/12/2026 (S6 §10 y §11; S4):
 5. **Contratar** el VPS (OVHcloud VPS-1), el dominio con su registro DNS A, Brevo (con SPF y DKIM) y
    Backblaze B2 (precondición del sprint).
 
-La deuda técnica del S6 se reubica así: HU-31, la política de 8 contra 12 caracteres y `enMora` en
-pólizas CANCELADA pasan al S8; el resto, a una versión posterior (S6 §9).
+La deuda técnica del S6 se reubica así: HT-17, HT-18 y HT-19 pasan al S7; HU-31, la política de 8
+contra 12 caracteres y `enMora` en pólizas CANCELADA pasan al S8. Los elementos que quedan fuera del
+alcance documental no se incorporan a este plan.
 
 ### Fuera de alcance (no implementar)
 
 - HU-50 y HU-31 (S8); cabeceras finales, ZAP y límite en Redis (HT-08, S8). En el S7 el despliegue
   no incluye esas cabeceras.
-- HU-17, HU-21, HU-30, HU-40, HU-41, HU-43, HU-44, HU-46, HU-47, HU-52 y HU-54 a HU-58: versión
-  posterior.
 - Cambios al código de `apps/` y `packages/` entre el piloto y el análisis (D1).
 
 ## 2. Decisiones tomadas (no reabrir)
 
 | #   | Decisión                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          | Motivo                                                                                                      |
 | --- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------- |
-| D1  | **Versión evaluada y congelamiento**: `v1.0.0` es lo que hay en `main` con el S6 y es la versión que mide HT-10. Entre el piloto (05/12) y el análisis (08/12) no cambia el código de `apps/` ni de `packages/`. La etiqueta la crea el autor. Los archivos de contenedores, despliegue y monitoreo de HT-05, HT-06 y HT-07 (`Dockerfile`, `compose.*.yaml`, `infra/`, `.github/`) no son código evaluado y entran antes de la etiqueta. El código nuevo de la API (eventos de seguridad de HT-07, D13) se integra después del análisis y sale con la `v1.1.0` (S8).                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              | La evaluación mide una sola versión y no se contamina con cambios (replanificación del 04/12).              |
+| D1  | **Nueva versión evaluada y congelamiento**: `v1.0.0` se etiqueta cuando termine el código del S7, incluidas las historias añadidas. Desde el piloto hasta terminar el análisis no cambia `apps/` ni `packages/`. El despliegue y las fechas de HT-10 quedan pendientes del VPS. El código de S8 sale como `v1.1.0`.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               | Una sola versión medida y trazable; no existen todavía etiqueta ni resultados anteriores que contradecir.   |
 | D2  | **Endurecimiento de contenedores**: en `compose.prod.yaml`, todos los servicios con `read_only: true`, `cap_drop: [ALL]`, `security_opt: [no-new-privileges:true]` y `tmpfs` donde escriben (`/tmp`; PostgreSQL además `/var/run/postgresql`; Caddy `/config` y `/data` como volúmenes). Usuarios: API y worker `oasis` (ya en el Dockerfile), PostgreSQL `user: "70:70"` (alpine), Redis `user: "999:999"`, Caddy con `cap_add: [NET_BIND_SERVICE]` como única excepción y usuario no root. Toda excepción lleva su motivo escrito junto al servicio.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            | Criterio literal de HT-05.                                                                                  |
 | D3  | **Dos usuarios de PostgreSQL**: `oasis_migrator` (dueño del esquema, DDL) y `oasis_app` (`SELECT, INSERT, UPDATE` en todas las tablas y `USAGE` en secuencias, más `DELETE` solo en `cuota`, la única tabla con borrado legítimo, ADR-020). Script `infra/postgres/init/01-roles.sh` (al crear el volumen) y `ALTER DEFAULT PRIVILEGES FOR ROLE oasis_migrator` para las tablas futuras. Como el esquema no cambia (D1), el `DELETE` sobre `cuota` lo concede `deploy.sh` con `psql` después de `migrate`, de forma idempotente. El servicio `migrate` usa `MIGRATION_DATABASE_URL`; API y worker, `DATABASE_URL` con `oasis_app`. Una prueba en compose comprueba que `oasis_app` no puede `CREATE TABLE` ni `DELETE FROM "pago"` (nombres físicos, ADR-032).                                                                                                                                                                                                                                                                                                    | Defensa en profundidad de RN-09 a nivel de base.                                                            |
 | D4  | **Redis con contraseña**: `REDIS_PASSWORD` en `.env.prod` (`--requirepass` y `REDIS_URL=redis://:<pass>@redis:6379`); `compose.dev` también la exige para que el código no dependa de un Redis abierto.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           | Criterio literal.                                                                                           |
@@ -220,7 +234,7 @@ pólizas CANCELADA pasan al S8; el resto, a una versión posterior (S6 §9).
 | D13 | **Eventos de seguridad (HT-07)**: interceptor y filtro de excepciones registran con pino `{ evento: 'seguridad', tipo, requestId, ruta, metodo, usuarioId?, ipRed }`, con `tipo` en `LOGIN_FALLIDO`, `NO_AUTENTICADO` (401), `PROHIBIDO` (403), `LIMITE` (429), `CAMBIO_CONTRASENA` y `CAMBIO_ROL` (`RESTABLECER` llega con HU-31, S8). `ipRed` es la IP truncada (/24 en IPv4, /48 en IPv6); nunca correo, nombre, identificación ni el cuerpo de la petición. La redacción de pino suma `req.body.token`. Contador Prometheus `oasis_eventos_seguridad_total{tipo}` en el API. Es código de la API: se desarrolla en la Fase 5, después del análisis (D1), y sale con la `v1.1.0`.                                                                                                                                                                                                                                                                                                                                                                              | Criterio sin datos personales; las alertas leen métricas, no logs.                                          |
 | D14 | **Alertas (HT-07)**: reglas de Grafana provisionadas (`infra/monitoring/grafana/provisioning/alerting/`): `rate(oasis_eventos_seguridad_total{tipo="LOGIN_FALLIDO"}[5m]) * 300 > 20` y la misma forma con `tipo=~"PROHIBIDO\|LIMITE"` y umbral 50, con 5 min de pendiente y `noDataState: OK` (el contador existe desde la `v1.1.0`); punto de contacto por correo con el SMTP de Brevo (`GF_SMTP_*`) al correo del autor y al de la gerencia de Oasis (lo da el desarrollador). Grafana sin puertos públicos: se accede con un túnel SSH (`ssh -L 3001:localhost:3001`). Las reglas se provisionan en la Fase 1 y su prueba con correo real se hace al desplegar la `v1.1.0` (S8, T0 y T14 de ese plan).                                                                                                                                                                                                                                                                                                                                                         | Criterio literal; umbrales iniciales ajustables tras la aceptación.                                         |
 | D15 | **Entorno de la medición (tabla 8-1 de la arquitectura)**: el VPS-1 es el entorno «Pruebas» (`compose.prod` + `compose.monitoring`, Amoy) y mide la `v1.0.0` con `compose.evaluacion.yaml` encima (Prometheus cada 1 s y límite global de 1 800 solicitudes por minuto), con el mismo entorno de la tabla 3-4 del trabajo de titulación (VPS OVHcloud; k6 en un equipo externo). Todavía no hay datos reales —Oasis los carga en el S8 (HT-09)—, así que se mide en el mismo stack: antes de cada repetición, `infra/k6/sembrar-evaluacion.ts` deja la base con datos sintéticos (5 000 clientes, 8 000 pólizas, 40 000 pagos y sus recibos, válidos por RN-11), y al terminar el análisis se vacían los volúmenes (`down -v`) y se vuelve a aplicar `migrate deploy` para que Oasis cargue sus datos sobre una base limpia. Los recibos de la evaluación se anclan en Amoy con la cuenta operadora de D10 (en la cadena solo hay un identificador opaco y un hash con sal, ADR-004). k6 corre desde **otra máquina** (no el VPS) con `grafana/k6` en contenedor. | No mezcla datos reales con sintéticos porque aún no existen; respeta la tabla 8-1 sin duplicar el servidor. |
-| D16 | **Escenarios (capítulo III, tablas 3-5 y 3-6)**: E1, 5 solicitudes/s repartidas entre OP1, OP2, OP3 y OP6 y una validación (OP4) cada 10 s; E2, 20 solicitudes/s y una validación cada 5 s. Tasa de llegada constante sin rampa; cada repetición con 1 min de calentamiento (no se analiza) y 5 min de medición; cinco repeticiones por escenario en orden sorteado (`sortear_orden.py`). Antes, el **piloto** del 05/12 corre una repetición de cada escenario completa; sirve para ajustar la siembra y las exportaciones y **no se cuenta**. Los pagos que valida OP4 se crean en `setup()`; la verificación usa códigos de la base sembrada.                                                                                                                                                                                                                                                                                                                                                                                                                  | Mismas condiciones que la operacionalización del trabajo de titulación.                                     |
+| D16 | **Escenarios (capítulo III, tablas 3-5 y 3-6)**: E1, 5 solicitudes/s repartidas entre OP1, OP2, OP3 y OP6 y una validación (OP4) cada 10 s; E2, 20 solicitudes/s y una validación cada 5 s. Tasa de llegada constante sin rampa; cada repetición con 1 min de calentamiento (no se analiza) y 5 min de medición; cinco repeticiones por escenario en orden sorteado (`sortear_orden.py`). Antes, el **piloto**, en fecha por reprogramar, corre una repetición de cada escenario completa; sirve para ajustar la siembra y las exportaciones y **no se cuenta**. Los pagos que valida OP4 se crean en `setup()`; la verificación usa códigos de la base sembrada.                                                                                                                                                                                                                                                                                                                                                                                                 | Mismas condiciones que la operacionalización del trabajo de titulación.                                     |
 | D17 | **Medidas ISO/IEC 25023:2016 y umbrales** (fichas del Anexo B del trabajo de titulación): PTb-1-G descriptiva; PTb-2-G = p95 de `http_req_waiting` / 1 s ≤ 1 en cada operación síncrona (EC-01 y EC-02); PTb-4-G = media del anclaje / 30 s ≤ 1 y p95 ≤ 60 s (EC-03), a partir de PTb-3-G (`ancladoEn − creadoEn`); PTb-5-G ≥ 0,95 λ (4,85 y 19,19 solicitudes/s); PRu-1-G, PRu-2-G y PRu-3-G ≤ 0,70, y API + worker ≤ 1 GB (EC-09). Muestras aleatorias de 385 con semilla fija; puntaje P con los pesos del AHP (20, 10, 40, 5, 10 y 15 %) y nivel satisfactorio con P ≥ 60 y todas las medidas en su umbral. La capacidad (PCa-2-G) no forma parte de la evaluación. Además, gas medio por registro.                                                                                                                                                                                                                                                                                                                                                           | Fórmulas y umbrales trazables para el Capítulo IV (capítulo III, 23/11).                                    |
 | D18 | **Extracción y análisis**: k6 exporta `--out json` por repetición e `inicio.txt`; `infra/evaluacion/exportar_prometheus.py` lee de Prometheus (recolección cada 1 s) CPU y memoria de los cinco contenedores, memoria de API + worker y ocupación del disco; `recibos.sql` exporta los recibos; `infra/evaluacion/analisis_eficiencia.py` (Python 3.12, pandas 3.0.3 y SciPy 1.16.1) calcula medidas, intervalos de confianza del 95 %, puntaje, nivel e hipótesis y escribe los CSV en `docs/evaluacion/desempeno/`.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             | Datos exportados y contrastables; mismo script que el Anexo B.                                              |
 | D19 | **Ejecución remota**: la IA prepara y prueba en local todos los scripts y un procedimiento paso a paso en `docs/despliegue.md`. El desarrollador ejecuta cada comando remoto con `! ssh oasis@<vps> '…'` en esta sesión (o en la consola del proveedor, del DNS, de GitHub, de Brevo o de B2), la sesión principal verifica la salida y solo entonces propone el siguiente. Ninguna credencial del servidor pasa por la IA; los secretos los genera y los guarda el desarrollador.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                | Cada paso remoto queda confirmado y su salida sirve de evidencia (grilling del 24/10).                      |
@@ -262,7 +276,7 @@ pólizas CANCELADA pasan al S8; el resto, a una versión posterior (S6 §9).
    monitoreo. El correo de la gerencia de Oasis para las alertas lo da el desarrollador y no se
    versiona.
 4. **Precondición:** pregunta al desarrollador si el VPS, el dominio con DNS, Brevo y B2 están listos
-   y si la máquina de carga (fuera del VPS) está disponible para el 05/12. Si no, aplica R1 y anótalo
+   y si la máquina de carga (fuera del VPS) está disponible para la nueva fecha. Si no, aplica R1 y anótalo
    en el ledger.
 5. **Línea base:** `pnpm install --frozen-lockfile`, `pnpm -r build`, `pnpm -r typecheck`,
    `pnpm test`; totales en el ledger. Si algo está rojo, detente.
@@ -450,7 +464,7 @@ Pide al desarrollador el push de la rama, su fusión a `main` y la etiqueta `v1.
 `workflow_dispatch`). La etiqueta apunta a un `main` cuyo código de `apps/` y `packages/` es el del
 cierre del S6 (D1).
 
-## 7. Fase 3 — Despliegue de `v1.0.0` (H4, 05/12)
+## 7. Fase 3 — Despliegue de `v1.0.0` (H4, fecha por reprogramar)
 
 ### T12. Despliegue y TLS (sesión principal + desarrollador, HT-06)
 
@@ -487,7 +501,7 @@ cierre del S6 (D1).
 Sigue D15 a D18 paso a paso; cada comando lo propone la sesión principal y lo ejecuta el
 desarrollador. El código no cambia entre el piloto y el análisis (D1).
 
-### T15. Piloto (sesión principal + desarrollador, 05/12)
+### T15. Piloto (sesión principal + desarrollador, fecha por reprogramar)
 
 1. Respaldo del día verificado (`restic snapshots`).
 2. Levanta `compose.evaluacion.yaml` sobre `compose.prod` y `compose.monitoring`; comprueba que
@@ -498,7 +512,7 @@ desarrollador. El código no cambia entre el piloto y el análisis (D1).
    que los CSV salen completos.
 5. Ajusta la siembra o las exportaciones si hace falta. **El piloto no se cuenta.**
 
-### T16. Diez repeticiones (sesión principal + desarrollador, 06 y 07/12)
+### T16. Diez repeticiones (sesión principal + desarrollador, fechas por reprogramar)
 
 1. Orden: `python infra/evaluacion/sortear_orden.py` (una sola vez, semilla fija).
 2. Por repetición y en ese orden: siembra y conteos → cola de anclaje vacía → `evaluacion.js` desde la
@@ -506,7 +520,7 @@ desarrollador. El código no cambia entre el piloto y el análisis (D1).
    `recibos.sql`.
 3. Cinco repeticiones de E1 y cinco de E2. Una repetición fallida se repite y el informe lo declara.
 
-### T17. Análisis (sesión principal + desarrollador, 08/12, H6)
+### T17. Análisis (sesión principal + desarrollador, fecha por reprogramar, H6)
 
 1. `analisis_eficiencia.py` con resultados en `docs/evaluacion/desempeno/`.
 2. Vacía los volúmenes de la evaluación (`down -v`), vuelve a levantar `compose.prod` y
@@ -593,22 +607,23 @@ del PR.
 - Los pasos remotos de T9 y T12 a T17; guardar el txHash del `grantRole` de producción.
 - Los pendientes de la sección 1.2 (HT-15.1, aceptación del Product Owner del S6, política de datos,
   pruebas manuales del S6 y contratación del VPS, el dominio, Brevo y B2).
-- Push de la rama, su fusión y la etiqueta `v1.0.0` (05/12); push de los commits 2 y 3.
-- Conducir la medición desde la máquina de carga (05 a 08/12) y trasladar el informe de desempeño al
-  Capítulo IV de la tesis.
+- Push de la rama, su fusión y la etiqueta `v1.0.0` cuando el código esté listo; push posterior de
+  los demás commits.
+- Conducir la medición desde la máquina de carga en las fechas que se reprogramen y trasladar el
+  informe real de desempeño al Capítulo IV de la tesis.
 - Avisar a Oasis la URL del servidor y coordinar la carga de sus datos reales y la sesión de
   aceptación del S8 (18/12).
 - Aprobar el punto de control, el PR y la aceptación del Product Owner.
 
 ## 11. Hitos
 
-| Hito | Fecha | Condición                                                            |
-| ---- | ----- | -------------------------------------------------------------------- |
-| H4   | 05/12 | `v1.0.0` desplegada por HTTPS en el VPS, con la prueba de humo       |
-| H6   | 08/12 | Evaluación ISO/IEC 25023 concluida: ocho medidas, puntaje, hipótesis |
+| Hito | Fecha           | Condición                                                            |
+| ---- | --------------- | -------------------------------------------------------------------- |
+| H4   | Por reprogramar | `v1.0.0` desplegada por HTTPS en el VPS, con la prueba de humo       |
+| H6   | Por reprogramar | Evaluación ISO/IEC 25023 concluida: ocho medidas, puntaje, hipótesis |
 
-H0 a H3 no cambian. H5 (monitoreo y seguridad) y H7 (aceptación) son el 18/12, y H8 (entrega y
-documento al director), el 23/12 (S8).
+H0 a H3 no cambian. H5, H7 y H8 conservan como objetivo el 18 y el 23/12, sujetos a cerrar antes la
+evaluación; si el VPS no está disponible, se reprograman y se registra el desvío.
 
 ## 12. Trazabilidad criterio → evidencia
 
@@ -642,44 +657,34 @@ documento al director), el 23/12 (S8).
 
 | Historia  |  Horas |
 | --------- | -----: |
-| HT-05     |     13 |
-| HT-06     |     13 |
-| HT-07     |      8 |
+| HT-05     |      8 |
+| HT-06     |      8 |
+| HT-07     |      5 |
 | HT-10     |     14 |
-| **Total** | **48** |
+| HT-17     |      1 |
+| HT-18     |      1 |
+| HT-19     |      2 |
+| HU-60     |      4 |
+| HU-65     |      3 |
+| HU-66     |      3 |
+| HU-67     |      3 |
+| HU-71     |      4 |
+| **Total** | **56** |
 
 ## 14. Riesgos
 
-| #   | Riesgo                                           | Respuesta                                                                                                                                                                                                         |
-| --- | ------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| R1  | VPS, dominio, Brevo o B2 no disponibles          | Las Fases 1 y 2 hasta T8 no dependen del servidor; si faltan el 05/12, el H4 y la evaluación se desplazan y se recortan las holguras del S8 (46 h en total). Freno con `grilling` si el 07/12 sigue sin servidor. |
-| R2  | `read_only` rompe algún proceso (Prisma, Caddy)  | `tmpfs` puntual documentado por servicio; ninguna excepción sin motivo escrito.                                                                                                                                   |
-| R3  | Correos de Brevo en spam                         | SPF, DKIM y DMARC antes del primer envío; prueba con mail-tester.                                                                                                                                                 |
-| R4  | Un secreto aparece en una salida remota          | Las verificaciones usan `stat` y conteos, nunca `cat`; si aparece, se rota (plan de incidentes de HT-16) y se recorta del ledger.                                                                                 |
-| R5  | Una medida no alcanza su umbral en E2            | Es un resultado válido: el nivel de aceptación (marginal o insatisfactorio) y la hipótesis lo reflejan; no se cambia el hardware ni el código a mitad de la medición.                                             |
-| R6  | La medición se alarga más allá del 08/12         | Las repeticiones que falten se repiten el 08 y el 09/12 y el informe lo declara; los eventos de seguridad (T19) ceden hasta el 11/12 y no se despliegan en el S7.                                                 |
-| R7  | HT-15.1 y las acciones del autor siguen abiertas | No bloquean la evaluación; se anotan en el informe y siguen como acciones del autor en el S8.                                                                                                                     |
+| #   | Riesgo                                           | Respuesta                                                                                                                                                             |
+| --- | ------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| R1  | VPS, dominio, Brevo o B2 no disponibles          | El trabajo local continúa; H4, HT-06 y HT-10 quedan pendientes y sus fechas se reprograman. El S7 no se declara cerrado mientras esas historias sigan abiertas.       |
+| R2  | `read_only` rompe algún proceso (Prisma, Caddy)  | `tmpfs` puntual documentado por servicio; ninguna excepción sin motivo escrito.                                                                                       |
+| R3  | Correos de Brevo en spam                         | SPF, DKIM y DMARC antes del primer envío; prueba con mail-tester.                                                                                                     |
+| R4  | Un secreto aparece en una salida remota          | Las verificaciones usan `stat` y conteos, nunca `cat`; si aparece, se rota (plan de incidentes de HT-16) y se recorta del ledger.                                     |
+| R5  | Una medida no alcanza su umbral en E2            | Es un resultado válido: el nivel de aceptación (marginal o insatisfactorio) y la hipótesis lo reflejan; no se cambia el hardware ni el código a mitad de la medición. |
+| R6  | La medición se reprograma                        | Las fechas nuevas se acuerdan al disponer del VPS; no se cambia el código entre el piloto y el análisis y el desvío queda en el informe.                              |
+| R7  | HT-15.1 y las acciones del autor siguen abiertas | No bloquean la evaluación; se anotan en el informe y siguen como acciones del autor en el S8.                                                                         |
 
 ## 15. Prompt de arranque
 
-```text
-Eres la sesión principal del Sprint S7 del SRPP. Ejecuta docs/sprints/sprint-s7-plan.md de
-principio a fin con subagent-driven-development, siguiendo sus reglas (sección 0) y sus decisiones
-(sección 2), que no se reabren. El calendario manda: v1.0.0 desplegada el 05/12, mediciones el 06
-y el 07/12 y análisis el 08/12; el código evaluado no cambia entre el piloto y el análisis.
-
-1. Lee AGENTS.md, CLAUDE.md, apps/api/src/modules/README.md y el plan completo. Invoca
-   subagent-driven-development y ponytail. Abre el ledger en .superpowers/sdd/sprint-s7-plan/.
-2. Fase 0 (T0): pendientes del S4 y del S6, rama, variables, precondición y línea base.
-3. Fase 1: en un mismo mensaje, @infra con T1–T6 y @documentacion con T7. Cierra la fase.
-4. Fase 2: @revisor con T8; T9 conmigo en el VPS (tú propones cada comando, yo lo ejecuto con
-   ! ssh y tú verificas); T10 DoD y DETENTE en el punto de control; con mi «aprobado», T11 (commit 1).
-   Pídeme el push y la etiqueta v1.0.0.
-5. Fase 3: T12 a T14 conmigo en el servidor.
-6. Fase 4: T15 a T17 conmigo y la máquina de carga; @documentacion con T18.
-7. Fase 5: @backend-api con T19, @verificador con T20, @revisor con T21; T22 (commit 2);
-   @documentacion con T23; T24 con el commit 3 solo de documentación.
-
-Ninguna credencial del servidor pasa por ti: nunca pidas ni imprimas secretos. Commits sin
-atribuciones y sin push.
-```
+**Suspendido.** El prompt anterior correspondía al alcance de cuatro historias y al calendario del
+04/12/2026. Se redactará uno nuevo junto con el desglose operativo de las doce historias, después de
+esta replanificación documental.

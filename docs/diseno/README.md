@@ -13,14 +13,14 @@ cortas, los formularios y las vistas rápidas.
 > el del sprint, en su [informe](../sprints/sprint-s6.md); `apps/web/src/index.css` lleva los tokens
 > de abajo y `apps/web/e2e/diseno.spec.ts` recorre las pantallas.
 
-| Pieza                                                                        | Para qué                                                                                                                                    |
-| ---------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------- |
-| [`apps/web/DESIGN.md`](../../apps/web/DESIGN.md)                             | Fuente normativa del diseño final: tokens, tipografía, forma, componentes y reglas.                                                         |
-| [`apps/web/.impeccable/design.json`](../../apps/web/.impeccable/design.json) | Sidecar de impeccable: rampas, sombras, movimiento y componentes de referencia, con los valores finales.                                    |
-| [`apps/web/PRODUCT.md`](../../apps/web/PRODUCT.md)                           | Contexto del producto que lee impeccable.                                                                                                   |
-| [`prototipo/index.html`](prototipo/index.html)                               | Prototipo navegable del diseño final (personal, administración y asegurado, con datos compartidos). Se abre directo en el navegador.        |
-| [`SRPP-diseno-final-claroscuro.pdf`](SRPP-diseno-final-claroscuro.pdf)       | Documento A4 horizontal: reglas, color con contraste calculado, componentes y cada pantalla con su justificación y, al final, el plan base. |
-| [`pdf/`](pdf/)                                                               | Fuente del PDF: `index.html`, `capturas/` e `imprimir.mjs`.                                                                                 |
+| Pieza                                                                        | Para qué                                                                                                                                                     |
+| ---------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| [`apps/web/DESIGN.md`](../../apps/web/DESIGN.md)                             | Fuente normativa del diseño final: tokens, tipografía, forma, componentes y reglas.                                                                          |
+| [`apps/web/.impeccable/design.json`](../../apps/web/.impeccable/design.json) | Sidecar de impeccable: rampas, sombras, movimiento y componentes de referencia, con los valores finales.                                                     |
+| [`apps/web/PRODUCT.md`](../../apps/web/PRODUCT.md)                           | Contexto del producto que lee impeccable.                                                                                                                    |
+| [`prototipo/index.html`](prototipo/index.html)                               | Prototipo navegable del diseño final (personal, administración y asegurado, con datos compartidos). Se abre directo en el navegador.                         |
+| [`SRPP-diseno-final-claroscuro.pdf`](SRPP-diseno-final-claroscuro.pdf)       | Documento A4 horizontal: reglas, color con contraste calculado, componentes y cada pantalla con su justificación y, al final, la implementación y el estado. |
+| [`pdf/`](pdf/)                                                               | Fuente del PDF: `index.html`, `capturas/`, `capturar-spa.mjs` (capturas de la SPA) e `imprimir.mjs`.                                                         |
 
 Si `DESIGN.md` y el prototipo discrepan, gana `DESIGN.md`. El prototipo no es código de producción:
 sirve de referencia visual y de comportamiento.
@@ -97,11 +97,19 @@ y el anillo de campo `rgb(138 102 48 / 0.32)`.
 Desde la raíz del repositorio:
 
 ```bash
-pnpm --filter @oasis/web exec node ../../docs/diseno/pdf/imprimir.mjs --prototipo   # recaptura el prototipo e imprime
-pnpm --filter @oasis/web exec node ../../docs/diseno/pdf/imprimir.mjs               # solo imprime
+pnpm --filter @oasis/web exec node ../../docs/diseno/pdf/capturar-spa.mjs <carpeta>      # PNG de la SPA
+pnpm --filter @oasis/web exec node ../../docs/diseno/pdf/imprimir.mjs --spa <carpeta>     # las importa e imprime
+pnpm --filter @oasis/web exec node ../../docs/diseno/pdf/imprimir.mjs --prototipo         # recaptura el prototipo e imprime
+pnpm --filter @oasis/web exec node ../../docs/diseno/pdf/imprimir.mjs                     # solo imprime
 ```
 
-Opciones: `--solo-capturas` no imprime el PDF; `--spa <carpeta>` importa capturas PNG de la SPA. Si
+`capturar-spa.mjs` necesita el API y la SPA corriendo con el seed (`pnpm dev`); entra por la interfaz
+con las cuentas del seed, cambia `X-Forwarded-For` en cada navegación para no chocar con el límite de
+ingresos y simula solo lo que el entorno local no puede dar (los resultados «Auténtico» y «No
+coincide» de la verificación y la política pendiente del primer ingreso). `--solo a,b` repite solo
+esas capturas. `--spa <carpeta>` convierte cada `<nombre>.png` en `capturas/spa-<nombre>.jpg`.
+
+Opciones de `imprimir.mjs`: `--solo-capturas` no imprime el PDF. Si
 Playwright pide una versión de Chromium que no está instalada, instálela con
 `pnpm --filter @oasis/web exec playwright install chromium` o apunte a otro con
 `CHROMIUM_PATH=<ejecutable>`.

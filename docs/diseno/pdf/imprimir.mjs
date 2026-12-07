@@ -3,7 +3,7 @@
 // @playwright/test de apps/web. Desde la raíz del repositorio:
 //   pnpm --filter @oasis/web exec node ../../docs/diseno/pdf/imprimir.mjs              imprime el PDF
 //   pnpm --filter @oasis/web exec node ../../docs/diseno/pdf/imprimir.mjs --prototipo  recaptura el prototipo e imprime
-//   pnpm --filter @oasis/web exec node ../../docs/diseno/pdf/imprimir.mjs --spa <dir>  importa capturas PNG de la SPA e imprime
+//   pnpm --filter @oasis/web exec node ../../docs/diseno/pdf/imprimir.mjs --spa <dir>  importa los PNG de capturar-spa.mjs e imprime
 //   --solo-capturas  no imprime el PDF; CHROMIUM_PATH=<ejecutable>  usa ese Chromium en lugar del de Playwright
 import { createServer } from 'node:http';
 import { createRequire } from 'node:module';
@@ -59,132 +59,41 @@ function servir() {
   return new Promise((ok) => servidor.listen(0, '127.0.0.1', () => ok(servidor)));
 }
 
-async function aJpeg(pagina, png, nombre, recorte) {
+async function aJpeg(pagina, png, nombre) {
   const datos = await pagina.evaluate(
-    async ({ b64, ancho, calidad, recorte }) => {
+    async ({ b64, ancho, calidad }) => {
       const img = new Image();
       img.src = `data:image/png;base64,${b64}`;
       await img.decode();
-      const r = recorte ?? { x: 0, y: 0, w: img.naturalWidth, h: img.naturalHeight };
-      const escala = Math.min(1, ancho / r.w);
+      const escala = Math.min(1, ancho / img.naturalWidth);
       const lienzo = document.createElement('canvas');
-      lienzo.width = Math.round(r.w * escala);
-      lienzo.height = Math.round(r.h * escala);
+      lienzo.width = Math.round(img.naturalWidth * escala);
+      lienzo.height = Math.round(img.naturalHeight * escala);
       const ctx = lienzo.getContext('2d');
       ctx.imageSmoothingQuality = 'high';
-      ctx.drawImage(img, r.x, r.y, r.w, r.h, 0, 0, lienzo.width, lienzo.height);
+      ctx.drawImage(img, 0, 0, lienzo.width, lienzo.height);
       return lienzo.toDataURL('image/jpeg', calidad).split(',')[1];
     },
-    { b64: png.toString('base64'), ancho: ANCHO_MAXIMO, calidad: CALIDAD_JPEG, recorte },
+    { b64: png.toString('base64'), ancho: ANCHO_MAXIMO, calidad: CALIDAD_JPEG },
   );
   writeFileSync(join(CAPTURAS, `${nombre}.jpg`), Buffer.from(datos, 'base64'));
   process.stdout.write(`captura ${nombre}\n`);
 }
 
-// Capturas de la SPA (PNG a 2x, ventana de 1280 × 800 o 360 × 740) que usa index.html. Se toman con
-// el sistema levantado, el seed y los datos de los e2e; algunas simulan respuestas del API (lo dice su
-// pie en el PDF). Un recorte [x, y, ancho, alto] en píxeles de la captura genera `<nombre>-resultado`.
-const RESULTADO_VERIFICACION = [701, 471, 1342, 175];
-const SPA = [
-  ['01-ingreso-360'],
-  ['formulario-pago'],
-  ['dialogo-validar'],
-  ['dialogo-rechazar'],
-  ['07-recibos-escritorio'],
-  ['10-verificacion-valido', RESULTADO_VERIFICACION],
-  ['10-verificacion-hash_inconsistente', RESULTADO_VERIFICACION],
-  ['10-verificacion-no_anclado', RESULTADO_VERIFICACION],
-  ['10-verificacion-anulado', RESULTADO_VERIFICACION],
-  ['10-verificacion-no_encontrado', RESULTADO_VERIFICACION],
-  ['recibo-detalle'],
-  ['09-inicio-admin-escritorio'],
-  ['usuarios'],
-  ['usuario-nuevo'],
-  ['bitacora'],
-  ['aseguradoras'],
-  ['11-portal-360'],
-  ['12-portal-en-mora-360'],
-  ['13-portal-vacio-360'],
-  ['portal-pagos-360'],
-];
+// Capturas de la SPA: los PNG que deja capturar-spa.mjs (2x, 1280 × 800 o 360 × 740) pasan a
+// `spa-<nombre>.jpg`. Si index.html pide una que no existe, la impresión falla por el 404.
 async function importarSpa(pagina, carpeta) {
-  const disponibles = new Set(readdirSync(carpeta));
-  for (const [nombre, recorte] of SPA) {
-    if (!disponibles.has(`${nombre}.png`)) throw new Error(`Falta ${nombre}.png en ${carpeta}`);
-    const [x, y, w, h] = recorte ?? [];
-    await aJpeg(
-      pagina,
-      readFileSync(join(carpeta, `${nombre}.png`)),
-      `spa-${nombre}${recorte ? '-resultado' : ''}`,
-      recorte && { x, y, w, h },
-    );
+  const pngs = readdirSync(carpeta).filter((f) => f.endsWith('.png') && !f.endsWith('.error.png'));
+  if (!pngs.length) throw new Error(`No hay capturas PNG en ${carpeta}`);
+  for (const archivo of pngs) {
+    await aJpeg(pagina, readFileSync(join(carpeta, archivo)), `spa-${archivo.slice(0, -4)}`);
   }
 }
 
-// Pantallas de sprints futuros, tomadas del prototipo. `p` es window.__proto.
+// Pantallas que la SPA aún no tiene (S8 y versión posterior), tomadas del prototipo. `p` es
+// window.__proto.
 const PROTOTIPO = [
   ['login', (p) => p.setRole('login')],
-  ['inicio-registro', (p) => p.setRole('staff')],
-  [
-    'clientes',
-    (p) => {
-      p.setRole('staff');
-      p.go('clientes');
-    },
-  ],
-  [
-    'cliente-ventana',
-    (p) => {
-      p.setRole('staff');
-      p.go('clientes');
-      p.openSheet('cli:María Fernanda Guamán');
-    },
-  ],
-  [
-    'polizas',
-    (p) => {
-      p.setRole('staff');
-      p.go('polizas');
-    },
-  ],
-  [
-    'poliza-ventana',
-    (p) => {
-      p.setRole('staff');
-      p.go('polizas');
-      p.openSheet('pol:VID-2026-00052', 'María Fernanda Guamán');
-    },
-  ],
-  [
-    'dialogo-cliente',
-    (p) => {
-      p.setRole('staff');
-      p.go('clientes');
-      p.dlgCliente();
-    },
-  ],
-  [
-    'dialogo-poliza',
-    (p) => {
-      p.setRole('staff');
-      p.go('polizas');
-      p.dlgPoliza();
-    },
-  ],
-  [
-    'pagos',
-    (p) => {
-      p.setRole('staff');
-      p.go('pagos');
-    },
-  ],
-  [
-    'cuenta',
-    (p) => {
-      p.setRole('admin');
-      p.go('cuenta');
-    },
-  ],
   [
     'admin-sistema',
     (p) => {
@@ -192,32 +101,6 @@ const PROTOTIPO = [
       p.UI.adm = 'sistema';
       p.go('admin');
     },
-  ],
-  [
-    'movil-clientes',
-    (p) => {
-      p.setRole('staff');
-      p.go('clientes');
-    },
-    'movil',
-  ],
-  [
-    'tel-cuenta',
-    (p) => {
-      p.D.consent = true;
-      p.setRole('client');
-      p.mTab('cuenta');
-    },
-    true,
-  ],
-  [
-    'tel-clave',
-    (p) => {
-      p.D.consent = true;
-      p.setRole('client');
-      p.mGo('clave');
-    },
-    true,
   ],
   [
     'cargar',
@@ -244,72 +127,10 @@ const PROTOTIPO = [
     },
   ],
   [
-    'cartera',
-    (p) => {
-      p.setRole('staff');
-      p.go('cartera');
-    },
-  ],
-  [
-    'recibo-anclaje',
-    (p) => {
-      p.setRole('staff');
-      p.go('recibo', p.D.pays.find((x) => x.rec && !x.anc).rec);
-    },
-  ],
-  [
     'segundo-factor',
     (p) => {
       p.setRole('login');
       p.UI.totp = 'diego.andrade@oasisseguros.ec';
-      p.render();
-    },
-  ],
-  [
-    'admin-inicio',
-    (p) => {
-      p.setRole('admin');
-    },
-  ],
-  [
-    'admin-usuarios',
-    (p) => {
-      p.setRole('admin');
-      p.UI.adm = 'usuarios';
-      p.go('admin');
-    },
-  ],
-  [
-    'admin-usuario-nuevo',
-    (p) => {
-      p.setRole('admin');
-      p.UI.adm = 'usuarios';
-      p.go('admin');
-      p.UI.newUser = true;
-      p.render();
-    },
-  ],
-  [
-    'admin-anclaje',
-    (p) => {
-      p.setRole('admin');
-      p.UI.adm = 'anclaje';
-      p.go('admin');
-    },
-  ],
-  [
-    'recibo-fallido',
-    (p) => {
-      p.setRole('admin');
-      p.go('recibo', p.D.pays.find((x) => x.anc === 'fall').rec);
-    },
-  ],
-  [
-    'recibo-anular',
-    (p) => {
-      p.setRole('admin');
-      p.go('recibo', p.D.pays.find((x) => x.rec && !x.anc).rec);
-      p.UI.anular = true;
       p.render();
     },
   ],
@@ -346,47 +167,11 @@ const PROTOTIPO = [
     },
   ],
   [
-    'tel-datos',
-    (p) => {
-      p.D.consent = false;
-      p.setRole('client');
-    },
-    true,
-  ],
-  [
-    'tel-poliza',
-    (p) => {
-      p.D.consent = true;
-      p.setRole('client');
-      p.mGo('poliza', 'vida');
-    },
-    true,
-  ],
-  [
     'tel-reportar',
     (p) => {
       p.D.consent = true;
       p.setRole('client');
       p.mGo('reportar', 'vida');
-    },
-    true,
-  ],
-  [
-    'tel-recibo',
-    (p) => {
-      p.D.consent = true;
-      p.setRole('client');
-      p.mGo('recibo', p.D.pays.find((x) => x.mine && x.rec && !x.anc).rec);
-    },
-    true,
-  ],
-  [
-    'tel-verificar',
-    (p) => {
-      p.D.consent = true;
-      p.setRole('client');
-      p.UI.verify = p.D.pays.find((x) => x.mine && x.rec && !x.anc).rec;
-      p.mGo('verificar');
     },
     true,
   ],
@@ -416,17 +201,9 @@ async function capturarPrototipo(navegador, base, conversor) {
     await pagina.evaluate(() => document.fonts.ready);
     await pagina.waitForTimeout(500);
     await pagina.evaluate(() => window.scrollTo(0, 0));
-    let png;
-    if (telefono === 'movil') {
-      await pagina.setViewportSize({ width: 390, height: 844 });
-      await pagina.waitForTimeout(300);
-      png = await pagina.screenshot({ clip: { x: 0, y: 0, width: 390, height: 844 } });
-      await pagina.setViewportSize({ width: 1280, height: 1000 });
-    } else if (telefono) {
-      png = await pagina.locator('.phone .scr').screenshot();
-    } else {
-      png = await pagina.screenshot({ clip: { x: 0, y: 0, width: 1280, height: 800 } });
-    }
+    const png = telefono
+      ? await pagina.locator('.phone .scr').screenshot()
+      : await pagina.screenshot({ clip: { x: 0, y: 0, width: 1280, height: 800 } });
     await aJpeg(conversor, png, `proto-${nombre}`);
   }
   await ctx.close();

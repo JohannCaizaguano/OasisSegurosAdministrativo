@@ -2,12 +2,11 @@
 
 - **Estado**: aceptado
 - **Fecha**: 2026-10
-- **Sprint**: versión posterior (HU-21, HU-41, HU-43 y HU-44 salieron del alcance en la replanificación del 04/12/2026)
+- **Sprint**: sin asignación documental
 
 ## Contexto
 
-HU-43 (conciliación), HU-44 (cartera vencida) y HU-21 (exportar pagos) exportan a CSV, y HU-43,
-HU-44 y HU-41 (recibo) a PDF con la identidad de Oasis. El personal abre los CSV en Excel con la
+Los reportes de conciliación, cartera vencida y exportación de pagos, y el recibo en PDF, usan CSV y PDF con la identidad de Oasis. El personal abre los CSV en Excel con la
 configuración regional de Ecuador, y un CSV con datos del cliente puede llevar una inyección de
 fórmulas.
 

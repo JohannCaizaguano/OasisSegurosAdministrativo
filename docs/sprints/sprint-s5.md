@@ -310,8 +310,8 @@ Son las horas del backlog (D22); el informe no reporta horas reales.
 | Implementación de Claroscuro v2                                                          | Pendiente de planificar        |
 
 Fuera de alcance, sin cambios: lista de recibos y saldo en el portal (HU-29 y HU-15, S6), anulación
-con motivo (HU-27, S6), correo de validación con el enlace (HU-39, S6), PDF descargable generado en el
-servidor (HU-41, S9) y contadores del límite de tasa en Redis (HT-08, S8).
+con motivo (HU-27, S6), correo de validación con el enlace (HU-39, S6) y contadores del límite de tasa
+en Redis (HT-08, S8).
 
 ## 10. Acciones del autor
 

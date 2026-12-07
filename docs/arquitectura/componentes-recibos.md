@@ -41,8 +41,8 @@ flowchart TB
   guard -. inyecta con tokens Symbol .-> puertos
 ```
 
-La verificación (`GET /api/v1/recibos/:codigo/verificacion`) exige sesión y hoy es solo del
-personal; HU-28 (S5) la abre al CLIENTE para sus propios recibos (ADR-015).
+La verificación (`GET /api/v1/recibos/:codigo/verificacion`) exige sesión y admite al personal y al
+CLIENTE, que solo verifica sus propios recibos (HU-28, S5; ADR-015).
 
 ## Puertos e implementaciones
 

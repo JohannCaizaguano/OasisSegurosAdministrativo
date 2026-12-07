@@ -259,7 +259,7 @@ Son las horas del backlog sobre 50 de capacidad; el informe no reporta horas rea
 | ADR-007 (API y worker separados)                                                            | S4             |
 | Módulos `notificaciones/` y `reportes/` (hoy carpetas con `.gitkeep`)                       | S6 y S8        |
 | Datos reales de Oasis Seguros en lugar del seed de demostración                             | S8 (HT-09)     |
-| Presupuesto de POL para las pruebas de carga (cada recibo anclado costó ≈ 0,0027 POL)       | S9 (HT-10)     |
+| Presupuesto de POL para las pruebas de carga (cada recibo anclado costó ≈ 0,0027 POL)       | S7 (HT-10)     |
 | Desborde horizontal a 360 px de `/`, `/pagos` y `/recibos` (Bitácora quedó corregida)       | S2 (HT-04)     |
 | Si algún día existe un segundo contrato, verificar con la dirección guardada en cada recibo | — (ADR-008)    |
 | Decidir si se versionan los `.docx` de arquitectura y ERS, y los PNG de `arquitectura_img/` | —              |

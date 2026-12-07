@@ -17,7 +17,7 @@ Se amplifica Claroscuro v2 dentro del mismo mundo visual (`apps/web/DESIGN.md`):
 
 - **Sin modo oscuro:** la paleta de ADR-030 no cambia.
 - **Inicio con indicadores reales:** gráficos propios en SVG y CSS, sin librería de gráficos. Los
-  datos salen de `GET /indicadores` (personal) y `GET /mis-indicadores` (cliente), HU-30.
+  datos salen de `GET /indicadores` (personal) y `GET /mis-indicadores` (cliente).
 - **Teléfono del personal:** barra inferior con Inicio, Pagos, Pólizas, Cartera y «Más» (hoja
   inferior), en lugar de la barra superior desplazable; la cabecera es fija en todo ancho.
 - **Movimiento fluido y rápido:** View Transitions nativas entre rutas, menos de 400 ms y

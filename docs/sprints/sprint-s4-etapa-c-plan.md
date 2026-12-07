@@ -64,15 +64,15 @@ técnico en `CLAUDE.md` y las reglas de los módulos del API en `apps/api/src/mo
 
 Dependen de historias de otros sprints y ya están incorporadas en su plan:
 
-| Pendiente                                                         | Sprint | Dónde quedó                                    |
-| ----------------------------------------------------------------- | ------ | ---------------------------------------------- |
-| Vista previa de las cuotas que cubre un pago                      | S5     | `sprint-s5-plan.md` D24, T2, T8 y T15 (HU-36)  |
-| Línea de tiempo del anclaje con los pasos de `SeguimientoPago`    | S5     | `sprint-s5-plan.md` D9, D25 y T12 (HU-24)      |
-| Días de atraso en la cartera, con ramo y leyenda                  | S5     | `sprint-s5-plan.md` D16, D25 y T16 (HU-38)     |
-| Todos los filtros de pagos en la URL (aquí solo `estado`, M5)     | S5     | `sprint-s5-plan.md` D15 y D25 (HU-20)          |
-| Saldo pendiente antes de registrar o validar                      | S6     | `sprint-s6-plan.md` D24 y T17 (HU-15)          |
-| «Pagado $X de $Y», próxima cuota y mora con su cuota en el portal | S6     | `sprint-s6-plan.md` D25, T2, T15 y T20 (HU-29) |
-| Saldo de anclaje expresado en recibos restantes                   | S8     | `sprint-s8-plan.md` D26, T2, T9 y T14 (HU-30)  |
+| Pendiente                                                         | Sprint | Dónde quedó                                                             |
+| ----------------------------------------------------------------- | ------ | ----------------------------------------------------------------------- |
+| Vista previa de las cuotas que cubre un pago                      | S5     | `sprint-s5-plan.md` D24, T2, T8 y T15 (HU-36)                           |
+| Línea de tiempo del anclaje con los pasos de `SeguimientoPago`    | S5     | `sprint-s5-plan.md` D9, D25 y T12 (HU-24)                               |
+| Días de atraso en la cartera, con ramo y leyenda                  | S5     | `sprint-s5-plan.md` D16, D25 y T16 (HU-38)                              |
+| Todos los filtros de pagos en la URL (aquí solo `estado`, M5)     | S5     | `sprint-s5-plan.md` D15 y D25 (HU-20)                                   |
+| Saldo pendiente antes de registrar o validar                      | S6     | `sprint-s6-plan.md` D24 y T17 (HU-15)                                   |
+| «Pagado $X de $Y», próxima cuota y mora con su cuota en el portal | S6     | `sprint-s6-plan.md` D25, T2, T15 y T20 (HU-29)                          |
+| Saldo de anclaje expresado en recibos restantes                   | S8     | el plan operativo del S8 que se redactará después de la replanificación |
 
 ### No se copia del repositorio anterior
 
@@ -84,7 +84,7 @@ CSS, `--color-*: initial`), `transition-all` y las animaciones escalonadas en to
 
 | ID  | Decisión                                                                                                                                                                                                                                                                                                                                                                                                                   | Motivo                                                                                                                |
 | --- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------- |
-| D1  | **Ícono por código, no por nombre.** `polizaSchema` suma `ramoCodigo: z.string()`; el API lo devuelve en `GET /polizas`, `GET /polizas/:id` y `GET /mis-polizas` (el `include` del ramo ya trae el código).                                                                                                                                                                                                                | Un ramo renombrado en HU-46 (S9) no pierde su ícono.                                                                  |
+| D1  | **Ícono por código, no por nombre.** `polizaSchema` suma `ramoCodigo: z.string()`; el API lo devuelve en `GET /polizas`, `GET /polizas/:id` y `GET /mis-polizas` (el `include` del ramo ya trae el código).                                                                                                                                                                                                                | Un ramo renombrado no pierde su ícono.                                                                                |
 | D2  | **Mapa fijo en `apps/web/src/components/ramos.ts`**: `VIDA` HeartPulse, `SALUD` y `ASISTENCIA_MEDICA` Stethoscope, `VEHICULOS` Car, `INCENDIO` Flame, `FIANZAS` FileSignature, `EQUIPOS_ELECTRONICOS` Laptop, `AEREO_DRONES` Plane, `EQUIPOS_MAQUINARIA` Cog; cualquier otro código, Shield. Incluye los códigos de D18 de S5 para que el cambio de catálogo no deje íconos genéricos.                                     | Importación por nombre: Vite solo empaqueta esos nueve íconos (pocos KB). Nunca `import { icons }` ni carga dinámica. |
 | D3  | **`RamoEtiqueta`**: ícono de 16 px con `aria-hidden` + nombre del ramo como texto. El ícono nunca va solo.                                                                                                                                                                                                                                                                                                                 | El nombre sigue siendo el dato accesible; el ícono solo acelera la lectura.                                           |
 | D4  | **Cada `Presentacion` de `estados.ts` suma `descripcion`** (una frase, en «usted», sin «hash» ni «blockchain»). El tipo la exige, así que omitirla rompe el `typecheck`. Textos en la sección 3.                                                                                                                                                                                                                           | Un solo vocabulario: la leyenda, el portal y las pruebas leen la misma fuente.                                        |

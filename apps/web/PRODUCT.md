@@ -8,9 +8,9 @@ web
 
 ## Users
 
-- **Personal administrativo (OPERADOR)** de Oasis Seguros, bróker de seguros de Quito. Trabaja en escritorio durante toda la jornada: registra clientes, pólizas y pagos (de uno en uno o cargando el archivo de cobros que notifica cada aseguradora) y valida o rechaza pagos contra esa notificación. Son tres personas: coordinador administrativo, coordinadora comercial y ejecutiva comercial. Nivel técnico básico–medio.
-- **Administrador (ADMIN)**: dos cuentas, la del dueño y gerente del negocio y la del desarrollador del sistema como administrador técnico (confirmado por el autor el 23/10/2026; el backlog v1.5 solo nombra al gerente). Además de lo que hace el operador, gestiona los usuarios del personal y las cuentas de los clientes, reintenta o anula recibos, vigila el saldo de la cuenta de anclaje, administra aseguradoras y catálogos, y consulta la bitácora, los indicadores y los reportes. Ingresa siempre con segundo factor (HU-52).
-- **Cliente asegurado (CLIENTE)**: consulta sus pólizas, cuotas, saldo, pagos y recibos; de forma excepcional reporta con comprobante un pago hecho fuera del débito bancario; verifica sus propios recibos. Usa sobre todo el celular. Nivel técnico básico.
+- **Personal administrativo (OPERADOR)** de Oasis Seguros, bróker de seguros de Quito. Trabaja en escritorio durante toda la jornada: registra clientes, pólizas y pagos (de uno en uno o, desde el S8 con HU-50, cargando el archivo de cobros que notifica cada aseguradora) y valida o rechaza pagos contra esa notificación. Son tres personas: coordinador administrativo, coordinadora comercial y ejecutiva comercial. Nivel técnico básico–medio.
+- **Administrador (ADMIN)**: dos cuentas, la del dueño y gerente del negocio y la del desarrollador del sistema como administrador técnico (confirmado por el autor el 23/10/2026; el backlog v1.5 solo nombra al gerente). Además de lo que hace el operador, gestiona los usuarios del personal y las cuentas de los clientes, reintenta o anula recibos, vigila el saldo de la cuenta de anclaje, administra aseguradoras y consulta la bitácora y los indicadores. El segundo factor (HU-52) está previsto para el S8.
+- **Cliente asegurado (CLIENTE)**: consulta sus pólizas, cuotas, saldo, pagos y recibos; verifica sus propios recibos. Usa sobre todo el celular. Nivel técnico básico.
 - Las aseguradoras no son usuarias: solo son datos de referencia de las pólizas.
 
 ## Product Purpose
@@ -26,10 +26,10 @@ Cada recibo de pago de prima es verificable de forma independiente: el contenido
 - Acceso siempre con inicio de sesión (correo y contraseña), desde el botón «Iniciar sesión» del sitio institucional; una sola pantalla redirige según el rol.
 - Verificación de recibos solo con sesión activa; el QR del recibo apunta a /recibos/verificar/:codigo y pide iniciar sesión si no hay sesión. El cliente solo verifica sus propios recibos.
 - Las primas las cobran las aseguradoras, sobre todo por débito bancario, y notifican al bróker quién está al día. Oasis Seguros no cobra primas: el SRPP no tiene pago en línea.
-- Orígenes de un pago: registrado por el personal, cargado desde el archivo de cobros de una aseguradora (en lote, método Débito bancario) o reportado por el cliente con comprobante (PDF, JPG o PNG hasta 5 MB). Todos nacen REGISTRADO.
-- El personal valida contra la notificación de la aseguradora o el comprobante; el sistema no se conecta con bancos ni con sistemas de las aseguradoras.
+- Orígenes de un pago: registrado por el personal o cargado desde el archivo de cobros de una aseguradora (HU-50, desde el S8; en lote, método Débito bancario). Todos nacen REGISTRADO.
+- El personal valida contra la notificación de la aseguradora; el sistema no se conecta con bancos ni con sistemas de las aseguradoras.
 - Ramos: Vida y Asistencia médica (principales); Vehículos, Equipos electrónicos, Aéreo (drones) y Equipos y maquinaria. Aseguradoras: Aseguradora del Sur, Seguros Unidos, Sweaden, Interoceánica; medicina prepagada: Prestasalud y Ecuasanitas. Hoy el seguimiento se lleva en Excel.
-- Notificaciones por correo: validación (con enlace al recibo), rechazo (con motivo) y recordatorio de vencimiento.
+- Notificaciones por correo: validación (con enlace al recibo) y rechazo (con motivo). El recordatorio de vencimiento no forma parte del alcance documental vigente.
 
 ## Capabilities and Constraints
 
@@ -41,10 +41,10 @@ Cada recibo de pago de prima es verificable de forma independiente: el contenido
 - Código de verificación del recibo: aleatorio, al menos 10 caracteres, sin revelar información del pago.
 - Montos en USD con dos decimales. Interfaz en español; adaptable desde 360 px.
 - Stack del frontend: React con Vite (SPA), shadcn/ui, TanStack Query, React Hook Form con Zod, notificaciones con sonner. Backend NestJS.
-- Sesión: cierre por inactividad a los 30 minutos con aviso un minuto antes; recuperación de contraseña por enlace de 30 minutos; contraseña temporal que se cambia en el primer ingreso; el cliente acepta la política de tratamiento de datos en su primer ingreso.
-- Módulos del personal: panel, clientes (con importación desde Excel/CSV), aseguradoras, pólizas (con cobertura y condiciones) y cuotas, cartera (cuotas por vencer en 7 días y vencidas), pagos (con carga de notificaciones de las aseguradoras), recibos, verificación, reportes (conciliación por aseguradora, cartera vencida), bitácora y usuarios (ADMIN).
-- Desde la replanificación del 04/12/2026 (8 sprints, cierre el 23/12/2026), quedan para una versión posterior el reporte de pago con comprobante (HU-17), exportar pagos a CSV (HU-21), el panel de indicadores (HU-30, adelantado en parte en el S6), recordatorios de vencimiento (HU-40), el recibo en PDF (HU-41), los reportes de conciliación y cartera vencida (HU-43 y HU-44), catálogos (HU-46), edición de contacto por el cliente (HU-47), el segundo factor y las sesiones del personal (HU-52) y HU-54 a HU-58. Los pagos notificados (HU-50) y la recuperación de contraseña (HU-31) llegan en el S8.
-- Diseño de interfaz: de las tres propuestas (A · Sello, B · Claro, C · Cercano) se aprobó como diseño final **Claroscuro**: la estructura de C · Cercano con la paleta negra y dorada del manual de marca (23/10/2026). El sistema visual vive en DESIGN.md y el prototipo navegable en docs/diseno/prototipo/; las pantallas nuevas parten de ellos. El 05/11/2026 se aprobó el diseño final Claroscuro v2 (paleta de la landing, botón principal en tinta, cabecera, listas con paginación, ventana modal, cuenta y sistema; ADR-030 y ADR-031); su implementación es una fase de diseño del S5.
+- Sesión: cierre por inactividad a los 30 minutos con aviso un minuto antes; la recuperación de contraseña por enlace de 30 minutos (HU-31) llega en el S8 (v1.1.0); contraseña temporal que se cambia en el primer ingreso; el cliente acepta la política de tratamiento de datos en su primer ingreso.
+- Módulos del personal en v1.0.0: panel, clientes (con importación desde Excel/CSV), aseguradoras, pólizas (con cobertura y condiciones) y cuotas, cartera (cuotas por vencer en 7 días y vencidas), pagos, recibos, verificación, solicitudes del titular, bitácora y usuarios (ADMIN). En el S8 se suma la carga de notificaciones de las aseguradoras (HU-50). Los reportes de conciliación y de cartera vencida no forman parte del alcance documental vigente.
+- La replanificación documental del 06/12/2026 deja 68 historias y 405 horas: S7 incorpora deuda técnica, cuentas de clientes, numeración y vencimiento de pólizas, pólizas por vencer y validación de pagos en lote; S8 incorpora protección de cuentas, último ingreso, renovación de pólizas, pagos notificados y recuperación de contraseña.
+- Diseño de interfaz: de las tres propuestas (A · Sello, B · Claro, C · Cercano) se aprobó como diseño final **Claroscuro**: la estructura de C · Cercano con la paleta negra y dorada del manual de marca (23/10/2026). El sistema visual vive en DESIGN.md y el prototipo navegable en docs/diseno/prototipo/; las pantallas nuevas parten de ellos. El 05/11/2026 se aprobó el diseño final Claroscuro v2 (paleta de la landing, botón principal en tinta, cabecera, listas con paginación, ventana modal, cuenta y sistema; ADR-030 y ADR-031); quedó implementado en el S6 y lo amplían el ADR-033 (movimiento) y el ADR-034 (el detalle de cliente, póliza, pago y recibo tiene página propia; la ventana modal queda para acciones cortas, formularios y vistas rápidas).
 
 ## Brand Commitments
 
@@ -55,7 +55,7 @@ Cada recibo de pago de prima es verificable de forma independiente: el contenido
 
 ## Evidence on Hand
 
-- Documentos: ERS v1.6, Documento de Arquitectura v1.5, Historias de usuario y Product Backlog v1.4, Planificación del proyecto y del trabajo de titulación v1.6 (D:\OasisSegurosDocumentacion).
+- Documentos vigentes: Arquitectura v1.12, Historias de usuario y Product Backlog v2.0, Planificación del proyecto v2.1, Planificación del trabajo de titulación v2.1, Manual técnico v1.2, Manual de usuario v1.1, Diccionario de datos v1.1 y Pruebas de aceptación v1.1 (D:\OasisSegurosDocumentacion). La ERS se retiró el 24/11/2026.
 - Manual de marca en PDF e isologo en PNG/SVG (repositorio anterior, docs/Prototipos-UX y public/images).
 - No existen todavía datos reales de clientes ni testimonios: toda maqueta usa datos ficticios rotulados como tales.
 

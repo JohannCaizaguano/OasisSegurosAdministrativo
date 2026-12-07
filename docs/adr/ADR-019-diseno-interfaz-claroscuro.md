@@ -33,7 +33,7 @@ las tres propuestas mostraban pantallas que ya no existen.
   clientes, anclaje, bitácora, catálogos y seguridad. Reintentar y anular viven en el detalle del
   recibo. Lo que no es del operador se oculta.
 - **Alcance del portal:** sin pago en línea. El teléfono tiene 4 pestañas y el cliente reporta
-  con comprobante lo que pagó fuera del débito bancario (HU-17).
+  sus pagos y recibos.
 
 ## Alternativas descartadas
 
@@ -48,7 +48,7 @@ las tres propuestas mostraban pantallas que ya no existen.
 ## Consecuencias
 
 - Positivas: la SPA tiene un único sistema de tokens trazable al manual de marca; cada pantalla
-  futura (HU-17, HU-24, HU-50) parte de una referencia aprobada y de reglas verificables (una
+  futura (HU-24, HU-50) parte de una referencia aprobada y de reglas verificables (una
   acción dorada, estado con texto, icono y color, objetivos de 44 px).
 - Negativas: HT-13 debe reescribir `index.css`, las variantes de unos 10 componentes de shadcn/ui
   y `AppLayout`; las filas de 56 px muestran menos registros por pantalla que una tabla densa.

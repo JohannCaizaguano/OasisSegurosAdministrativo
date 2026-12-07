@@ -8,8 +8,7 @@
 
 HT-12 pide un servicio de correo con adaptador SMTP (Nodemailer), envío desde una cola con
 reintentos e identidad visual de Oasis. Lo usan HU-05 (cuenta creada, con la contraseña temporal),
-HU-39 (validación y rechazo), HU-31 (recuperación), HU-52 (avisos de seguridad), HU-40
-(recordatorios) y HU-47 (cambio de correo). Ningún envío debe retrasar la respuesta al usuario.
+HU-39 (validación y rechazo), HU-31 (recuperación) y HU-52 (avisos de seguridad). Ningún envío debe retrasar la respuesta al usuario.
 
 ## Decisión
 

@@ -1,14 +1,14 @@
 # Sprint S8 — Plan de implementación
 
-- **Historias:** HU-50 Pagos notificados por la aseguradora (8 h), HU-31 Recuperar contraseña por
-  correo (4 h), HT-09 Pruebas de aceptación con Oasis Seguros (12 h), HT-08 Endurecimiento de
-  seguridad (9 h) y HT-11 Capacitación y entrega del sistema (10 h).
-- **Horas:** 43 h de backlog sobre 56 h de capacidad; las 13 h restantes son la holgura que absorbe
-  las correcciones de la aceptación (backlog §6). El informe reporta solo las horas de backlog (D21).
-- **Épicas:** EP-04 (HU-50), EP-01 (HU-31), EP-07 (HT-08) y EP-08 (HT-09, HT-11).
-- **Fechas:** 14/12/2026 – 25/12/2026 (tabla 6-1; el 25/12 es feriado). **El proyecto cierra el
-  23/12/2026.** Hitos: H5 monitoreo y seguridad y H7 aceptación, el 18/12; H8 entrega y documento
-  al director, el 23/12 (sección 11).
+- **Historias:** HU-50 (8 h), HU-31 (4 h), HT-09 (12 h), HT-08 (9 h), HT-11 (10 h), HU-52 (5 h),
+  HU-62 (2 h) y HU-68 (6 h).
+- **Horas:** 56 h de backlog sobre 56 h de capacidad. No hay holgura comprometida dentro del sprint;
+  las incidencias de aceptación requieren una nueva decisión de alcance y estimación.
+- **Épicas:** EP-01 (HU-31, HU-52, HU-62), EP-03 (HU-68), EP-04 (HU-50), EP-07 (HT-08) y EP-08
+  (HT-09, HT-11).
+- **Fechas objetivo:** 14/12/2026 – 25/12/2026, con cierre objetivo la fecha por confirmar. H5 y H7 tienen como
+  objetivo la fecha por confirmar y H8 la fecha por confirmar; todas dependen de cerrar antes la evaluación y se reprograman si el
+  VPS no está disponible.
 - **Nombre del sprint:** «Pagos notificados, aceptación y entrega». Sale como `v1.1.0` (D1).
 - **Rama:** `feat/sprint-s8-aceptacion-entrega`. **Hasta tres commits** (D19) y un solo PR.
 - **Ejecuta:** la sesión principal con `subagent-driven-development` y los agentes de área de
@@ -29,8 +29,7 @@ bloques **Ejemplo (orientativo)** muestran la forma o la parte delicada; se adap
 ## 0. Reglas de ejecución
 
 1. La sesión principal ejecuta las fases en orden: 0 → 1 → 2 → 3 → 4 → 5 → 6. Ningún agente arranca
-   una fase por su cuenta. **El calendario manda:** el commit 1 debe existir el 16/12, la aceptación
-   es el 18/12 y la entrega el 23/12.
+   una fase por su cuenta. **El calendario es un objetivo:** el commit 1, la aceptación y la entrega se fijan cuando la evaluación del S7 esté cerrada y el VPS disponible.
 2. TDD en toda lógica nueva (`test-driven-development`): primero la prueba en rojo, luego el código.
    Antes de cerrar una fase, la sesión principal usa `verification-before-completion` y guarda la
    salida en el ledger.
@@ -44,7 +43,7 @@ bloques **Ejemplo (orientativo)** muestran la forma o la parte delicada; se adap
    atribución; antes, `git config user.name` debe ser `JohannCaizaguano`. **Sin push, PR ni
    etiquetas**: los hace el usuario.
 7. No se adelanta trabajo ni se agrega funcionalidad nueva: lo que surja en la aceptación o en la
-   capacitación va al informe como trabajo futuro (versión posterior).
+   capacitación queda sin asignación documental hasta que el Product Owner decida su destino.
 8. Comentarios solo para el porqué no obvio. Simplificaciones deliberadas con `ponytail:` (techo y
    salida).
 9. En la fase paralela cada agente compila y prueba **solo su paquete** (`pnpm --filter …`); nadie
@@ -73,7 +72,7 @@ bloques **Ejemplo (orientativo)** muestran la forma o la parte delicada; se adap
 | desarrollador     | servidor, sesiones con Oasis, firmas                               | 5, 6    | pasos de T18–T20, T24–T26             |
 
 ```text
-Semana 1 (14–18/12)
+Semana 1 (14–fecha por confirmar)
   Fase 0  sesión principal ── T0 pendientes del S7, rama, dependencias, datos de la sesión, línea base
   Fase 1  contrato-shared ── T1 → T2        documentacion ── T3 (en paralelo)
   Fase 2  ┌ backend-api ── T4 → T5 → T6 → T7 → T8
@@ -81,19 +80,19 @@ Semana 1 (14–18/12)
   Fase 3  frontend-spa ── T10 → T11
   Fase 4  verificador ── T12 · revisor ── T13 → correcciones · sesión principal ── T14 DoD,
           T15 capturas y PUNTO DE CONTROL · documentacion ── T16 · sesión principal ── T17 COMMIT 1
-          ── el desarrollador hace push y etiqueta v1.1.0 (16/12) ──
-  Fase 5  T18 despliegue, flujo principal con datos de PRUEBA, ZAP y alerta de prueba (17/12)
-          T19 importación de los datos reales por el personal de Oasis (17/12)
-          T20 sesión de aceptación (18/12)
+          ── el desarrollador hace push y etiqueta v1.1.0 (fecha por confirmar) ──
+  Fase 5  T18 despliegue, flujo principal con datos de PRUEBA, ZAP y alerta de prueba (fecha por confirmar)
+          T19 importación de los datos reales por el personal de Oasis (fecha por confirmar)
+          T20 sesión de aceptación (fecha por confirmar)
 Semana 2 (21–25/12)
   Fase 6  documentacion ── T21 acta, incidencias, ZAP y ASVS · dueños + verificador ── T22
-          correcciones bloqueantes → COMMIT 2 (fix), si hace falta (21–22/12) ·
-          documentacion ── T23 manuales finales · T24 capacitación (22/12) · T25 acta de entrega ·
-          T26 paso a producción (23/12) · sesión principal ── T27 informe y COMMIT 3 (23/12)
+          correcciones bloqueantes → COMMIT 2 (fix), si hace falta (21–fecha por confirmar) ·
+          documentacion ── T23 manuales finales · T24 capacitación (fecha por confirmar) · T25 acta de entrega ·
+          T26 paso a producción (fecha por confirmar) · sesión principal ── T27 informe y COMMIT 3 (fecha por confirmar)
 ```
 
 **Por qué el orden.** HT-08 va después de la evaluación del S7 para no alterar la versión medida
-(D1). El commit 1 debe existir el 16/12 para que el despliegue del 17/12 incluya todo lo que el
+(D1). El commit 1 debe existir la fecha por confirmar para que el despliegue de la fecha por confirmar incluya todo lo que el
 personal usará en la aceptación. Si la semana 1 termina antes, la Fase 4 se adelanta: lo que no se
 mueve son las fechas con Oasis.
 
@@ -135,10 +134,10 @@ invoca `grilling` con su recomendación. Los agentes no reabren decisiones.
 
 ### HU-50 — Pagos notificados por la aseguradora (RF-56)
 
-- Se elige la aseguradora y se carga un .xlsx o CSV (número de póliza, fecha de cobro, monto y
-  referencia) según una plantilla descargable.
-- Cada fila con las reglas del registro manual (RN-01, RN-02) y la póliza de la aseguradora elegida
-  (RN-23).
+- Se elige la aseguradora y se carga un .xlsx o CSV (identificación del cliente, ramo, fecha de cobro,
+  monto y referencia) según una plantilla descargable.
+- Cada fila aplica las reglas del registro manual (RN-01, RN-02) e identifica la póliza por aseguradora,
+  cliente y ramo; si hay varias coincidencias, el operador elige una antes de confirmar (RN-23).
 - Una referencia ya registrada para la misma póliza se rechaza (RN-22).
 - Vista previa con válidas y errores por fila antes de confirmar.
 - Pagos REGISTRADO con Débito bancario, validables de uno en uno o todos los de la carga con una
@@ -175,6 +174,20 @@ invoca `grilling` con su recomendación. Los agentes no reabren decisiones.
 - La capacitación queda registrada con lista de asistentes.
 - El acta de entrega queda firmada por Oasis Seguros.
 
+### HU-52 — Proteger las cuentas del personal
+
+- Contraseñas robustas, segundo factor TOTP para ADMIN, códigos de recuperación y avisos de seguridad.
+
+### HU-62 — Registrar el último ingreso de cada cuenta
+
+- Guardar el último ingreso y mostrarlo en las listas de personal y de clientes, con orden y estado
+  «Nunca». Se integra en la lista de cuentas creada por HU-60 en el S7.
+
+### HU-68 — Renovar una póliza
+
+- Copiar los datos de la póliza anterior, asignar un número nuevo con HU-65 y conservar el enlace
+  recíproco. Depende de HU-65 y HU-66, terminadas en el S7.
+
 ### Deuda que entra y cierre de HT-07
 
 - Límite de la verificación en memoria (S5 D4) → HT-08 (D6).
@@ -186,45 +199,42 @@ invoca `grilling` con su recomendación. Los agentes no reabren decisiones.
 
 ### Fuera de alcance (no implementar)
 
-- HU-17, HU-21, HU-30, HU-40, HU-41, HU-43, HU-44, HU-46, HU-47, HU-52 y HU-54 a HU-58: versión
-  posterior. En particular, la mesa de validación con comprobante, el segundo factor TOTP, los
-  reportes en CSV y PDF y el panel de indicadores no entran.
 - Pago en línea (HU-48 y HU-49, retiradas en el backlog v1.5).
-- Cualquier funcionalidad nueva que surja en la aceptación o en la capacitación: va al informe como
-  trabajo futuro.
+- Cualquier funcionalidad nueva que surja en la aceptación o en la capacitación queda sin asignación
+  documental hasta que el Product Owner decida su destino.
 
 ## 2. Decisiones tomadas (no reabrir)
 
 | #   | Decisión                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              | Motivo                                                                                                                                        |
 | --- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------- |
-| D1  | **Versión, orden y calendario**: lo que entrega este sprint sale como `v1.1.0` (la etiqueta la crea el autor tras el commit 1, el 16/12). La `v1.0.0` es la versión evaluada en el S7 y no se toca. Por eso HT-08 va **después** de la medición: el endurecimiento (cabeceras, límites en Redis, carreras) cambia el comportamiento del API y alteraría lo que se midió. La `v1.1.0` incluye también los eventos de seguridad de HT-07 (código del S7, T19 de ese plan). Calendario: 14 a 16/12 construcción y commit 1; 17/12 despliegue, prueba con datos de PRUEBA, ZAP y alerta de prueba, y carga de los datos reales; **18/12 sesión de aceptación (H7) y H5**; 21 y 22/12 correcciones, manuales y capacitación; **23/12 entrega y cierre del proyecto (H8)**. El 24 y el 25/12 (feriado) quedan como holgura.                                                                                                                                                                                                 | La evaluación mide una sola versión y el proyecto cierra el 23/12 (replanificación del 04/12).                                                |
-| D2  | **Pagos de la aseguradora (HU-50, ADR-024)**: reutiliza `importaciones` (ADR-022) con `tipo = PAGOS_ASEGURADORA` y `aseguradoraId` en `Importacion`. Columnas: `numeroPoliza, fechaCobro, monto, referencia`. Por fila: la póliza existe y es de la aseguradora elegida (RN-23, si no → «La póliza no pertenece a <aseguradora>»), está VIGENTE (RN-01), monto positivo y **acumulado por póliza dentro del archivo** ≤ saldo (RN-02), referencia no registrada para esa póliza ni repetida en el archivo (RN-22). Confirmar crea los pagos REGISTRADO con `DEBITO_BANCARIO`, `registradoPorId` del operador e `importacionId` (columna nueva en `Pago`).                                                                                                                                                                                                                                                                                                                                                             | Criterio literal; un archivo no puede saltarse RN-02 repartiendo montos.                                                                      |
+| D1  | **Versión, orden y calendario**: el sprint entrega `v1.1.0` después de evaluar la nueva `v1.0.0`. HT-08 y HU-52 se desarrollan después de la medición. Las fechas del 16, 17, 18, 22 y fecha por confirmar son objetivos sujetos a cerrar la evaluación; si el VPS no está disponible, se reprograman y se registra el desvío.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        | La evaluación mide una sola versión y no se contaminan sus resultados.                                                                        |
+| D2  | **Pagos de la aseguradora (HU-50, ADR-024 y ADR-035)**: reutiliza `importaciones` con `tipo = PAGOS_ASEGURADORA` y `aseguradoraId`. Columnas: `identificacionCliente, ramo, fechaCobro, monto, referencia`. La póliza se identifica por aseguradora, cliente y ramo; si hay varias coincidencias, el operador elige una. Debe estar VIGENTE y dentro de vigencia (RN-01), con monto acumulado ≤ saldo (RN-02) y referencia única (RN-22). Confirmar crea pagos REGISTRADO con `DEBITO_BANCARIO`.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      | HU-65 elimina la digitación del número; la ambigüedad se resuelve antes de confirmar.                                                         |
 | D3  | **Validar todos**: `POST /importaciones/:id/validar-pagos { confirmado: true }` valida en orden los pagos REGISTRADOS de esa carga con `ValidarPagoUseCase`, **cada uno en su transacción** (RN-01, RN-02 y RN-03 de nuevo), y responde `{ validados, fallidos: [{ pagoId, motivo }] }`: los que fallan no detienen a los demás. Deja una entrada de bitácora `VALIDAR` por pago más una `VALIDAR_CARGA` sobre `Importacion`. Los correos de HU-39 y el anclaje se encolan por pago como siempre.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     | Avance parcial: un pago malo no bloquea a los buenos (grilling del 24/10).                                                                    |
 | D4  | **Recuperación (HU-31)**: `POST /auth/recuperar` (`@Public`, límite 5 por 15 min por IP y por correo) responde siempre 202 con el mismo cuerpo y en un tiempo similar (el trabajo real se encola; el API no espera). Token de 32 bytes aleatorios en base64url; se guarda su SHA-256 en `TokenRecuperacion` con `expiraEn = +30 min`; un token nuevo invalida los anteriores del usuario. Correo `recuperar-contrasena` con el enlace `${APP_PUBLIC_URL}/restablecer#token=<token>` (en el fragmento, para que no llegue a los logs del servidor). `POST /auth/restablecer { token, nuevaContrasena }` (`@Public`, límite 10 por 15 min por IP): token válido, no usado y no vencido; política vigente; marca `usadoEn`, cambia la contraseña, `debeCambiarContrasena = false` y `cerrarTodas`. Auditado como `RESTABLECER` sobre `Usuario` (con el propio usuario como autor). Usuarios inactivos: 202 sin enviar nada. El mínimo de contraseña del API pasa a 12 caracteres, como el de la interfaz (deuda del S6). | Criterios literales; sin enumeración de cuentas.                                                                                              |
 | D5  | **Cabeceras (HT-08)**: en `apps/web/Caddyfile`: `Content-Security-Policy` con `default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; font-src 'self'; connect-src 'self'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'; object-src 'none'`, `Permissions-Policy: camera=(), microphone=(), geolocation=(), payment=(), usb=()`, `Cross-Origin-Opener-Policy: same-origin`, `Cross-Origin-Resource-Policy: same-origin`, `Referrer-Policy: strict-origin-when-cross-origin`, HSTS de 1 año con `includeSubDomains` y `X-Content-Type-Options: nosniff`. Helmet en el API alineado (sin valores contradictorios). Si un componente necesita `style-src 'unsafe-inline'` (estilos en línea de Radix), se mide y se documenta como excepción en el ASVS.                                                                                                                                                                                                                          | Criterio literal.                                                                                                                             |
 | D6  | **Límite en Redis**: `ThrottlerModule` con `ThrottlerStorageRedisService` sobre el cliente Redis existente; el `LimitePorUsuarioGuard` de S5 usa el mismo storage. Límites verificados en e2e: login (S2), recuperación (D4) y verificación 30/min por usuario (S5). Se retira el `ponytail:` de S5.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  | Sobrevive a reinicios y a más de una instancia.                                                                                               |
 | D7  | **Carreras pendientes** (deuda de S2 y S3): (a) dos ADMIN que se desactivan a la vez → `SELECT … FOR UPDATE` sobre los ADMIN activos en `prisma-usuarios.repository.ts` dentro de la transacción (se retira el `ponytail:`); (b) login concurrente con la desactivación → el login comprueba `activo` **después** de crear la sesión en Redis y la revoca si el usuario se desactivó entre medias; prueba de concurrencia.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            | Endurecimiento después de la medición y antes de la aceptación.                                                                               |
-| D8  | **ASVS 5.0 nivel 2**: `docs/seguridad/asvs-5.0-l2.md` con cada requisito aplicable, su estado (cumple, no aplica, excepción) y la evidencia (archivo, prueba o ADR); las excepciones con motivo y riesgo. ZAP base (`zaproxy/zap-stable`, `zap-baseline.py -t https://<dominio> -c infra/zap/reglas.tsv`) se ejecuta contra producción **después** del despliegue del 17/12 y su informe va a `docs/seguridad/zap-<fecha>.md`. Las alertas altas o medias se corrigen; las informativas se anotan.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    | Criterio literal.                                                                                                                             |
-| D9  | **Navegadores (HT-09)**: Playwright con los proyectos `chromium`, `firefox` y `webkit` en `apps/web/playwright.config.ts`. El **flujo principal** (`flujo-principal.spec.ts`): login del operador → registrar pago → validar → recibo anclado → verificación del cliente con su QR → impresión. Corre en los tres navegadores en la CI (job con `pnpm exec playwright install --with-deps`). Contra el servidor se corre **una sola vez, el 17/12 y antes de importar los datos reales**, con un cliente y una póliza de prueba llamados «PRUEBA — no usar»; al terminar, el recibo se anula (HU-27) y el cliente se desactiva.                                                                                                                                                                                                                                                                                                                                                                                       | El criterio pide evidencia sobre el sistema real sin mezclarla con datos reales; RN-09 conserva los registros de prueba (grilling del 24/10). |
-| D10 | **Sesión de aceptación** (18/12, 2 h, presencial o videollamada con pantalla compartida): guion por rol en `docs/evaluacion/guion-aceptacion.md` con cada criterio de las historias de S2 a S8 agrupado por tarea del día del personal (no por historia); el personal ejecuta y el autor anota en el acta `docs/evaluacion/acta-aceptacion-2026-12-18.md` (asistentes, fecha, resultado por paso, incidencias con severidad). Las incidencias bloqueantes se corrigen en este sprint si caben (T22); las demás van a `docs/evaluacion/incidencias-aceptacion.md` con su destino, y el autor las agrega al backlog (que los agentes no editan).                                                                                                                                                                                                                                                                                                                                                                        | Criterio literal y trazabilidad del Capítulo IV.                                                                                              |
-| D11 | **Datos reales (HT-09)**: los importa el **personal de Oasis** en producción con su propia cuenta ADMIN y la importación de S6 (HU-34), guiado por el desarrollador con pantalla compartida o en persona, el 17/12. El desarrollador no manipula los archivos; la bitácora registra a Oasis como autor; el informe solo da conteos (clientes, pólizas, aseguradoras), nunca datos personales.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         | Oasis es responsable del tratamiento y el desarrollador solo encargado técnico (LOPDP; grilling del 24/10).                                   |
+| D8  | **ASVS 5.0 nivel 2**: `docs/seguridad/asvs-5.0-l2.md` con cada requisito aplicable, su estado (cumple, no aplica, excepción) y la evidencia (archivo, prueba o ADR); las excepciones con motivo y riesgo. ZAP base (`zaproxy/zap-stable`, `zap-baseline.py -t https://<dominio> -c infra/zap/reglas.tsv`) se ejecuta contra producción **después** del despliegue de la fecha por confirmar y su informe va a `docs/seguridad/zap-<fecha>.md`. Las alertas altas o medias se corrigen; las informativas se anotan.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    | Criterio literal.                                                                                                                             |
+| D9  | **Navegadores (HT-09)**: Playwright con los proyectos `chromium`, `firefox` y `webkit` en `apps/web/playwright.config.ts`. El **flujo principal** (`flujo-principal.spec.ts`): login del operador → registrar pago → validar → recibo anclado → verificación del cliente con su QR → impresión. Corre en los tres navegadores en la CI (job con `pnpm exec playwright install --with-deps`). Contra el servidor se corre **una sola vez, la fecha por confirmar y antes de importar los datos reales**, con un cliente y una póliza de prueba llamados «PRUEBA — no usar»; al terminar, el recibo se anula (HU-27) y el cliente se desactiva.                                                                                                                                                                                                                                                                                                                                                                         | El criterio pide evidencia sobre el sistema real sin mezclarla con datos reales; RN-09 conserva los registros de prueba (grilling del 24/10). |
+| D10 | **Sesión de aceptación** (fecha por confirmar, 2 h, presencial o videollamada con pantalla compartida): guion por rol en `docs/evaluacion/guion-aceptacion.md` con cada criterio de las historias de S2 a S8 agrupado por tarea del día del personal (no por historia); el personal ejecuta y el autor anota en el acta `docs/evaluacion/acta-aceptacion-2026-12-18.md` (asistentes, fecha, resultado por paso, incidencias con severidad). Las incidencias bloqueantes se corrigen en este sprint si caben (T22); las demás van a `docs/evaluacion/incidencias-aceptacion.md` con su destino, y el autor las agrega al backlog (que los agentes no editan).                                                                                                                                                                                                                                                                                                                                                          | Criterio literal y trazabilidad del Capítulo IV.                                                                                              |
+| D11 | **Datos reales (HT-09)**: los importa el **personal de Oasis** en producción con su propia cuenta ADMIN y la importación de S6 (HU-34), guiado por el desarrollador con pantalla compartida o en persona, la fecha por confirmar. El desarrollador no manipula los archivos; la bitácora registra a Oasis como autor; el informe solo da conteos (clientes, pólizas, aseguradoras), nunca datos personales.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           | Oasis es responsable del tratamiento y el desarrollador solo encargado técnico (LOPDP; grilling del 24/10).                                   |
 | D12 | **Manuales (HT-11)**: `docs/manuales/manual-administrador.md`, `manual-operador.md`, `manual-cliente.md` (tareas paso a paso con capturas de `prod-local` con la `v1.1.0` y el seed (datos sintéticos), en el lenguaje de PRODUCT.md y sin tecnicismos para el cliente) y `manual-tecnico.md` (arquitectura en una página que enlaza ARQUITECTURA.md, instalación desde cero, variables por archivo, despliegue, respaldo, restauración, rotación de secretos, monitoreo y solución de problemas frecuentes). Se exportan a PDF para Oasis (Pandoc o impresión del navegador).                                                                                                                                                                                                                                                                                                                                                                                                                                        | Criterio literal; ninguna captura con datos reales.                                                                                           |
-| D13 | **Capacitación (22/12, 2 h)**: agenda por rol y práctica guiada en producción con datos reales (las acciones de prueba se anulan o se registran como tales); registro `docs/evaluacion/capacitacion-2026-12-22.md` con asistentes, temas y preguntas.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 | Criterio literal.                                                                                                                             |
-| D14 | **Acta de entrega (23/12)**: `docs/evaluacion/acta-entrega.md` con versión `v1.1.0`, URL, credenciales entregadas (sin escribirlas: se entregan en sobre o gestor de contraseñas), contrato de Amoy y su administrador en frío, respaldos activos, manuales, estado del monitoreo (D15) y periodo de soporte acordado; firmada por la gerencia de Oasis. El escaneo firmado queda fuera del repositorio; en el repositorio, la versión sin firmas y la constancia de que se firmó.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    | Criterio literal; sin datos personales ni firmas versionadas.                                                                                 |
+| D13 | **Capacitación (fecha por confirmar, 2 h)**: agenda por rol y práctica guiada en producción con datos reales (las acciones de prueba se anulan o se registran como tales); registro `docs/evaluacion/capacitacion-2026-12-22.md` con asistentes, temas y preguntas.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   | Criterio literal.                                                                                                                             |
+| D14 | **Acta de entrega (fecha por confirmar)**: `docs/evaluacion/acta-entrega.md` con versión `v1.1.0`, URL, credenciales entregadas (sin escribirlas: se entregan en sobre o gestor de contraseñas), contrato de Amoy y su administrador en frío, respaldos activos, manuales, estado del monitoreo (D15) y periodo de soporte acordado; firmada por la gerencia de Oasis. El escaneo firmado queda fuera del repositorio; en el repositorio, la versión sin firmas y la constancia de que se firmó.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      | Criterio literal; sin datos personales ni firmas versionadas.                                                                                 |
 | D15 | **Paso a producción (T26)**: `v1.1.0` desplegada con `compose.prod` como en la tabla 8-1. `compose.monitoring` se detiene y queda documentado cómo volver a activarlo (manual técnico); el acta registra que las alertas de HT-07 quedan inactivas salvo que Oasis pida mantenerlas.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  | Tabla 8-1: «Producción» usa solo `compose.prod`.                                                                                              |
-| D16 | **Datos de la sesión**: el desarrollador da en T0 la hora de la sesión del 18/12, la de la capacitación del 22/12 y la de la entrega del 23/12 con Oasis. Ninguna se versiona.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        | Datos que no son del repositorio.                                                                                                             |
+| D16 | **Datos de la sesión**: el desarrollador da en T0 la hora de la sesión de la fecha por confirmar, la de la capacitación de la fecha por confirmar y la de la entrega de la fecha por confirmar con Oasis. Ninguna se versiona.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        | Datos que no son del repositorio.                                                                                                             |
 | D17 | **Dependencias** (T0): `apps/api` → `@nest-lab/throttler-storage-redis` (HT-08). HU-31 usa `node:crypto` para el token y no suma dependencias; `apps/web` y `packages/shared` no suman ninguna.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       | Ponytail: stdlib antes que dependencias.                                                                                                      |
 | D18 | **Pruebas:** TDD de las reglas por fila de HU-50 (acumulado), del token de recuperación y de las carreras; e2e `pagos-aseguradora`, `recuperacion`, `limites-redis` (reiniciar la app conserva el contador) y `cabeceras` (contra `prod-local`); Playwright `aseguradora.spec.ts`, `recuperacion.spec.ts`, `flujo-principal.spec.ts` en tres navegadores y `diseno.spec.ts` extendido.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                | Evidencia por criterio (sección 13).                                                                                                          |
-| D19 | **Commits**: el commit 1 (T17) lleva el código del sprint, antes del despliegue del 17/12; el commit 2 (T22, `fix(…): …`), solo si hay incidencias bloqueantes que se corrijan antes del 23/12, con su prueba que falla antes y pasa después; el commit 3 (T27, `docs(docs): …`), la evidencia de la aceptación, ZAP, ASVS, manuales, capacitación, acta de entrega, informe del sprint y resumen del proyecto. Un solo PR.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           | La evidencia llega después del código (grilling del 24/10).                                                                                   |
+| D19 | **Commits**: el commit 1 (T17) lleva el código del sprint, antes del despliegue de la fecha por confirmar; el commit 2 (T22, `fix(…): …`), solo si hay incidencias bloqueantes que se corrijan antes de la fecha por confirmar, con su prueba que falla antes y pasa después; el commit 3 (T27, `docs(docs): …`), la evidencia de la aceptación, ZAP, ASVS, manuales, capacitación, acta de entrega, informe del sprint y resumen del proyecto. Un solo PR.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           | La evidencia llega después del código (grilling del 24/10).                                                                                   |
 | D20 | **Punto de control visual** antes del commit 1 (T15): capturas a 1280 y 360 px de las pantallas nuevas y del correo de recuperación.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  | Grilling del 24/10.                                                                                                                           |
 | D21 | **Horas:** el informe reporta solo las horas de backlog por historia y por sprint (sección 14).                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       | Criterio del proyecto.                                                                                                                        |
 | D22 | **Entorno (tabla 8-1 de la arquitectura)**: la aceptación se hace en el VPS-1 que funciona como entorno «Pruebas» hasta la entrega; los datos reales que Oasis importa (D11) se quedan en él cuando pasa a «Producción» con `v1.1.0` (D15).                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           | Un solo VPS que cumple la tabla 8-1.                                                                                                          |
 
 ## 3. Estado de partida (a confirmar en T0)
 
-- **S7 entregó** (según su plan): contenedores endurecidos, VPS con TLS, `v1.0.0` desplegada y
-  evaluada, respaldos con restic, monitoreo, eventos de seguridad y alertas en `main` (sin
-  desplegar) y la base vacía lista para los datos reales.
+- **Estado esperado del S7, a confirmar en T0:** contenedores endurecidos, respaldos con restic y
+  monitoreo preparado en local. El VPS, el despliegue, la nueva `v1.0.0` y la evaluación siguen
+  pendientes hasta que la infraestructura esté disponible; no se declaran como entregados.
 - **HU-50 y HU-31:** `TokenRecuperacion` en el esquema, sin endpoints. **Importaciones:** de S6, con
   `Importacion` y vista previa en Redis. **Correo:** de S6 (cola `notificaciones`) y Brevo desde S7.
 - **HT-08:** Helmet en `main.ts`, cabeceras en `apps/web/Caddyfile` con `frame-ancestors 'self'`; sin
@@ -243,8 +253,8 @@ invoca `grilling` con su recomendación. Los agentes no reabren decisiones.
 2. **Rama** `feat/sprint-s8-aceptacion-entrega` desde `main` con el S7 fusionado. Si `main` tiene
    cambios sin commit del desarrollador, detente y pregunta.
 3. **Dependencias** de D17 (versión exacta, anotada en el ledger).
-4. **Datos de la sesión (D16):** pregunta al desarrollador la hora de la aceptación del 18/12, de la
-   capacitación del 22/12 y de la entrega del 23/12.
+4. **Datos de la sesión (D16):** pregunta al desarrollador la hora de la aceptación de la fecha por confirmar, de la
+   capacitación de la fecha por confirmar y de la entrega de la fecha por confirmar.
 5. **Línea base:** `pnpm install --frozen-lockfile`, `pnpm -r build`, `pnpm -r typecheck`,
    `pnpm test`; totales en el ledger. Si algo está rojo, detente.
 
@@ -253,7 +263,8 @@ invoca `grilling` con su recomendación. Los agentes no reabren decisiones.
 ### T1. Pagos de la aseguradora (`contrato-shared`, HU-50; TDD)
 
 - `TIPOS_IMPORTACION` suma `PAGOS_ASEGURADORA`; `filaPagoAseguradoraSchema` (desde
-  `crearPagoSchema`, con `numeroPoliza` y `fechaCobro`, y el preprocesado de fechas y montos de S6);
+  `crearPagoSchema`, con `identificacionCliente`, `ramo` y `fechaCobro`, y el preprocesado de fechas y
+  montos de S6);
   `vistaPreviaImportacionSchema` admite `aseguradoraId`; `validarCargaSchema` y
   `resultadoValidacionCargaSchema` (`{ validados, fallidos: [{ pagoId, motivo }] }`); acción
   `VALIDAR_CARGA`.
@@ -426,7 +437,7 @@ bash infra/scripts/prod-local.sh
 - **ADR:** ajustes que T3 o la ejecución hayan dejado pendientes.
 - **`docs/sprints/README.md`:** estado del S8.
 
-### T17. Informe parcial y commit 1 (sesión principal, a más tardar el 16/12)
+### T17. Informe parcial y commit 1 (sesión principal, a más tardar la fecha por confirmar)
 
 `docs/sprints/sprint-s8.md` con la estructura de `sprint-s6.md` y los apartados **Aceptación**,
 **Seguridad**, **Entrega** y **Resumen del proyecto** marcados «pendiente». Revisa con `git status`
@@ -452,7 +463,7 @@ Pide al desarrollador el push y la etiqueta `v1.1.0`.
 
 ## 9. Fase 5 — Servidor y aceptación
 
-### T18. Despliegue, prueba con datos de PRUEBA, ZAP y alerta (sesión principal + desarrollador, 17/12)
+### T18. Despliegue, prueba con datos de PRUEBA, ZAP y alerta (sesión principal + desarrollador, fecha por confirmar)
 
 1. El desarrollador aprueba el despliegue de `v1.1.0`; la sesión principal sigue `deploy.yml` y la
    prueba de humo. `curl -I https://<dominio>` muestra las cabeceras de D5.
@@ -467,14 +478,14 @@ flujo-principal --project=chromium`; se anula el recibo y se desactiva el client
    provocan logins fallidos y se comprueba que el correo llega a los destinatarios de D14 del S7; se
    restablece el umbral. Cierra los criterios 4 y 5 de HT-07.
 
-### T19. Importación de los datos reales (personal de Oasis + desarrollador, 17/12)
+### T19. Importación de los datos reales (personal de Oasis + desarrollador, fecha por confirmar)
 
 - El ADMIN de Oasis, guiado por el desarrollador (D11), descarga las plantillas, carga sus archivos de
   clientes y pólizas, revisa la vista previa y confirma.
 - La sesión principal solo registra en el ledger los **conteos** del resumen (importadas y con
   error); los errores por fila los corrige Oasis en su archivo.
 
-### T20. Sesión de aceptación (desarrollador + personal de Oasis, 18/12, 2 h, H5 y H7)
+### T20. Sesión de aceptación (desarrollador + personal de Oasis, fecha por confirmar, 2 h, H5 y H7)
 
 - Se sigue el guion (D10); el autor anota en vivo el resultado de cada paso y las incidencias con su
   severidad. La sesión principal no participa con datos reales; recibe las notas del autor.
@@ -487,17 +498,17 @@ flujo-principal --project=chromium`; se anula el recibo y se desactiva el client
 
 - `docs/evaluacion/acta-aceptacion-2026-12-18.md` (asistentes, resultados por paso, firmas
   pendientes) e `incidencias-aceptacion.md` (severidad bloqueante, mayor o menor; historia afectada;
-  destino S8 o versión posterior), a partir de las notas del autor.
+  destino S8 o sin asignación documental), a partir de las notas del autor.
 - `docs/seguridad/zap-<fecha>.md` con el resultado de T18 y `asvs-5.0-l2.md` completo.
 - El informe completa los apartados **Aceptación** (resumen del acta, conteos de la importación,
   incidencias y su destino) y **Seguridad** (ZAP y ASVS).
 
-### T22. Correcciones de la aceptación y commit 2 (dueños + `verificador`, 21–22/12)
+### T22. Correcciones de la aceptación y commit 2 (dueños + `verificador`, 21–fecha por confirmar)
 
-- Solo bloqueantes (y mayores si caben en la holgura de 13 h), cada una con su prueba que falla antes
-  y pasa después; el dueño de cada carpeta corrige y el `verificador` confirma; despliegue `v1.1.x` y
-  ZAP de nuevo. `incidencias-aceptacion.md` actualiza el estado de cada una. Lo que no quepa pasa a la
-  versión posterior.
+- Solo bloqueantes, cada una con su prueba que falla antes y pasa después; el dueño de cada carpeta
+  corrige y el `verificador` confirma; despliegue `v1.1.x` y ZAP de nuevo. Como no hay holgura en el
+  sprint, cualquier corrección adicional exige reestimar o decidir alcance con el Product Owner.
+  `incidencias-aceptacion.md` actualiza el estado real de cada una.
 - Si hubo correcciones:
 
 ```bash
@@ -505,32 +516,31 @@ git add -A
 git commit -m "fix(repo): corregir las incidencias bloqueantes de la aceptación del sprint S8"
 ```
 
-### T23. Manuales finales (`documentacion`, HT-11, 22/12)
+### T23. Manuales finales (`documentacion`, HT-11, fecha por confirmar)
 
 - Capturas de `prod-local` con la `v1.1.0` y el seed (D12) en los marcadores de T3, revisión con
   `humanizador-es` y PDF para Oasis.
 
-### T24. Capacitación (desarrollador + personal de Oasis, HT-11, 22/12)
+### T24. Capacitación (desarrollador + personal de Oasis, HT-11, fecha por confirmar)
 
 - Según D13; la sesión principal prepara la agenda y la plantilla del registro, y redacta el registro
   desde las notas del desarrollador.
 
-### T25. Acta de entrega (`documentacion` + desarrollador, HT-11, 23/12)
+### T25. Acta de entrega (`documentacion` + desarrollador, HT-11, fecha por confirmar)
 
 - Según D14; el desarrollador recoge la firma de la gerencia de Oasis.
 
-### T26. Paso a producción (sesión principal + desarrollador, 23/12)
+### T26. Paso a producción (sesión principal + desarrollador, fecha por confirmar)
 
 - Correcciones bloqueantes de la capacitación, si las hay, en un `fix` con su prueba (D19).
 - El desarrollador crea la etiqueta definitiva (`v1.1.0` o `v1.1.x`) y aprueba el despliegue; prueba de
   humo; `compose.monitoring` se detiene (D15); respaldo del día verificado (`restic snapshots`).
 
-### T27. Informe del sprint y del proyecto, commit 3 (sesión principal, 23/12)
+### T27. Informe del sprint y del proyecto, commit 3 (sesión principal, fecha por confirmar)
 
 - `docs/sprints/sprint-s8.md` completa **Aceptación**, **Seguridad**, **Entrega** (capacitación, acta,
   versión) y **Resumen del proyecto**: historias terminadas por sprint, horas de backlog por sprint y
-  totales (57 elementos y 384 h planificados), los 15 elementos que pasan a una versión posterior con
-  su motivo, deuda abierta con su destino como trabajo futuro, lista de ADR y los PNG y `.docx`
+  totales (68 elementos y 405 h planificados), deuda abierta con su destino, lista de ADR y los PNG y `.docx`
   pendientes desde S1 resueltos o declarados fuera del repositorio. Incluye el cierre de HT-07
   (T18).
 
@@ -543,10 +553,10 @@ Sin push. Mensaje final: resumen de la verificación, acciones del autor, títul
 
 ## 11. Acciones del autor e hitos
 
-- Push y etiqueta `v1.1.0` el 16/12; push de los commits 2 y 3.
-- Guiar al personal de Oasis en la importación (D11), conducir la sesión del 18/12, la capacitación
-  del 22/12 y la entrega del 23/12; recoger las firmas del acta de aceptación y del acta de entrega.
-- Entregar el documento al director el 23/12 y trasladar el informe de desempeño del S7 al
+- Push y etiqueta `v1.1.0` la fecha por confirmar; push de los commits 2 y 3.
+- Guiar al personal de Oasis en la importación (D11), conducir la sesión de la fecha por confirmar, la capacitación
+  de la fecha por confirmar y la entrega de la fecha por confirmar; recoger las firmas del acta de aceptación y del acta de entrega.
+- Entregar el documento al director la fecha por confirmar y trasladar el informe de desempeño del S7 al
   Capítulo IV de la tesis.
 - Agregar al backlog las incidencias no corregidas (que los agentes no editan) y cerrar el estado
   final de cada historia; agregar a la tabla 11-1 cualquier ADR nuevo.
@@ -554,23 +564,23 @@ Sin push. Mensaje final: resumen de la verificación, acciones del autor, títul
   datos y pruebas manuales), si siguen abiertas.
 - Aprobar el punto de control, el PR y la aceptación del Product Owner.
 
-| Hito | Fecha | Condición                                                              |
-| ---- | ----- | ---------------------------------------------------------------------- |
-| H5   | 18/12 | Monitoreo (alerta de prueba) y endurecimiento de seguridad verificados |
-| H7   | 18/12 | Sesión de aceptación con acta                                          |
-| H8   | 23/12 | Entrega a Oasis y documento al director; cierre del proyecto           |
+| Hito | Fecha               | Condición                                                              |
+| ---- | ------------------- | ---------------------------------------------------------------------- |
+| H5   | fecha por confirmar | Monitoreo (alerta de prueba) y endurecimiento de seguridad verificados |
+| H7   | fecha por confirmar | Sesión de aceptación con acta                                          |
+| H8   | fecha por confirmar | Entrega a Oasis y documento al director; cierre del proyecto           |
 
 ## 12. Riesgos
 
-| #   | Riesgo                                      | Respuesta                                                                                                                                                            |
-| --- | ------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| R1  | El servidor o la evaluación del S7 no cerró | Se cierran primero (T0); si el VPS no está, la aceptación se hace el 18/12 sobre `prod-local` expuesto por túnel y se anota, y la holgura de 13 h absorbe el atraso. |
-| R2  | Oasis no puede el 18/12                     | Fecha alternativa 21/12; la capacitación y la entrega se comprimen el 22 y el 23/12. Si tampoco, se declara en el informe.                                           |
-| R3  | WebKit falla en WSL                         | Se ejecuta en la CI (Ubuntu) y se documenta; local con Chromium y Firefox.                                                                                           |
-| R4  | `style-src 'self'` rompe estilos en línea   | Se mide; excepción `'unsafe-inline'` solo para estilos, documentada en el ASVS.                                                                                      |
-| R5  | Muchas incidencias en la aceptación         | Bloqueantes en este sprint (T22, holgura de 13 h); el resto, a la versión posterior.                                                                                 |
-| R6  | El commit 1 no llega al 16/12               | Se prioriza HU-50 y HT-08; HU-31 sale en un `v1.1.1` el 21/12 con las correcciones.                                                                                  |
-| R7  | ZAP encuentra alertas altas o medias        | Se corrigen antes de la sesión con un `v1.1.1` (T18); si no caben, se documenta la excepción con su riesgo en el ASVS.                                               |
+| #   | Riesgo                                        | Respuesta                                                                                                                                                               |
+| --- | --------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| R1  | El servidor o la evaluación del S7 no cerró   | Se cierran primero (T0); las fechas de aceptación y entrega se reprograman si hace falta y se registra el desvío. No se afirma una evaluación pendiente como realizada. |
+| R2  | Oasis no puede la fecha por confirmar         | Fecha alternativa 21/12; la capacitación y la entrega se comprimen el 22 y la fecha por confirmar. Si tampoco, se declara en el informe.                                |
+| R3  | WebKit falla en WSL                           | Se ejecuta en la CI (Ubuntu) y se documenta; local con Chromium y Firefox.                                                                                              |
+| R4  | `style-src 'self'` rompe estilos en línea     | Se mide; excepción `'unsafe-inline'` solo para estilos, documentada en el ASVS.                                                                                         |
+| R5  | Muchas incidencias en la aceptación           | Se corrigen las bloqueantes con su prueba; cualquier trabajo adicional requiere reestimar o decidir alcance con el Product Owner porque no hay holgura en el sprint.    |
+| R6  | El commit 1 no llega a la fecha por confirmar | Se prioriza HU-50 y HT-08; HU-31 sale en un `v1.1.1` el 21/12 con las correcciones.                                                                                     |
+| R7  | ZAP encuentra alertas altas o medias          | Se corrigen antes de la sesión con un `v1.1.1` (T18); si no caben, se documenta la excepción con su riesgo en el ASVS.                                                  |
 
 ## 13. Trazabilidad criterio → evidencia
 
@@ -592,6 +602,9 @@ Sin push. Mensaje final: resumen de la verificación, acciones del autor, títul
 | HT-09.2 datos reales                                            | conteos de la importación (T19), sin datos personales                              |
 | HT-09.3 acta                                                    | `docs/evaluacion/acta-aceptacion-2026-12-18.md` (commit 3)                         |
 | HT-09.4 incidencias                                             | `docs/evaluacion/incidencias-aceptacion.md`; correcciones con su prueba (commit 2) |
+| HU-52.1–HU-52.4                                                 | specs de política de contraseñas, TOTP, recuperación y avisos                      |
+| HU-62.1–HU-62.3                                                 | specs de último ingreso y listas de usuarios y clientes                            |
+| HU-68.1–HU-68.4                                                 | specs de renovación, numeración y enlace recíproco                                 |
 | HT-11.1 manual por rol                                          | `docs/manuales/manual-{administrador,operador,cliente}.md`                         |
 | HT-11.2 manual técnico                                          | `docs/manuales/manual-tecnico.md`                                                  |
 | HT-11.3 capacitación                                            | `docs/evaluacion/capacitacion-2026-12-22.md`                                       |
@@ -606,31 +619,13 @@ Sin push. Mensaje final: resumen de la verificación, acciones del autor, títul
 | HT-09     |     12 |
 | HT-08     |      9 |
 | HT-11     |     10 |
-| **Total** | **43** |
+| HU-52     |      5 |
+| HU-62     |      2 |
+| HU-68     |      6 |
+| **Total** | **56** |
 
 ## 15. Prompt de arranque
 
-```text
-Eres la sesión principal del Sprint S8 del SRPP, el último del proyecto. Ejecuta
-docs/sprints/sprint-s8-plan.md de principio a fin con subagent-driven-development, siguiendo sus
-reglas (sección 0) y sus decisiones (sección 2), que no se reabren. El calendario manda: commit 1 el
-16/12, despliegue y datos reales el 17/12, aceptación el 18/12, capacitación el 22/12 y entrega el
-23/12.
-
-1. Lee AGENTS.md, CLAUDE.md, apps/api/src/modules/README.md y el plan completo. Invoca
-   subagent-driven-development y ponytail. Abre el ledger en .superpowers/sdd/sprint-s8-plan/.
-2. Fase 0 (T0): pendientes del S7, rama, dependencias, datos de la sesión y línea base.
-3. Fase 1: en un mismo mensaje, @contrato-shared con T1–T2 y @documentacion con T3. Cierra la fase.
-4. Fase 2: en un mismo mensaje, @backend-api con T4–T8 e @infra con T9. Cierra la fase.
-5. Fase 3: @frontend-spa con T10–T11, con el resumen de la API. Cierra la fase.
-6. Fase 4: @verificador con T12; @revisor con T13; T14 DoD; T15 capturas y DETENTE en el punto de
-   control; con mi «aprobado», @documentacion con T16 y tú T17 (commit 1). Pídeme el push y la
-   etiqueta v1.1.0.
-7. Fase 5: T18 conmigo en el servidor (tú propones, yo ejecuto); T19 y T20 los conduzco yo con Oasis.
-8. Fase 6: @documentacion con T21 desde mis notas; T22 correcciones y commit 2 si hace falta;
-   @documentacion con T23 y T25; T24 la conduzco yo; T26 conmigo; T27 con el commit 3 solo de
-   documentación.
-
-Ninguna credencial ni dato personal de los clientes de Oasis pasa por ti. Commits sin atribuciones y
-sin push.
-```
+**Pendiente de actualización operativa.** Debe incorporar las ocho historias y las fechas efectivas
+antes de ejecutarse; los totales y la asignación documental ya están en la sección 14 y en el backlog
+v2.0.

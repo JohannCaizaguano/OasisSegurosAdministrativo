@@ -237,7 +237,7 @@ referencia visual y de comportamiento; si discrepa con DESIGN.md, gana DESIGN.md
 - Listado de pagos con filtro por cliente y orden "por validar primero" (HU-20, S5).
 - Saldo visible en la póliza y en el portal (HU-15, S6): en S4 el saldo solo se calcula para RN-02.
 - Anulación con motivo (HU-27, S6): no se toca `AnularReciboUseCase`.
-- Mesa de validación con documento a la izquierda (HU-17 y HU-50, S7): en S4 se valida desde la fila.
+- Mesa de validación con documento a la izquierda (HU-50, S8): en S4 se valida desde la fila.
 - Contadores del límite de tasa en Redis (HT-08, S8).
 - Ejecutar en Amoy la transferencia del administrador (acción del autor, sección 15).
 

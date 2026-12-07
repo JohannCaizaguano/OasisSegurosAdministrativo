@@ -19,7 +19,8 @@ flowchart TB
     end
     chain["Polygon Amoy<br/>RegistroRecibos"]
   end
-  payphone["PayPhone<br/>[pasarela de pagos]"]
+  correo["Servicio de correo SMTP<br/>[Brevo en producción]"]
+  b2["Backblaze B2<br/>[respaldos cifrados]"]
 
   spa -- "HTTPS /api/*" --> api
   spa -- "/ (SPA)" --> spa
@@ -30,8 +31,8 @@ flowchart TB
   worker -- "SQL" --> pg
   worker -- "viem: registra/anula (firma custodial)" --> chain
   api -- "eth_call de solo lectura" --> chain
-  api -- "HTTPS: confirma transacciones (token)" --> payphone
-  spa -- "Cajita de Pagos (JS)" --> payphone
+  worker -- "SMTP con TLS: avisos" --> correo
+  vps -- "restic: respaldos" --> b2
   migrate -- "migraciones" --> pg
 ```
 
@@ -56,5 +57,6 @@ flowchart TB
   `nonceManager` y concurrencia 1 evitan colisiones de nonce.
 - **api → cadena**: solo `eth_call` (lectura) para la verificación de recibos, que exige sesión
   (ADR-015).
-- **api → PayPhone**: confirma cada transacción de pago en línea con el token de la tienda; el
-  SRPP no recibe datos de tarjeta (ADR-014).
+- **worker → correo SMTP**: envía los avisos de cuenta y de pago desde la cola `notificaciones`
+  (ADR-023).
+- **VPS → Backblaze B2**: los respaldos cifrados con restic salen del servidor (ADR-026).

@@ -77,7 +77,7 @@ Fuente: inventario de `docs/diseno/README.md` (secciones 1 a 4). Cada fila va a 
 lateral. Si el autor las cambia en D0, se anota aquí.
 
 **Fuera de alcance:** cualquier pantalla que el prototipo muestre y el backlog no pida (exportar listas
-a CSV distintas de HU-21, selector de idioma, etc.); se anotan como deuda en el informe.
+a CSV, selector de idioma, etc.); se anotan como deuda en el informe.
 
 ## 2. Relación con el plan funcional de S6
 
@@ -172,16 +172,10 @@ Con cualquier opción, T16–T20 de [sprint-s6-plan.md](sprint-s6-plan.md) deben
 Solo si el autor lo autoriza en D0 y la historia está en el backlog. Cada ruta lleva `@Roles`, y las
 mutaciones `@Auditar`.
 
-| Brecha                              | Historia o destino                                                | Decisión por defecto                                                   |
-| ----------------------------------- | ----------------------------------------------------------------- | ---------------------------------------------------------------------- |
-| Búsqueda global                     | HU-09 solo clientes (S3); la búsqueda sin tildes llega en S6 (D8) | Buscar con las listas existentes (`q`); pólizas y recibos sin historia |
-| Avisos de la campana                | Se derivan de conteos existentes                                  | Sin ruta nueva                                                         |
-| Dirección del cliente               | Sin historia                                                      | Diferir                                                                |
-| Cargo del usuario                   | Sin historia                                                      | Diferir                                                                |
-| Sesiones abiertas                   | HU-52 (S8) y ADR-016                                              | Diferir a S8                                                           |
-| Estado de servicios y tareas a mano | Sin historia; HU-37 (S4) ya corre solo y HU-40 (S9) es el aviso   | Diferir                                                                |
-| Recordatorios de cuota              | HU-40 (S9)                                                        | Diferir a S9                                                           |
-| Exportar listas                     | HU-21 (S8) solo pagos                                             | Diferir                                                                |
+| Brecha               | Historia o destino               | Decisión por defecto |
+| -------------------- | -------------------------------- | -------------------- |
+| Avisos de la campana | Se derivan de conteos existentes | Sin ruta nueva       |
+| Sesiones abiertas    | HU-52 (S8) y ADR-016             | Diferir a S8         |
 
 ### D6. Evidencia, documentación y cierre (`verificador`, `revisor`, `documentacion`, sesión principal)
 
