@@ -1,4 +1,4 @@
-import type { TipoIdentificacion } from '@oasis/shared';
+import type { NotaCliente, TipoIdentificacion } from '@oasis/shared';
 
 import type { Cliente } from '../../domain/cliente';
 
@@ -26,9 +26,18 @@ export interface DatosCrearCliente {
   razonSocial?: string;
   email: string;
   telefono?: string;
+  direccion?: string | null;
+  contactoAlterno?: string | null;
+  representanteLegal?: string | null;
 }
 
 export type DatosActualizarCliente = Partial<DatosCrearCliente> & { activo?: boolean };
+
+export interface DatosCrearNotaCliente {
+  clienteId: string;
+  creadoPorId: string;
+  contenido: string;
+}
 
 export interface ClientesRepositoryPort {
   crear(datos: DatosCrearCliente): Promise<Cliente>;
@@ -36,4 +45,6 @@ export interface ClientesRepositoryPort {
   buscarPorId(id: string): Promise<Cliente | null>;
   actualizar(id: string, datos: DatosActualizarCliente): Promise<Cliente>;
   existeIdentificacion(identificacion: string, exceptoId?: string): Promise<boolean>;
+  listarNotas(clienteId: string): Promise<NotaCliente[]>;
+  crearNota(datos: DatosCrearNotaCliente): Promise<NotaCliente>;
 }

@@ -23,6 +23,7 @@ function crearDependencias(usuario: UsuarioCredenciales | null, passwordValida =
     buscarPorEmail: jest.fn().mockResolvedValue(usuario),
     buscarPorId: jest.fn().mockResolvedValue(usuario),
     actualizarPasswordHash: jest.fn(),
+    actualizarPerfil: jest.fn(),
   };
   const hasher: HasherPort = {
     hashear: jest.fn(),
@@ -45,6 +46,8 @@ function crearDependencias(usuario: UsuarioCredenciales | null, passwordValida =
     cerrar: jest.fn(),
     cerrarDemas: jest.fn(),
     cerrarTodas: jest.fn(),
+    listar: jest.fn(),
+    existe: jest.fn(),
   };
   return { usuarios, hasher, emisor, almacen, familia };
 }

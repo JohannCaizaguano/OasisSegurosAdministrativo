@@ -1,4 +1,4 @@
-import type { ActualizarUsuarioInput, CrearUsuarioInput } from '@oasis/shared';
+import type { ActualizarUsuarioInput, CorregirCorreoInput, CrearUsuarioInput } from '@oasis/shared';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
 
@@ -17,6 +17,19 @@ export function useCuentasCliente(filtros: FiltrosCuentasCliente, habilitada = t
     queryFn: () => usuariosApi.listarCuentasCliente(filtros),
     enabled: habilitada,
     placeholderData: (anterior) => anterior,
+  });
+}
+
+export function useCorregirCorreoCliente() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, datos }: { id: string; datos: CorregirCorreoInput }) =>
+      usuariosApi.corregirCorreoCliente(id, datos),
+    onSuccess: () => {
+      toast.success('Correo actualizado; se cerraron sus sesiones');
+      void queryClient.invalidateQueries({ queryKey: ['usuarios', 'clientes'] });
+      void queryClient.invalidateQueries({ queryKey: ['clientes'] });
+    },
   });
 }
 

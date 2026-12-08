@@ -1,12 +1,15 @@
 import type { MetodoPago } from '@oasis/shared';
+import { normalizarBusqueda } from '@oasis/shared';
 import { Injectable } from '@nestjs/common';
 
+import { Prisma } from '../../../../generated/prisma/client';
 import { PrismaService } from '../../../../infrastructure/prisma/prisma.service';
 import type {
   ClienteDeSolicitud,
   DatosEliminacionTitular,
   DatosResolverSolicitud,
   ExportacionTitular,
+  FiltrosSolicitudes,
   ResultadoEliminacion,
   SolicitudesTitularRepositoryPort,
 } from '../../application/ports/solicitudes-titular.repository.port';
@@ -53,6 +56,7 @@ type FilaSolicitud = {
   venceEn: Date;
   resueltaEn: Date | null;
   resueltaPorId: string | null;
+  detalleCliente: string | null;
   nota: string | null;
   cliente: { nombres: string | null; apellidos: string | null; razonSocial: string | null };
 };
@@ -74,6 +78,7 @@ function mapear(fila: FilaSolicitud): SolicitudTitular {
     venceEn: fila.venceEn.toISOString(),
     resueltaEn: fila.resueltaEn === null ? null : fila.resueltaEn.toISOString(),
     resueltaPorId: fila.resueltaPorId,
+    detalleCliente: fila.detalleCliente,
     nota: fila.nota,
   });
 }
@@ -91,18 +96,45 @@ export class PrismaSolicitudesTitularRepository implements SolicitudesTitularRep
         estado: solicitud.estado,
         recibidaEn: new Date(solicitud.recibidaEn),
         venceEn: new Date(solicitud.venceEn),
+        detalleCliente: solicitud.detalleCliente,
+        nota: solicitud.nota,
       },
       include: INCLUIR_CLIENTE,
     });
     return mapear(fila);
   }
 
-  async listar(): Promise<SolicitudTitular[]> {
-    const filas = await this.prisma.solicitudTitular.findMany({
-      include: INCLUIR_CLIENTE,
-      orderBy: { venceEn: 'asc' },
-    });
-    return filas.map((fila) => mapear(fila));
+  async listar(filtros: FiltrosSolicitudes): Promise<{ items: SolicitudTitular[]; total: number }> {
+    const palabras = normalizarBusqueda(filtros.q).split(' ').filter(Boolean);
+    const q = filtros.q?.trim();
+    const where: Prisma.SolicitudTitularWhereInput = {
+      clienteId: filtros.clienteId,
+      tipo: filtros.tipo,
+      estado: filtros.estado,
+      ...(palabras.length > 0
+        ? {
+            OR: [
+              // `busqueda` ya está en minúsculas y sin diacríticos; cada palabra debe aparecer.
+              {
+                AND: palabras.map((palabra) => ({ cliente: { busqueda: { contains: palabra } } })),
+              },
+              ...(q ? [{ nota: { contains: q, mode: 'insensitive' as const } }] : []),
+            ],
+          }
+        : {}),
+    };
+
+    const [filas, total] = await this.prisma.$transaction([
+      this.prisma.solicitudTitular.findMany({
+        where,
+        include: INCLUIR_CLIENTE,
+        orderBy: [{ venceEn: 'asc' }, { id: 'asc' }],
+        skip: (filtros.pagina - 1) * filtros.porPagina,
+        take: filtros.porPagina,
+      }),
+      this.prisma.solicitudTitular.count({ where }),
+    ]);
+    return { items: filas.map((fila) => mapear(fila)), total };
   }
 
   async buscarPorId(id: string): Promise<SolicitudTitular | null> {
@@ -158,25 +190,40 @@ export class PrismaSolicitudesTitularRepository implements SolicitudesTitularRep
       if (count === 0) {
         throw solicitudYaResuelta();
       }
-      const fila = await tx.solicitudTitular.findUniqueOrThrow({
+      const { clienteId } = await tx.solicitudTitular.findUniqueOrThrow({
         where: { id: datos.solicitudId },
-        include: INCLUIR_CLIENTE,
+        select: { clienteId: true },
       });
 
-      await tx.cliente.update({ where: { id: fila.clienteId }, data: datos.cliente });
+      await tx.cliente.update({ where: { id: clienteId }, data: datos.cliente });
+      await tx.notaCliente.updateMany({
+        where: { clienteId },
+        data: { contenido: '[Nota anonimizada]' },
+      });
+      // LOPDP: el texto que escribió el cliente tampoco puede sobrevivir a la eliminación.
+      await tx.solicitudTitular.updateMany({
+        where: { clienteId },
+        data: { detalleCliente: '[Detalle anonimizado]' },
+      });
       // Sin sal ni payload el hash de la cadena ya no se puede recalcular desde la base.
       await tx.recibo.updateMany({
-        where: { pago: { poliza: { clienteId: fila.clienteId } } },
+        where: { pago: { poliza: { clienteId } } },
         data: { sal: '', payloadCanonico: '', anonimizadoEn: datos.resueltaEn },
       });
 
       const usuario = await tx.usuario.findUnique({
-        where: { clienteId: fila.clienteId },
+        where: { clienteId },
         select: { id: true },
       });
       if (usuario) {
         await tx.usuario.update({ where: { id: usuario.id }, data: datos.usuario });
       }
+
+      // La respuesta se lee ya anonimizada: el 200 no puede devolver lo que se acaba de borrar.
+      const fila = await tx.solicitudTitular.findUniqueOrThrow({
+        where: { id: datos.solicitudId },
+        include: INCLUIR_CLIENTE,
+      });
 
       return { solicitud: mapear(fila), usuarioId: usuario?.id ?? null };
     });

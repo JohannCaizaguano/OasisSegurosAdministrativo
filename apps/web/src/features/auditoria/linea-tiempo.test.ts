@@ -57,6 +57,7 @@ describe('presentacionAccion', () => {
   it('traduce la acción y le da un tono', () => {
     expect(presentacionAccion('RECHAZAR')).toMatchObject({ texto: 'Rechazo', tono: 'error' });
     expect(presentacionAccion('VALIDAR')).toMatchObject({ texto: 'Validación', tono: 'exito' });
+    expect(presentacionAccion('EJECUTAR')).toMatchObject({ texto: 'Ejecución', tono: 'proceso' });
   });
 
   it('una acción desconocida se muestra tal cual, en tono neutro', () => {

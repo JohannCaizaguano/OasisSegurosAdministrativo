@@ -1,5 +1,6 @@
 import type { Rol } from '@oasis/shared';
 import {
+  BarChart3,
   CalendarClock,
   ClipboardList,
   Cog,
@@ -43,6 +44,7 @@ const EN_HOJA: Destino[] = [
   { a: '/clientes', texto: 'Clientes', icono: Users },
   { a: '/recibos', texto: 'Recibos', icono: Receipt },
   { a: '/solicitudes-titular', texto: 'Solicitudes', icono: ClipboardList },
+  { a: '/reportes', texto: 'Reportes', icono: BarChart3 },
 ];
 const ADMIN: Destino = { a: '/admin', texto: 'Admin.', icono: Cog };
 

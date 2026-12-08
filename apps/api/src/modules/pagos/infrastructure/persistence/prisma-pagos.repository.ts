@@ -1,7 +1,16 @@
-import type { EstadoCuota, EstadoPoliza, MetodoPago } from '@oasis/shared';
+import type {
+  ActualizarMetodoPagoInput,
+  ActualizarPagoInput,
+  CrearMetodoPagoInput,
+  EstadoCuota,
+  EstadoPoliza,
+  MetodoPago,
+  MetodoPagoDetalle,
+} from '@oasis/shared';
 import { aCentavos, aMonto, aplicarPagoACuotas, fechaEnGuayaquil } from '@oasis/shared';
 import { Injectable } from '@nestjs/common';
 
+import { esConflictoUnico } from '../../../../infrastructure/prisma/errores-prisma';
 import { ConflictoError, ReglaNegocioError } from '../../../../shared-kernel/domain-error';
 import { PrismaService } from '../../../../infrastructure/prisma/prisma.service';
 import type { Prisma } from '../../../../generated/prisma/client';
@@ -35,6 +44,9 @@ interface FilaPago {
   metodoPagoId: string;
   metodoPago: { codigo: string };
   referencia: string | null;
+  comprobanteRuta?: string | null;
+  comprobanteNombre?: string | null;
+  comprobanteMime?: string | null;
   estado: 'REGISTRADO' | 'VALIDADO' | 'RECHAZADO' | 'ANULADO';
   registradoPorId: string | null;
   validadoPorId: string | null;
@@ -88,6 +100,16 @@ export class PrismaPagosRepository implements PagosRepositoryPort {
           metodoPagoId: datos.metodoPagoId,
           registradoPorId: datos.registradoPorId,
           referencia: datos.referencia,
+          ...(datos.nota !== undefined ? { nota: datos.nota } : {}),
+          ...(datos.comprobanteRuta !== undefined
+            ? { comprobanteRuta: datos.comprobanteRuta }
+            : {}),
+          ...(datos.comprobanteNombre !== undefined
+            ? { comprobanteNombre: datos.comprobanteNombre }
+            : {}),
+          ...(datos.comprobanteMime !== undefined
+            ? { comprobanteMime: datos.comprobanteMime }
+            : {}),
         },
         include: INCLUIR_PAGO,
       });
@@ -101,6 +123,36 @@ export class PrismaPagosRepository implements PagosRepositoryPort {
       }
       if ((error as { code?: string }).code === 'P2003') {
         throw new ConflictoError('La póliza indicada no existe');
+      }
+      throw error;
+    }
+  }
+
+  async actualizar(id: string, datos: ActualizarPagoInput): Promise<Pago> {
+    try {
+      const fila = await this.prisma.pago.update({
+        where: { id },
+        data: {
+          ...(datos.monto !== undefined ? { monto: datos.monto } : {}),
+          ...(datos.fechaPago !== undefined
+            ? { fechaPago: new Date(`${datos.fechaPago}T00:00:00.000Z`) }
+            : {}),
+          ...(datos.metodoPagoId !== undefined ? { metodoPagoId: datos.metodoPagoId } : {}),
+          ...(datos.referencia !== undefined ? { referencia: datos.referencia } : {}),
+          ...(datos.nota !== undefined ? { nota: datos.nota } : {}),
+        },
+        include: INCLUIR_PAGO,
+      });
+      return this.mapearPago(fila);
+    } catch (error) {
+      if (esConflictoUnico(error)) {
+        throw new ConflictoError('La referencia ya está registrada en esta póliza', {
+          campo: 'referencia',
+          motivo: 'REFERENCIA_DUPLICADA',
+        });
+      }
+      if ((error as { code?: string }).code === 'P2003') {
+        throw new ConflictoError('El método de pago indicado no existe');
       }
       throw error;
     }
@@ -136,9 +188,19 @@ export class PrismaPagosRepository implements PagosRepositoryPort {
     return { items: filas.map((fila) => this.mapearPago(fila)), total };
   }
 
-  async buscarPorId(id: string): Promise<Pago | null> {
-    const fila = await this.prisma.pago.findUnique({ where: { id }, include: INCLUIR_PAGO });
+  async buscarPorId(id: string, clienteId?: string): Promise<Pago | null> {
+    const fila = await (clienteId
+      ? this.prisma.pago.findFirst({ where: { id, poliza: { clienteId } }, include: INCLUIR_PAGO })
+      : this.prisma.pago.findUnique({ where: { id }, include: INCLUIR_PAGO }));
     return fila ? this.mapearPago(fila) : null;
+  }
+
+  async polizaPerteneceACliente(polizaId: string, clienteId: string): Promise<boolean> {
+    const fila = await this.prisma.poliza.findFirst({
+      where: { id: polizaId, clienteId },
+      select: { id: true },
+    });
+    return fila !== null;
   }
 
   /** D19: con `clienteId` el pago ajeno entra en el `where` y no se encuentra. */
@@ -314,6 +376,101 @@ export class PrismaPagosRepository implements PagosRepositoryPort {
     return this.mapearPago(fila);
   }
 
+  async listarMetodosPago(incluirInactivos: boolean): Promise<MetodoPagoDetalle[]> {
+    const filas = await this.prisma.metodoPago.findMany({
+      where: incluirInactivos ? {} : { activo: true },
+      include: { _count: { select: { pagos: true } } },
+      orderBy: { nombre: 'asc' },
+    });
+    return filas.map((fila) => this.mapearMetodoPagoDetalle(fila));
+  }
+
+  async buscarMetodoPagoPorId(id: string): Promise<MetodoPagoDetalle | null> {
+    const fila = await this.prisma.metodoPago.findUnique({
+      where: { id },
+      include: { _count: { select: { pagos: true } } },
+    });
+    return fila ? this.mapearMetodoPagoDetalle(fila) : null;
+  }
+
+  async buscarMetodoPagoPorCodigoONombre(
+    codigo?: string,
+    nombre?: string,
+    exceptoId?: string,
+  ): Promise<MetodoPagoDetalle | null> {
+    const condiciones: Prisma.MetodoPagoWhereInput[] = [];
+    if (codigo) condiciones.push({ codigo });
+    if (nombre) condiciones.push({ nombre });
+    if (condiciones.length === 0) return null;
+    const fila = await this.prisma.metodoPago.findFirst({
+      where: {
+        OR: condiciones,
+        ...(exceptoId ? { id: { not: exceptoId } } : {}),
+      },
+      include: { _count: { select: { pagos: true } } },
+    });
+    return fila ? this.mapearMetodoPagoDetalle(fila) : null;
+  }
+
+  async crearMetodoPago(datos: CrearMetodoPagoInput): Promise<MetodoPagoDetalle> {
+    try {
+      const fila = await this.prisma.metodoPago.create({
+        data: datos,
+        include: { _count: { select: { pagos: true } } },
+      });
+      return this.mapearMetodoPagoDetalle(fila);
+    } catch (error: unknown) {
+      if (esConflictoUnico(error)) {
+        throw new ConflictoError('Ya existe un método de pago con ese código o nombre', {
+          motivo: 'METODO_PAGO_DUPLICADO',
+        });
+      }
+      throw error;
+    }
+  }
+
+  async actualizarMetodoPago(
+    id: string,
+    datos: ActualizarMetodoPagoInput,
+  ): Promise<MetodoPagoDetalle> {
+    try {
+      const fila = await this.prisma.metodoPago.update({
+        where: { id },
+        data: datos,
+        include: { _count: { select: { pagos: true } } },
+      });
+      return this.mapearMetodoPagoDetalle(fila);
+    } catch (error: unknown) {
+      if (esConflictoUnico(error)) {
+        throw new ConflictoError('Ya existe un método de pago con ese nombre', {
+          campo: 'nombre',
+          motivo: 'NOMBRE_DUPLICADO',
+        });
+      }
+      throw error;
+    }
+  }
+
+  private mapearMetodoPagoDetalle(fila: {
+    id: string;
+    codigo: string;
+    nombre: string;
+    activo: boolean;
+    createdAt: Date;
+    updatedAt: Date;
+    _count: { pagos: number };
+  }): MetodoPagoDetalle {
+    return {
+      id: fila.id,
+      codigo: fila.codigo,
+      nombre: fila.nombre,
+      activo: fila.activo,
+      enUso: fila._count.pagos > 0,
+      createdAt: fila.createdAt.toISOString(),
+      updatedAt: fila.updatedAt.toISOString(),
+    };
+  }
+
   private mapearPago(fila: FilaPago): Pago {
     return Pago.reconstituir({
       id: fila.id,
@@ -334,6 +491,9 @@ export class PrismaPagosRepository implements PagosRepositoryPort {
       rechazadoEn: fila.rechazadoEn === null ? null : fila.rechazadoEn.toISOString(),
       motivoRechazo: fila.motivoRechazo,
       nota: fila.nota,
+      comprobanteRuta: fila.comprobanteRuta ?? null,
+      comprobanteNombre: fila.comprobanteNombre ?? null,
+      comprobanteMime: fila.comprobanteMime ?? null,
       createdAt: fila.createdAt.toISOString(),
       updatedAt: fila.updatedAt.toISOString(),
       recibo: fila.recibo,

@@ -21,7 +21,14 @@ import { useAuthStore } from '@/lib/auth-store';
 import { clientesApi } from '../api';
 import { ClienteDetallePage } from './ClienteDetallePage';
 
-vi.mock('../api', () => ({ clientesApi: { obtener: vi.fn(), crearCuenta: vi.fn() } }));
+vi.mock('../api', () => ({
+  clientesApi: {
+    obtener: vi.fn(),
+    crearCuenta: vi.fn(),
+    listarNotas: vi.fn(),
+    crearNota: vi.fn(),
+  },
+}));
 vi.mock('@/features/polizas/api', () => ({ polizasApi: { listar: vi.fn() } }));
 vi.mock('@/features/pagos/api', () => ({ pagosApi: { listar: vi.fn(), obtener: vi.fn() } }));
 vi.mock('@/features/recibos/api', () => ({ recibosApi: { listar: vi.fn() } }));
@@ -128,6 +135,7 @@ function montar(rol: Rol = 'ADMIN') {
 
 beforeEach(() => {
   vi.mocked(clientesApi.obtener).mockResolvedValue({ ...CLIENTE, cuenta: null });
+  vi.mocked(clientesApi.listarNotas).mockResolvedValue([]);
   vi.mocked(usuariosApi.listarCuentasCliente).mockResolvedValue({
     data: [],
     meta: { page: 1, pageSize: 5, total: 0, totalPages: 0 },
@@ -140,7 +148,10 @@ beforeEach(() => {
     recibo: null,
   });
   vi.mocked(recibosApi.listar).mockResolvedValue({ data: [RECIBO], meta: meta(1) });
-  vi.mocked(titularesApi.listar).mockResolvedValue({ data: [] });
+  vi.mocked(titularesApi.listar).mockResolvedValue({
+    data: [],
+    meta: { page: 1, pageSize: 20, total: 0, totalPages: 0 },
+  });
 });
 
 afterEach(() => {
@@ -245,6 +256,7 @@ describe('ClienteDetallePage', () => {
       estado: 'PENDIENTE',
       resueltaEn: null,
       resueltaPorId: null,
+      detalleCliente: null,
       nota: null,
       porVencer: false,
     };
@@ -370,5 +382,57 @@ describe('ClienteDetallePage', () => {
 
     expect(await screen.findByText('Rapida.Temp1')).toBeInTheDocument();
     expect(usuariosApi.restablecerContrasenaCliente).toHaveBeenCalledWith(cuentaId);
+  });
+
+  it('muestra dirección, contacto alterno y representante legal en Contacto solo cuando existen (HU-54 y HU-82)', async () => {
+    vi.mocked(clientesApi.obtener).mockResolvedValue({
+      ...CLIENTE,
+      direccion: 'Av. 6 de Diciembre y Portugal',
+      contactoAlterno: 'Pedro Mora 0981112222',
+      representanteLegal: 'Elena Ruiz',
+      cuenta: null,
+    });
+    montar();
+
+    expect(await screen.findByText('Av. 6 de Diciembre y Portugal')).toBeInTheDocument();
+    expect(screen.getByText('Pedro Mora 0981112222')).toBeInTheDocument();
+    expect(screen.getByText('Elena Ruiz')).toBeInTheDocument();
+  });
+
+  it('lista y permite agregar notas de gestión del cliente (HU-82)', async () => {
+    vi.mocked(clientesApi.listarNotas).mockResolvedValue([
+      {
+        id: 'dddddddd-dddd-4ddd-8ddd-dddddddddddd',
+        clienteId: CLIENTE.id,
+        autorId: '11111111-1111-1111-1111-111111111111',
+        autorNombre: 'Ada Admin',
+        contenido: 'Prefiere contacto por la mañana.',
+        creadoEn: '2026-12-07T10:30:00.000Z',
+      },
+    ]);
+    vi.mocked(clientesApi.crearNota).mockResolvedValue({
+      id: 'eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee',
+      clienteId: CLIENTE.id,
+      autorId: '11111111-1111-1111-1111-111111111111',
+      autorNombre: 'Ada Admin',
+      contenido: 'Se confirmó renovación para enero.',
+      creadoEn: '2026-12-07T11:00:00.000Z',
+    });
+    montar();
+
+    expect(await screen.findByText('Notas de gestión')).toBeInTheDocument();
+    expect(await screen.findByText('Prefiere contacto por la mañana.')).toBeInTheDocument();
+    expect(screen.getByText('Ada Admin')).toBeInTheDocument();
+
+    fireEvent.change(screen.getByLabelText('Nueva nota'), {
+      target: { value: 'Se confirmó renovación para enero.' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Agregar nota' }));
+
+    await waitFor(() =>
+      expect(clientesApi.crearNota).toHaveBeenCalledWith(CLIENTE.id, {
+        contenido: 'Se confirmó renovación para enero.',
+      }),
+    );
   });
 });

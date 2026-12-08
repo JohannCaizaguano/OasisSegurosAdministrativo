@@ -61,6 +61,39 @@ describe('PrismaRecibosRepository.listar (HU-10)', () => {
       expect.objectContaining({ where: { estado: undefined } }),
     );
   });
+
+  it('varios estados se aplican como `estado IN (...)` junto con los demás filtros (I-4)', async () => {
+    const findMany = jest.fn().mockReturnValue([]);
+    const prisma = {
+      recibo: { findMany, count: jest.fn().mockReturnValue(0) },
+      $transaction: jest.fn((consultas: unknown[]) => Promise.all(consultas)),
+    };
+    const repo = new PrismaRecibosRepository(prisma as unknown as PrismaService);
+
+    await repo.listar({
+      estados: ['ENVIADO', 'PENDIENTE_ANCLAJE'],
+      clienteId: 'c1',
+      q: 'POL-1',
+      pagina: 1,
+      porPagina: 20,
+    });
+
+    const where = {
+      estado: { in: ['ENVIADO', 'PENDIENTE_ANCLAJE'] },
+      pago: { poliza: { clienteId: 'c1' } },
+      OR: [
+        { codigo: { contains: 'POL-1', mode: 'insensitive' } },
+        { pago: { poliza: { numero: { contains: 'POL-1', mode: 'insensitive' } } } },
+        {
+          pago: {
+            poliza: { cliente: { busqueda: { contains: 'pol-1', mode: 'insensitive' } } },
+          },
+        },
+      ],
+    };
+    expect(findMany).toHaveBeenCalledWith(expect.objectContaining({ where }));
+    expect(prisma.recibo.count).toHaveBeenCalledWith({ where });
+  });
 });
 
 describe('PrismaRecibosRepository.buscarImprimible (HU-25)', () => {

@@ -70,6 +70,31 @@ describe('mapearYValidar (HU-34, D9)', () => {
     });
   });
 
+  it('acepta la columna opcional direccion en importación de CLIENTES (HU-54)', () => {
+    const resultado = mapearYValidar(
+      hoja(
+        [...ENCABEZADOS_CLIENTES, 'Dirección'],
+        [
+          [
+            'CEDULA',
+            '1710034065',
+            'Ana',
+            'Pérez',
+            '',
+            'ana@example.com',
+            '0991234567',
+            'Av. República 100',
+          ],
+        ],
+      ),
+      'CLIENTES',
+    );
+
+    if (resultado.tipo !== 'CLIENTES') throw new Error('tipo inesperado');
+    expect(resultado.errores).toEqual([]);
+    expect(resultado.filas[0]?.datos.direccion).toBe('Av. República 100');
+  });
+
   it('normaliza fechas dd/mm/aaaa, series de Excel como texto y montos con separador de miles', () => {
     const resultado = mapearYValidar(
       hoja(ENCABEZADOS_POLIZAS, [

@@ -19,22 +19,24 @@ function Dato({
   titulo,
   valor,
   pie,
+  enlace,
   tono,
 }: {
   Icono: LucideIcon;
   titulo: string;
   valor: number;
   pie: string;
+  /** HU-59: cada cifra abre la lista de recibos en ese paso de su línea de tiempo. */
+  enlace: string;
   tono: string;
 }) {
   const mostrado = useCifraAnimada(valor) ?? valor;
 
   return (
     <li>
-      {/* ponytail: Recibos filtra por estado en su propio estado, no en la URL; cada dato abre la lista entera hasta que lo admita. */}
       <Link
         viewTransition
-        to="/recibos"
+        to={enlace}
         className="group fila-interactiva grid h-full content-start gap-2 rounded-md p-2 active:scale-[.99] riel:p-3"
       >
         <span className="flex items-start justify-between">
@@ -75,6 +77,7 @@ export function RecibosAnclaje({ recibos }: { recibos: IndicadoresPersonal['reci
           titulo="Verificables"
           valor={recibos.anclados}
           pie="Anclados en la cadena"
+          enlace="/recibos?estado=ANCLADO"
           tono="bg-estado-exito-fondo text-estado-exito"
         />
         <Dato
@@ -82,6 +85,7 @@ export function RecibosAnclaje({ recibos }: { recibos: IndicadoresPersonal['reci
           titulo="En proceso"
           valor={recibos.enProceso}
           pie="Esperando su anclaje"
+          enlace="/recibos?estados=ENVIADO,PENDIENTE_ANCLAJE"
           tono="bg-estado-proceso-fondo text-estado-proceso"
         />
         <Dato
@@ -89,9 +93,14 @@ export function RecibosAnclaje({ recibos }: { recibos: IndicadoresPersonal['reci
           titulo="Requieren atención"
           valor={recibos.fallidos}
           pie={fallaron ? 'El anclaje falló: revíselos' : 'Ninguno falló'}
+          enlace="/recibos?estado=FALLIDO"
           tono={fallaron ? 'bg-estado-error-fondo text-estado-error' : ''}
         />
       </ul>
+      <p className="text-caption text-muted-foreground">
+        El detalle de cada recibo muestra su línea de tiempo: creado → enviado → anclado, fallido o
+        anulado.
+      </p>
     </TarjetaPanel>
   );
 }

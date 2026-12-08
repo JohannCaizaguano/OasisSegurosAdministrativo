@@ -115,6 +115,10 @@ export class AppConfig {
     return this.config.get('DOMAIN', { infer: true });
   }
 
+  get archivosDir(): string {
+    return this.config.get('ARCHIVOS_DIR', { infer: true });
+  }
+
   get throttle(): ConfiguracionThrottle {
     return {
       global: this.config.get('THROTTLE_GLOBAL_LIMIT', { infer: true }),

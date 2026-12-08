@@ -1,0 +1,20 @@
+apiVersion: 1
+
+contactPoints:
+  - orgId: 1
+    name: alertas-seguridad-correo
+    receivers:
+      - uid: oasis-correo-seguridad
+        type: email
+        settings:
+          addresses: ${GF_ALERT_EMAILS}
+          singleEmail: false
+        disableResolveMessage: false
+
+policies:
+  - orgId: 1
+    receiver: alertas-seguridad-correo
+    group_by: ['alertname']
+    group_wait: 30s
+    group_interval: 5m
+    repeat_interval: 4h

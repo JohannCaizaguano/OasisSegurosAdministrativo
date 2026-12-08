@@ -1,4 +1,5 @@
 import type { PrismaService } from '../../../../infrastructure/prisma/prisma.service';
+import { SolicitudTitular } from '../../domain/solicitud-titular';
 import { PrismaSolicitudesTitularRepository } from './prisma-solicitudes-titular.repository';
 
 const CLIENTE = '22222222-2222-2222-2222-222222222222';
@@ -17,6 +18,7 @@ const FILA_SOLICITUD = {
   resueltaEn: AHORA,
   resueltaPorId: USUARIO,
   nota: 'Solicitud del titular',
+  detalleCliente: 'Quiero una copia de mis datos',
   cliente: { nombres: 'Titular', apellidos: 'anonimizado', razonSocial: null },
 };
 
@@ -33,6 +35,9 @@ const DATOS_ELIMINACION = {
     identificacion: 'ANON-9f8e7d6c',
     email: `anonimizado+${CLIENTE}@invalid.local`,
     telefono: null,
+    direccion: null,
+    contactoAlterno: null,
+    representanteLegal: null,
     busqueda: null,
     activo: false as const,
   },
@@ -43,17 +48,45 @@ const DATOS_ELIMINACION = {
   },
 };
 
+const FILA_ELIMINACION_ORIGINAL = {
+  ...FILA_SOLICITUD,
+  detalleCliente: 'Quiero una copia de mis datos',
+  nota: 'Nota previa del personal',
+  cliente: { nombres: 'Ana', apellidos: 'Pérez', razonSocial: null },
+};
+
+const FILA_ELIMINACION_ANONIMIZADA = {
+  ...FILA_SOLICITUD,
+  detalleCliente: '[Detalle anonimizado]',
+  nota: DATOS_ELIMINACION.nota,
+  cliente: { nombres: 'Titular', apellidos: 'anonimizado', razonSocial: null },
+};
+
 function crearPrisma(usuarioId: string | null = CUENTA) {
   const updateManySolicitud = jest.fn().mockResolvedValue({ count: 1 });
   const updateManyRecibo = jest.fn().mockResolvedValue({ count: 2 });
-  const updateCliente = jest.fn().mockResolvedValue({ id: CLIENTE });
+  const updateManyNota = jest.fn().mockResolvedValue({ count: 1 });
+  // Simula la transacción: tras anonimizar, la relectura devuelve la fila ya limpia.
+  let anonimizado = false;
+  const updateCliente = jest.fn(async () => {
+    anonimizado = true;
+    return { id: CLIENTE };
+  });
   const updateUsuario = jest.fn().mockResolvedValue({ id: usuarioId });
+  const findUniqueOrThrow = jest.fn(async (argumento: { select?: unknown }) =>
+    argumento.select
+      ? { clienteId: CLIENTE }
+      : anonimizado
+        ? FILA_ELIMINACION_ANONIMIZADA
+        : FILA_ELIMINACION_ORIGINAL,
+  );
   const tx = {
     solicitudTitular: {
       updateMany: updateManySolicitud,
-      findUniqueOrThrow: jest.fn().mockResolvedValue(FILA_SOLICITUD),
+      findUniqueOrThrow,
     },
     cliente: { update: updateCliente },
+    notaCliente: { updateMany: updateManyNota },
     recibo: { updateMany: updateManyRecibo },
     usuario: {
       findUnique: jest.fn().mockResolvedValue(usuarioId ? { id: usuarioId } : null),
@@ -70,15 +103,23 @@ function crearPrisma(usuarioId: string | null = CUENTA) {
     tx,
     updateManySolicitud,
     updateManyRecibo,
+    updateManyNota,
     updateCliente,
     updateUsuario,
+    findUniqueOrThrow,
   };
 }
 
 describe('PrismaSolicitudesTitularRepository (D13)', () => {
   it('resuelve la solicitud, anonimiza cliente y cuenta, y vacía la sal de los recibos en una transacción', async () => {
-    const { prisma, updateManySolicitud, updateManyRecibo, updateCliente, updateUsuario } =
-      crearPrisma();
+    const {
+      prisma,
+      updateManySolicitud,
+      updateManyRecibo,
+      updateManyNota,
+      updateCliente,
+      updateUsuario,
+    } = crearPrisma();
     const repo = new PrismaSolicitudesTitularRepository(prisma);
 
     const resultado = await repo.eliminarTitular(DATOS_ELIMINACION);
@@ -92,6 +133,10 @@ describe('PrismaSolicitudesTitularRepository (D13)', () => {
         nota: 'Solicitud del titular',
       },
     });
+    expect(updateManySolicitud).toHaveBeenCalledWith({
+      where: { clienteId: CLIENTE },
+      data: { detalleCliente: '[Detalle anonimizado]' },
+    });
     expect(updateCliente).toHaveBeenCalledWith({
       where: { id: CLIENTE },
       data: DATOS_ELIMINACION.cliente,
@@ -100,12 +145,47 @@ describe('PrismaSolicitudesTitularRepository (D13)', () => {
       where: { pago: { poliza: { clienteId: CLIENTE } } },
       data: { sal: '', payloadCanonico: '', anonimizadoEn: AHORA },
     });
+    expect(updateManyNota).toHaveBeenCalledWith({
+      where: { clienteId: CLIENTE },
+      data: { contenido: '[Nota anonimizada]' },
+    });
     expect(updateUsuario).toHaveBeenCalledWith({
       where: { id: CUENTA },
       data: DATOS_ELIMINACION.usuario,
     });
     expect(resultado.usuarioId).toBe(CUENTA);
     expect(resultado.solicitud.estado).toBe('RESUELTA');
+  });
+
+  it('la respuesta de la eliminación no expone el detalle ni los datos originales del titular (LOPDP)', async () => {
+    const { prisma } = crearPrisma();
+    const repo = new PrismaSolicitudesTitularRepository(prisma);
+
+    const resultado = await repo.eliminarTitular(DATOS_ELIMINACION);
+
+    expect(resultado.solicitud.detalleCliente).toBe('[Detalle anonimizado]');
+    expect(resultado.solicitud.nota).toBe(DATOS_ELIMINACION.nota);
+    expect(resultado.solicitud.clienteNombre).toBe('Titular anonimizado');
+    const respuesta = JSON.stringify(resultado);
+    expect(respuesta).not.toContain('copia de mis datos');
+    expect(respuesta).not.toContain('Nota previa del personal');
+    expect(respuesta).not.toContain('Ana Pérez');
+  });
+
+  it('al eliminar, el detalle del cliente no sobrevive en sus solicitudes (LOPDP, I-2)', async () => {
+    const { prisma, updateManySolicitud } = crearPrisma();
+    const repo = new PrismaSolicitudesTitularRepository(prisma);
+
+    await repo.eliminarTitular(DATOS_ELIMINACION);
+
+    const anonimizacion = updateManySolicitud.mock.calls
+      .map(
+        ([argumento]) =>
+          argumento as { where?: { clienteId?: string }; data?: Record<string, unknown> },
+      )
+      .find((argumento) => argumento.where?.clienteId === CLIENTE);
+    expect(anonimizacion?.data?.detalleCliente).toBe('[Detalle anonimizado]');
+    expect(anonimizacion?.data?.detalleCliente).not.toContain('copia de mis datos');
   });
 
   it('no anonimiza si la solicitud ya no está pendiente (422)', async () => {
@@ -202,15 +282,101 @@ describe('PrismaSolicitudesTitularRepository (D13)', () => {
     ]);
   });
 
-  it('devuelve null para un cliente inexistente y ordena el listado por vencimiento', async () => {
-    const findMany = jest.fn().mockResolvedValue([]);
+  it('devuelve null para un cliente inexistente', async () => {
     const repo = new PrismaSolicitudesTitularRepository({
       cliente: { findUnique: jest.fn().mockResolvedValue(null) },
-      solicitudTitular: { findMany },
     } as unknown as PrismaService);
 
     expect(await repo.datosDelTitular(CLIENTE)).toBeNull();
-    expect(await repo.listar()).toEqual([]);
-    expect(findMany).toHaveBeenCalledWith(expect.objectContaining({ orderBy: { venceEn: 'asc' } }));
+  });
+
+  it('pagina y filtra por tipo, estado y texto sin tildes, ordenando por vencimiento', async () => {
+    const findMany = jest.fn().mockResolvedValue([FILA_SOLICITUD]);
+    const count = jest.fn().mockResolvedValue(1);
+    const repo = new PrismaSolicitudesTitularRepository({
+      solicitudTitular: { findMany, count },
+      $transaction: jest.fn(async (operaciones: Promise<unknown>[]) => Promise.all(operaciones)),
+    } as unknown as PrismaService);
+
+    const pagina = await repo.listar({
+      tipo: 'ELIMINACION',
+      estado: 'RESUELTA',
+      q: 'Pérez',
+      pagina: 2,
+      porPagina: 10,
+    });
+
+    const consulta = findMany.mock.calls[0][0] as {
+      where: Record<string, unknown>;
+      skip: number;
+      take: number;
+      orderBy: unknown;
+    };
+    expect(consulta.where).toMatchObject({ tipo: 'ELIMINACION', estado: 'RESUELTA' });
+    expect(JSON.stringify(consulta.where)).toContain('perez');
+    expect(consulta).toMatchObject({
+      skip: 10,
+      take: 10,
+      orderBy: [{ venceEn: 'asc' }, { id: 'asc' }],
+    });
+    expect(pagina).toMatchObject({ total: 1 });
+    expect(pagina.items[0]?.clienteNombre).toBe('Titular anonimizado');
+  });
+});
+
+describe('PrismaSolicitudesTitularRepository (detalle del cliente)', () => {
+  it('guarda el detalle del cliente y deja la nota vacía al crear', async () => {
+    const create = jest.fn().mockResolvedValue(FILA_SOLICITUD);
+    const repo = new PrismaSolicitudesTitularRepository({
+      solicitudTitular: { create },
+    } as unknown as PrismaService);
+    const solicitud = SolicitudTitular.nueva({
+      id: SOLICITUD,
+      clienteId: CLIENTE,
+      clienteNombre: 'Titular anonimizado',
+      tipo: 'ACCESO',
+      recibidaEn: new Date('2026-11-16T15:00:00.000Z'),
+      detalleCliente: 'Quiero una copia de mis datos',
+    });
+
+    await repo.crear(solicitud);
+
+    expect(create).toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: expect.objectContaining({
+          detalleCliente: 'Quiero una copia de mis datos',
+          nota: null,
+        }),
+      }),
+    );
+  });
+
+  it('al resolver escribe la nota y no toca el detalle del cliente', async () => {
+    const updateMany = jest.fn().mockResolvedValue({ count: 1 });
+    const findUniqueOrThrow = jest.fn().mockResolvedValue(FILA_SOLICITUD);
+    const tx = { solicitudTitular: { updateMany, findUniqueOrThrow } };
+    const repo = new PrismaSolicitudesTitularRepository({
+      $transaction: jest.fn(async (operacion: (cliente: typeof tx) => Promise<unknown>) =>
+        operacion(tx),
+      ),
+    } as unknown as PrismaService);
+
+    const resultado = await repo.resolver(SOLICITUD, {
+      resueltaPorId: USUARIO,
+      resueltaEn: AHORA,
+      nota: 'Se entregó el archivo',
+    });
+
+    expect(updateMany).toHaveBeenCalledWith({
+      where: { id: SOLICITUD, estado: 'PENDIENTE' },
+      data: {
+        estado: 'RESUELTA',
+        resueltaEn: AHORA,
+        resueltaPorId: USUARIO,
+        nota: 'Se entregó el archivo',
+      },
+    });
+    expect(resultado.detalleCliente).toBe('Quiero una copia de mis datos');
+    expect(resultado.nota).toBe('Solicitud del titular');
   });
 });

@@ -118,12 +118,12 @@ function paginaDe(pagos: Pago[]) {
   return { data: pagos, meta: { page: 1, pageSize: 6, total: pagos.length, totalPages: 1 } };
 }
 
-function montar() {
+function montar(ruta = '/') {
   render(
     <QueryClientProvider
       client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}
     >
-      <MemoryRouter>
+      <MemoryRouter initialEntries={[ruta]}>
         <PanelPersonal />
       </MemoryRouter>
     </QueryClientProvider>,
@@ -307,6 +307,24 @@ describe('PanelPersonal', () => {
     expect(screen.getByText('Requieren atención')).toBeInTheDocument();
   });
 
+  it('cada cifra del anclaje abre los recibos ya filtrados por su estado', async () => {
+    useAuthStore.setState({ usuario: usuario('ADMIN') });
+    montar();
+
+    expect(await screen.findByRole('link', { name: /Verificables/ })).toHaveAttribute(
+      'href',
+      '/recibos?estado=ANCLADO',
+    );
+    expect(screen.getByRole('link', { name: /En proceso/ })).toHaveAttribute(
+      'href',
+      '/recibos?estados=ENVIADO,PENDIENTE_ANCLAJE',
+    );
+    expect(screen.getByRole('link', { name: /Requieren atención/ })).toHaveAttribute(
+      'href',
+      '/recibos?estado=FALLIDO',
+    );
+  });
+
   it('un error del API ofrece reintentar', async () => {
     vi.mocked(dashboardApi.indicadores).mockRejectedValueOnce(new Error('Sin conexión'));
     montar();
@@ -314,5 +332,69 @@ describe('PanelPersonal', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent('Sin conexión');
     fireEvent.click(screen.getByRole('button', { name: 'Reintentar' }));
     expect(await screen.findByRole('heading', { name: 'Por validar' })).toBeInTheDocument();
+  });
+
+  it('pide los indicadores del rango de fechas que trae la URL', async () => {
+    montar('/?desde=2026-11-01&hasta=2026-11-30');
+
+    await waitFor(() =>
+      expect(dashboardApi.indicadores).toHaveBeenCalledWith({
+        desde: '2026-11-01',
+        hasta: '2026-11-30',
+      }),
+    );
+    expect(screen.getByLabelText('Desde')).toHaveValue('2026-11-01');
+    expect(screen.getByLabelText('Hasta')).toHaveValue('2026-11-30');
+  });
+
+  it('al cambiar las fechas vuelve a pedir el panel y limpia el rango', async () => {
+    montar();
+
+    await screen.findByRole('heading', { name: 'Por validar' });
+    fireEvent.change(screen.getByLabelText('Desde'), { target: { value: '2026-10-01' } });
+
+    await waitFor(() =>
+      expect(dashboardApi.indicadores).toHaveBeenLastCalledWith(
+        expect.objectContaining({ desde: '2026-10-01' }),
+      ),
+    );
+
+    fireEvent.click(screen.getByRole('button', { name: 'Limpiar periodo' }));
+    await waitFor(() => expect(dashboardApi.indicadores).toHaveBeenLastCalledWith(undefined));
+  });
+
+  it('las cifras de pólizas abren la lista ya filtrada y la cobranza sus pagos del mes', async () => {
+    montar();
+
+    expect(await screen.findByRole('link', { name: /^Pólizas vigentes/ })).toHaveAttribute(
+      'href',
+      '/polizas?estado=VIGENTE',
+    );
+    expect(screen.getByRole('link', { name: /^Prima vigente/ })).toHaveAttribute(
+      'href',
+      '/polizas?estado=VIGENTE',
+    );
+    expect(screen.getByRole('link', { name: 'Ver los cobros' })).toHaveAttribute(
+      'href',
+      '/pagos?estado=VALIDADO&desde=2026-11-01&hasta=2026-11-30',
+    );
+  });
+
+  it('«Ver los cobros» usa el rango elegido, no el último mes', async () => {
+    montar('/?desde=2026-09-01&hasta=2026-09-30');
+
+    expect(await screen.findByRole('link', { name: 'Ver los cobros' })).toHaveAttribute(
+      'href',
+      '/pagos?estado=VALIDADO&desde=2026-09-01&hasta=2026-09-30',
+    );
+  });
+
+  it('cada ramo abre las pólizas filtradas por ese ramo', async () => {
+    montar();
+
+    expect(await screen.findByRole('link', { name: /Vida/ })).toHaveAttribute(
+      'href',
+      '/polizas?ramoId=33333333-3333-4333-8333-333333333333',
+    );
   });
 });

@@ -1,4 +1,4 @@
-import type { EstadoRecibo, MetodoPago } from '@oasis/shared';
+import type { EstadoPago, EstadoRecibo, MetodoPago } from '@oasis/shared';
 
 import type { Recibo } from '../../domain/recibo';
 
@@ -6,10 +6,28 @@ export const RECIBOS_REPOSITORY = Symbol('RecibosRepositoryPort');
 
 export interface FiltrosRecibos {
   estado?: EstadoRecibo;
+  /** Vista «En proceso» (D19): varios estados en un solo filtro (`estado IN (...)`). */
+  estados?: EstadoRecibo[];
   /** D7 de S6: recibos de las pólizas de un cliente (ficha). */
   clienteId?: string;
+  polizaId?: string;
+  desde?: string;
+  hasta?: string;
+  q?: string;
   pagina: number;
   porPagina: number;
+}
+
+export interface DatosCorreoRecibo {
+  id: string;
+  codigo: string;
+  anonimizadoEn: string | null;
+  estadoPago: EstadoPago;
+  monto: string;
+  fechaPago: string;
+  numeroPoliza: string;
+  clienteNombre: string;
+  clienteEmail: string;
 }
 
 export interface PaginaRecibos {
@@ -78,6 +96,7 @@ export interface RecibosRepositoryPort {
   buscarDelCliente(id: string, clienteId: string): Promise<ReciboDelCliente | null>;
   listar(filtros: FiltrosRecibos): Promise<PaginaRecibos>;
   buscarImprimible(id: string): Promise<DatosReciboImprimible | null>;
+  buscarDatosCorreo(id: string): Promise<DatosCorreoRecibo | null>;
   guardar(recibo: Recibo): Promise<Recibo>;
   /**
    * D17: en UNA transacción anula el recibo, anula su pago, marca las aplicaciones como

@@ -10,11 +10,13 @@ vi.mock('../api', () => ({
   auditoriaApi: {
     listar: vi.fn(),
     listarUsuarios: vi.fn(),
+    exportar: vi.fn(),
   },
 }));
 
 const listar = vi.mocked(auditoriaApi.listar);
 const listarUsuarios = vi.mocked(auditoriaApi.listarUsuarios);
+const exportar = vi.mocked(auditoriaApi.exportar);
 
 const REGISTRO: RegistroBitacora = {
   id: '11111111-1111-1111-1111-111111111111',
@@ -50,6 +52,10 @@ function montar() {
 beforeEach(() => {
   vi.clearAllMocks();
   listarUsuarios.mockResolvedValue([]);
+  exportar.mockResolvedValue({
+    contenido: new Blob(['creadoEn;accion']),
+    nombre: 'bitacora.csv',
+  });
 });
 
 afterEach(cleanup);
@@ -72,6 +78,15 @@ describe('BitacoraPage', () => {
     montar();
 
     expect(await screen.findByText('Cambio de estado')).toBeInTheDocument();
+  });
+
+  it('muestra la etiqueta legible de la tarea del sistema', async () => {
+    listar.mockResolvedValue(
+      respuesta([{ ...REGISTRO, accion: 'CREAR', entidad: 'TareaSistema' }]),
+    );
+    montar();
+
+    expect(await screen.findByText(/Tarea del sistema/)).toBeInTheDocument();
   });
 
   it('pagina de 6 en 6 con números y «Mostrando a–b de n»', async () => {
@@ -135,6 +150,21 @@ describe('BitacoraPage', () => {
     montar();
 
     expect(await screen.findByText('No hay registros con estos filtros')).toBeInTheDocument();
+  });
+
+  it('exporta a CSV respetando los filtros activos (HU-85)', async () => {
+    listar.mockResolvedValue(respuesta([REGISTRO]));
+    montar();
+
+    await screen.findByText('Inicio de sesión');
+    fireEvent.change(screen.getByLabelText('Desde'), { target: { value: '2026-10-01' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Exportar CSV' }));
+
+    await waitFor(() =>
+      expect(exportar).toHaveBeenCalledWith(
+        expect.objectContaining({ desde: '2026-10-01', accion: undefined, usuarioId: undefined }),
+      ),
+    );
   });
 
   it('muestra «Sistema» cuando el registro no tiene usuario asociado (HU-66)', async () => {

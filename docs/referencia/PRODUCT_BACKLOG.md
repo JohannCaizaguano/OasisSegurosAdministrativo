@@ -188,8 +188,8 @@ Product Backlog ordenado por sprint.
 | HU-65 | Numerar las pólizas automáticamente | EP-03 | ALTA | 3 | HU-12 | S7 |
 | HU-66 | Vencer las pólizas automáticamente | EP-03 | ALTA | 3 | HU-13 | S7 |
 | HU-67 | Ver las pólizas por vencer | EP-03 | ALTA | 3 | HU-14 | S7 |
-| HU-68 | Renovar una póliza | EP-03 | ALTA | 6 | HU-65, HU-66 | S8 |
 | HU-71 | Validar pagos en lote | EP-04 | ALTA | 4 | HU-18 | S7 |
+| HU-68 | Renovar una póliza | EP-03 | ALTA | 6 | HU-65, HU-66 | S8 |
 | HU-50 | Registrar pagos notificados por la aseguradora | EP-04 | ALTA | 8 | HU-16, HU-18, HU-34, HU-65 | S8 |
 | HU-31 | Recuperar contraseña por correo | EP-01 | MEDIA | 4 | HT-12 | S8 |
 | HT-09 | Pruebas de aceptación con Oasis Seguros | EP-08 | ALTA | 12 | HT-06 | S8 |
@@ -925,7 +925,7 @@ Historias agrupadas por épica.
 
 #### HT-08 — Endurecimiento de seguridad
 
-- **Descripción:** Como bróker, quiero revisar la seguridad del sistema antes de su evaluación, para proteger la información de los clientes.
+- **Descripción:** Como bróker, quiero revisar la seguridad del sistema antes de su entrega, para proteger la información de los clientes.
 - **Estimación:** 9 horas
 - **Prioridad:** ALTA
 - **Depende de:** HT-06

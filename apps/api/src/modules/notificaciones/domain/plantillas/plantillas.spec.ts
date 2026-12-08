@@ -66,6 +66,24 @@ describe('componerCorreo (cuenta creada)', () => {
   it('el texto plano no lleva etiquetas HTML', () => {
     expect(correo.texto).not.toContain('<');
   });
+
+  it('saluda con nombre y cargo cuando el usuario tiene cargo', () => {
+    const conCargo = componerCorreo(
+      {
+        plantilla: 'cuenta-creada',
+        para: 'asesor@oasis.com',
+        datos: {
+          nombre: 'Ana <López>',
+          cargo: 'Asesora Comercial',
+          email: 'asesor@oasis.com',
+          contrasenaTemporal: 'Temporal.123',
+        },
+      },
+      APP,
+    );
+    expect(conCargo.html).toContain('Ana &lt;López&gt; (Asesora Comercial)');
+    expect(conCargo.texto).toContain('Ana <López> (Asesora Comercial)');
+  });
 });
 
 describe('componerCorreo (pago validado)', () => {
@@ -115,5 +133,63 @@ describe('componerCorreo (contraseña restablecida)', () => {
     expect(correo.html).not.toContain('<Pérez>');
     expect(correo.html).toContain('&lt;Pérez&gt;');
     expect(correo.texto).not.toContain('<a');
+  });
+});
+
+describe('componerCorreo (recordatorio de cuota)', () => {
+  const correo = componerCorreo(
+    {
+      plantilla: 'recordatorio-cuota',
+      para: 'cliente@correo.ec',
+      datos: {
+        nombre: 'María <Gómez>',
+        numeroPoliza: 'VEH-2026-099',
+        numeroCuota: 3,
+        montoPendiente: '85.50',
+        fechaVencimiento: '15/12/2026',
+      },
+    },
+    APP,
+  );
+
+  it('arma asunto, HTML escapado y texto con póliza, cuota, monto y vencimiento', () => {
+    expect(correo.asunto).toContain('VEH-2026-099');
+    expect(correo.asunto).toContain('3');
+    expect(correo.html).toContain('María &lt;Gómez&gt;');
+    expect(correo.html).not.toContain('<Gómez>');
+    expect(correo.html).toContain('USD 85.50');
+    expect(correo.html).toContain('15/12/2026');
+    expect(correo.html).toContain(`${APP}/portal/polizas`);
+    expect(correo.texto).toContain('Póliza: VEH-2026-099');
+    expect(correo.texto).toContain('Cuota: 3');
+    expect(correo.texto).toContain('Valor pendiente: USD 85.50');
+    expect(correo.texto).toContain('Vencimiento: 15/12/2026');
+    expect(correo.texto).toContain(`${APP}/portal/polizas`);
+  });
+});
+
+describe('componerCorreo (aviso interno al personal)', () => {
+  const correo = componerCorreo(
+    {
+      plantilla: 'aviso-personal',
+      para: 'admin@oasis.com',
+      datos: {
+        asunto: 'Saldo bajo en cuenta operadora',
+        titulo: 'Alerta de saldo <crítico>',
+        mensaje: 'El saldo actual es 0.02 POL.',
+        enlace: '/sistema',
+      },
+    },
+    APP,
+  );
+
+  it('arma asunto, HTML escapado y texto con enlace absoluto cuando es relativo', () => {
+    expect(correo.asunto).toBe('Saldo bajo en cuenta operadora');
+    expect(correo.html).toContain('Alerta de saldo &lt;crítico&gt;');
+    expect(correo.html).not.toContain('<crítico>');
+    expect(correo.html).toContain('El saldo actual es 0.02 POL.');
+    expect(correo.html).toContain(`${APP}/sistema`);
+    expect(correo.texto).toContain('El saldo actual es 0.02 POL.');
+    expect(correo.texto).toContain(`${APP}/sistema`);
   });
 });

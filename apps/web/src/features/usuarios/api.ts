@@ -1,6 +1,7 @@
 import type {
   ActualizarUsuarioInput,
   ContrasenaTemporal,
+  CorregirCorreoInput,
   CrearUsuarioInput,
   CuentaClienteItem,
   ListarCuentasClienteRespuesta,
@@ -34,6 +35,8 @@ export const usuariosApi = {
     api.get<ListarCuentasClienteRespuesta>(
       `/usuarios/clientes${construirQuery({ page: 1, pageSize: 8, ...filtros })}`,
     ),
+  corregirCorreoCliente: (id: string, datos: CorregirCorreoInput) =>
+    api.patch<CuentaClienteItem>(`/usuarios/clientes/${id}/correo`, datos),
   restablecerContrasenaCliente: (id: string) =>
     api.post<RestablecerContrasenaClienteRespuesta>(
       `/usuarios/clientes/${id}/restablecer-contrasena`,

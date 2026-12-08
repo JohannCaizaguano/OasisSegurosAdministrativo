@@ -1,6 +1,20 @@
-import { aCentavos, proponerPlanCuotas, sumarMontos } from '@oasis/shared';
+import {
+  aCentavos,
+  MAX_CUOTAS_PLAN,
+  proponerPlanCuotas,
+  sumarMontos,
+  type EstadoCuota,
+} from '@oasis/shared';
 
-import { planFueraDeVigencia, planNoCuadra } from './errores';
+import {
+  cuotaConAplicacionesNoEliminable,
+  cuotaYaPagada,
+  maximoCuotasExcedido,
+  numeracionReprogramacionInvalida,
+  planFueraDeVigencia,
+  planNoCuadra,
+  valorMenorAPagado,
+} from './errores';
 
 export interface CuotaDelPlan {
   numero: number;
@@ -50,5 +64,69 @@ export class PlanCuotas {
     }
     const valores = proponerPlanCuotas(primaNueva, this.cuotas.length, fechaInicio);
     return new PlanCuotas(this.cuotas.map((c, i) => ({ ...c, valor: valores[i].valor })));
+  }
+}
+
+export interface CuotaActualParaReprogramar {
+  numero: number;
+  valor: string;
+  valorPagado: string;
+  estado: EstadoCuota;
+  tieneAplicaciones: boolean;
+}
+
+/**
+ * HU-78: valida la reprogramación de cuotas no pagadas conservando intactas las `PAGADA` y las
+ * aplicaciones existentes, exigiendo suma total = `primaTotal` (RN-15), `valor >= valorPagado`
+ * y fechas dentro de la vigencia de la póliza.
+ */
+export function validarReprogramacionCuotas(
+  poliza: VigenciaYPrima,
+  actuales: readonly CuotaActualParaReprogramar[],
+  reprogramadas: readonly CuotaDelPlan[],
+): void {
+  const pagadas = actuales.filter((c) => c.estado === 'PAGADA');
+  const numerosPagados = new Set(pagadas.map((c) => c.numero));
+  for (const cuota of reprogramadas) {
+    if (numerosPagados.has(cuota.numero)) {
+      throw cuotaYaPagada(cuota.numero);
+    }
+  }
+
+  const maxPagada = pagadas.reduce((max, c) => Math.max(max, c.numero), 0);
+  const inicioEsperado = maxPagada + 1;
+  if (reprogramadas[0]?.numero !== inicioEsperado) {
+    throw numeracionReprogramacionInvalida(inicioEsperado);
+  }
+  if (pagadas.length + reprogramadas.length > MAX_CUOTAS_PLAN) {
+    throw maximoCuotasExcedido(MAX_CUOTAS_PLAN);
+  }
+
+  const porNumero = new Map(actuales.map((c) => [c.numero, c]));
+  const numerosNuevos = new Set(reprogramadas.map((c) => c.numero));
+
+  for (const actual of actuales) {
+    if (actual.estado === 'PAGADA') continue;
+    if (
+      !numerosNuevos.has(actual.numero) &&
+      (aCentavos(actual.valorPagado) > 0 || actual.tieneAplicaciones)
+    ) {
+      throw cuotaConAplicacionesNoEliminable(actual.numero);
+    }
+  }
+
+  reprogramadas.forEach((cuota, indice) => {
+    const previa = porNumero.get(cuota.numero);
+    if (previa && aCentavos(cuota.valor) < aCentavos(previa.valorPagado)) {
+      throw valorMenorAPagado(indice, previa.valorPagado);
+    }
+    if (cuota.fechaVencimiento < poliza.fechaInicio || cuota.fechaVencimiento > poliza.fechaFin) {
+      throw planFueraDeVigencia(indice);
+    }
+  });
+
+  const suma = sumarMontos([...pagadas.map((c) => c.valor), ...reprogramadas.map((c) => c.valor)]);
+  if (aCentavos(suma) !== aCentavos(poliza.primaTotal)) {
+    throw planNoCuadra(suma, sumarMontos([poliza.primaTotal]));
   }
 }

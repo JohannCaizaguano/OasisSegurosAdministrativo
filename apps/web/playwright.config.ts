@@ -6,6 +6,10 @@ import { defineConfig, devices } from '@playwright/test';
  */
 export default defineConfig({
   testDir: './e2e',
+  // Las colas BullMQ se limpian al arrancar y al cerrar: el worker (concurrencia 1) no
+  // hereda el atraso de corridas anteriores y las esperas de ANCLADO no se saturan.
+  globalSetup: './e2e/global-setup.ts',
+  globalTeardown: './e2e/global-teardown.ts',
   timeout: 120_000,
   expect: { timeout: 20_000 },
   fullyParallel: false,

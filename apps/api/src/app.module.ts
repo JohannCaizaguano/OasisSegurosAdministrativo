@@ -25,6 +25,7 @@ import { RedisModule } from './infrastructure/redis/redis.module';
 import { AseguradorasModule } from './modules/aseguradoras/aseguradoras.module';
 import { AuditoriaModule } from './modules/auditoria/auditoria.module';
 import { AuthModule } from './modules/auth/auth.module';
+import { BusquedaModule } from './modules/busqueda/busqueda.module';
 import { ClientesModule } from './modules/clientes/clientes.module';
 import { ImportacionesModule } from './modules/importaciones/importaciones.module';
 import { NotificacionesModule } from './modules/notificaciones/notificaciones.module';
@@ -32,6 +33,7 @@ import { PagosModule } from './modules/pagos/pagos.module';
 import { PolizasModule } from './modules/polizas/polizas.module';
 import { RecibosModule } from './modules/recibos/recibos.module';
 import { ReportesModule } from './modules/reportes/reportes.module';
+import { SistemaModule } from './modules/sistema/sistema.module';
 import { TitularesModule } from './modules/titulares/titulares.module';
 import { UsuariosModule } from './modules/usuarios/usuarios.module';
 
@@ -113,6 +115,8 @@ export function opcionesLogger() {
     AuditoriaModule,
     ImportacionesModule,
     TitularesModule,
+    BusquedaModule,
+    SistemaModule,
   ],
   providers: [
     // El orden importa: Throttler primero para que el límite aplique también a

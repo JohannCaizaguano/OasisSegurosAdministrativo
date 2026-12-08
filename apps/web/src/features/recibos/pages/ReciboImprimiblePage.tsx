@@ -1,4 +1,4 @@
-import { ArrowLeft, Printer, SearchX } from 'lucide-react';
+import { ArrowLeft, Download, Printer, SearchX } from 'lucide-react';
 import { Link, useParams } from 'react-router-dom';
 
 import { AvisoError, AvisoVacio } from '@/components/DataState';
@@ -8,13 +8,14 @@ import { ApiError } from '@/lib/api-client';
 import { useAuthStore } from '@/lib/auth-store';
 
 import { ReciboImprimible } from '../components/ReciboImprimible';
-import { useReciboImprimible } from '../hooks';
+import { useDescargarReciboPdf, useReciboImprimible } from '../hooks';
 
 /** `/recibos/:id/imprimir` (personal) y `/portal/recibos/:id` (cliente), D8. */
 export function ReciboImprimiblePage() {
   const { id } = useParams<{ id: string }>();
   const esCliente = useAuthStore((estado) => estado.usuario?.rol === 'CLIENTE');
   const consulta = useReciboImprimible(id, esCliente);
+  const descargarPdf = useDescargarReciboPdf(esCliente);
   const volver = esCliente
     ? { a: '/portal', texto: 'Volver al inicio' }
     : { a: `/recibos/${id}`, texto: 'Volver al recibo' };
@@ -31,10 +32,21 @@ export function ReciboImprimiblePage() {
           <ArrowLeft className="size-4" aria-hidden="true" />
           {volver.texto}
         </Link>
-        {consulta.data ? (
-          <Button onClick={() => window.print()}>
-            <Printer aria-hidden="true" /> Imprimir o guardar PDF
-          </Button>
+        {consulta.data && id ? (
+          <div className="flex flex-wrap items-center gap-2">
+            <Button
+              type="button"
+              variant="secondary"
+              disabled={descargarPdf.isPending}
+              onClick={() => descargarPdf.mutate({ id, codigo: consulta.data.codigo })}
+            >
+              <Download aria-hidden="true" />
+              {descargarPdf.isPending ? 'Descargando…' : 'Descargar PDF'}
+            </Button>
+            <Button onClick={() => window.print()}>
+              <Printer aria-hidden="true" /> Imprimir o guardar PDF
+            </Button>
+          </div>
         ) : null}
       </div>
 

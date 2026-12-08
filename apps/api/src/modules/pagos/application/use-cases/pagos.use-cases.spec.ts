@@ -27,12 +27,19 @@ function crearDobles(
 ) {
   const pagos: PagosRepositoryPort = {
     crear: jest.fn().mockResolvedValue({}),
+    actualizar: jest.fn(),
     listar: jest.fn(),
     buscarPorId: jest.fn(),
     buscarDetalle: jest.fn(),
+    polizaPerteneceACliente: jest.fn(),
     validarYCrearRecibo: jest.fn(),
     rechazar: jest.fn(),
     buscarMetodoPago: jest.fn().mockResolvedValue({ id: 'metodo-1', codigo: 'TRANSFERENCIA' }),
+    listarMetodosPago: jest.fn(),
+    buscarMetodoPagoPorId: jest.fn(),
+    buscarMetodoPagoPorCodigoONombre: jest.fn(),
+    crearMetodoPago: jest.fn(),
+    actualizarMetodoPago: jest.fn(),
     vigenciaPoliza: jest.fn().mockResolvedValue(estado ? { estado, fechaFin } : null),
     saldoPoliza: jest.fn().mockResolvedValue(saldo),
   };

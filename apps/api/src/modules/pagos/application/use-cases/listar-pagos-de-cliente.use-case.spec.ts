@@ -4,12 +4,19 @@ import { ListarPagosDeClienteUseCase } from './listar-pagos-de-cliente.use-case'
 function crearRepo(): PagosRepositoryPort {
   return {
     crear: jest.fn(),
+    actualizar: jest.fn(),
     listar: jest.fn().mockResolvedValue({ items: [], total: 0 }),
     buscarPorId: jest.fn(),
     buscarDetalle: jest.fn(),
+    polizaPerteneceACliente: jest.fn(),
     validarYCrearRecibo: jest.fn(),
     rechazar: jest.fn(),
     buscarMetodoPago: jest.fn(),
+    listarMetodosPago: jest.fn(),
+    buscarMetodoPagoPorId: jest.fn(),
+    buscarMetodoPagoPorCodigoONombre: jest.fn(),
+    crearMetodoPago: jest.fn(),
+    actualizarMetodoPago: jest.fn(),
     vigenciaPoliza: jest.fn(),
     saldoPoliza: jest.fn(),
   };

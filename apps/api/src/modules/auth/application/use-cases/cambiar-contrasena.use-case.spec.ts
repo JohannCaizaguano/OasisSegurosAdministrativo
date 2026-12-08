@@ -29,6 +29,7 @@ function crearDependencias(usuario: UsuarioCredenciales | null, actualValida = t
     buscarPorEmail: jest.fn(),
     buscarPorId: jest.fn().mockResolvedValue(usuario),
     actualizarPasswordHash: jest.fn().mockResolvedValue(undefined),
+    actualizarPerfil: jest.fn(),
   };
   const hasher: HasherPort = {
     hashear: jest.fn().mockResolvedValue('hash-nuevo'),
@@ -41,6 +42,8 @@ function crearDependencias(usuario: UsuarioCredenciales | null, actualValida = t
     cerrar: jest.fn().mockResolvedValue(undefined),
     cerrarDemas: jest.fn().mockResolvedValue(undefined),
     cerrarTodas: jest.fn(),
+    listar: jest.fn(),
+    existe: jest.fn(),
   };
   const emisor: EmisorTokensPort = {
     emitir: jest.fn().mockResolvedValue({

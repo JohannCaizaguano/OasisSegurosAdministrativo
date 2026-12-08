@@ -3,24 +3,34 @@ import type {
   ReciboDetalle,
   ReciboImprimible,
   ReciboResumen,
+  ReenviarCorreoReciboRespuesta,
 } from '@oasis/shared';
 import { anularReciboSchema, idUuidParamSchema, listarRecibosQuerySchema } from '@oasis/shared';
-import { Controller, Get, HttpCode, HttpStatus, Inject, Post } from '@nestjs/common';
+import {
+  Controller,
+  Get,
+  HttpCode,
+  HttpStatus,
+  Inject,
+  Post,
+  StreamableFile,
+} from '@nestjs/common';
 import { ApiOperation, ApiTags } from '@nestjs/swagger';
 
 import { Auditar } from '../../../../common/auditoria/auditar.decorator';
 import { Roles, UsuarioActual, type UsuarioAutenticado } from '../../../../common/auth/decorators';
+import { generarPdfRecibo } from '../../../../common/pdf/generador-pdf';
 import { ZodBody, ZodParam, ZodQuery } from '../../../../common/pipes/zod-validation.pipe';
 import { AnularReciboUseCase } from '../../application/use-cases/anular-recibo.use-case';
+import { ListarRecibosUseCase } from '../../application/use-cases/listar-recibos.use-case';
 import { ObtenerReciboImprimibleUseCase } from '../../application/use-cases/obtener-recibo-imprimible.use-case';
 import { ObtenerReciboUseCase } from '../../application/use-cases/obtener-recibo.use-case';
+import { ReenviarCorreoReciboUseCase } from '../../application/use-cases/reenviar-correo-recibo.use-case';
 import { ReintentarReciboUseCase } from '../../application/use-cases/reintentar-recibo.use-case';
 import {
   CONFIG_CADENA,
   type ConfiguracionCadenaPort,
 } from '../../application/ports/configuracion-cadena.port';
-import type { RecibosRepositoryPort } from '../../application/ports/recibos.repository.port';
-import { RECIBOS_REPOSITORY } from '../../application/ports/recibos.repository.port';
 import type { Recibo } from '../../domain/recibo';
 
 @ApiTags('recibos')
@@ -32,26 +42,37 @@ export class RecibosController {
     private readonly obtenerImprimible: ObtenerReciboImprimibleUseCase,
     private readonly anularRecibo: AnularReciboUseCase,
     private readonly reintentarRecibo: ReintentarReciboUseCase,
-    @Inject(RECIBOS_REPOSITORY) private readonly recibos: RecibosRepositoryPort,
+    private readonly reenviarCorreo: ReenviarCorreoReciboUseCase,
+    private readonly listarRecibos: ListarRecibosUseCase,
     @Inject(CONFIG_CADENA) private readonly cadena: ConfiguracionCadenaPort,
   ) {}
 
   @Get()
-  @ApiOperation({ summary: 'Lista recibos con paginación' })
+  @ApiOperation({ summary: 'Lista recibos con filtros y paginación' })
   async listar(
     @ZodQuery(listarRecibosQuerySchema)
     query: {
       page: number;
       pageSize: number;
       estado?: Recibo['estado'];
+      estados?: Recibo['estado'][];
       clienteId?: string;
+      polizaId?: string;
+      desde?: string;
+      hasta?: string;
+      q?: string;
     },
   ) {
-    const pagina = await this.recibos.listar({
+    const pagina = await this.listarRecibos.ejecutar({
       pagina: query.page,
       porPagina: query.pageSize,
       estado: query.estado,
+      estados: query.estados,
       clienteId: query.clienteId,
+      polizaId: query.polizaId,
+      desde: query.desde,
+      hasta: query.hasta,
+      q: query.q,
     });
     return {
       data: pagina.items.map((recibo) => this.aResumen(recibo)),
@@ -74,6 +95,28 @@ export class RecibosController {
   @ApiOperation({ summary: 'Recibo imprimible, sin datos internos (HU-25)' })
   imprimible(@ZodParam(idUuidParamSchema) params: { id: string }): Promise<ReciboImprimible> {
     return this.obtenerImprimible.ejecutar(params.id);
+  }
+
+  @Get(':id/pdf')
+  @ApiOperation({ summary: 'Descarga el recibo de pago en PDF sin sal ni payload' })
+  async pdf(@ZodParam(idUuidParamSchema) params: { id: string }): Promise<StreamableFile> {
+    const imprimible = await this.obtenerImprimible.ejecutar(params.id);
+    const buffer = await generarPdfRecibo(imprimible);
+    return new StreamableFile(buffer, {
+      type: 'application/pdf',
+      disposition: `inline; filename="recibo-${imprimible.codigo}.pdf"`,
+      length: buffer.length,
+    });
+  }
+
+  @Post(':id/reenviar-correo')
+  @Auditar('MODIFICAR', 'Recibo')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({ summary: 'Reenvía el correo del pago validado/recibo al cliente' })
+  reenviar(
+    @ZodParam(idUuidParamSchema) params: { id: string },
+  ): Promise<ReenviarCorreoReciboRespuesta> {
+    return this.reenviarCorreo.ejecutar(params.id);
   }
 
   @Post(':id/reintentar')

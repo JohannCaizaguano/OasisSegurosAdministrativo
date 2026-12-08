@@ -11,6 +11,9 @@ export interface PropsCliente {
   razonSocial: string | null;
   email: string;
   telefono: string | null;
+  direccion?: string | null;
+  contactoAlterno?: string | null;
+  representanteLegal?: string | null;
   activo: boolean;
   /** Si el cliente tiene al menos una póliza, la identificación no se puede cambiar (D5). */
   tienePolizas: boolean;
@@ -53,6 +56,18 @@ export class Cliente extends Entity<PropsCliente> {
 
   get telefono(): string | null {
     return this.props.telefono;
+  }
+
+  get direccion(): string | null {
+    return this.props.direccion ?? null;
+  }
+
+  get contactoAlterno(): string | null {
+    return this.props.contactoAlterno ?? null;
+  }
+
+  get representanteLegal(): string | null {
+    return this.props.representanteLegal ?? null;
   }
 
   get activo(): boolean {

@@ -16,6 +16,7 @@ export const ACCIONES_AUDITORIA = [
   'ACEPTAR',
   'RESOLVER',
   'ANONIMIZAR',
+  'EJECUTAR',
 ] as const;
 export type AccionAuditoria = (typeof ACCIONES_AUDITORIA)[number];
 
@@ -31,5 +32,6 @@ export const ENTIDADES_AUDITADAS = [
   'Politica',
   'Importacion',
   'SolicitudTitular',
+  'TareaSistema',
 ] as const;
 export type EntidadAuditada = (typeof ENTIDADES_AUDITADAS)[number];

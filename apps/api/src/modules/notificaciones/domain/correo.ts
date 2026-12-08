@@ -15,7 +15,9 @@ export type CorreoAEnviar =
   | {
       plantilla: 'cuenta-creada';
       para: string;
-      datos: Omit<DatosPlantilla<'cuenta-creada'>, 'enlaceInicioSesion'>;
+      datos: Omit<DatosPlantilla<'cuenta-creada'>, 'enlaceInicioSesion'> & {
+        cargo?: string | null;
+      };
     }
   | {
       plantilla: 'contrasena-restablecida';
@@ -27,7 +29,13 @@ export type CorreoAEnviar =
       para: string;
       datos: Omit<DatosPlantilla<'pago-validado'>, 'enlaceVerificacion'>;
     }
-  | { plantilla: 'pago-rechazado'; para: string; datos: DatosPlantilla<'pago-rechazado'> };
+  | { plantilla: 'pago-rechazado'; para: string; datos: DatosPlantilla<'pago-rechazado'> }
+  | {
+      plantilla: 'recordatorio-cuota';
+      para: string;
+      datos: Omit<DatosPlantilla<'recordatorio-cuota'>, 'enlacePortal'>;
+    }
+  | { plantilla: 'aviso-personal'; para: string; datos: DatosPlantilla<'aviso-personal'> };
 
 const ENTIDADES: Record<string, string> = {
   '&': '&amp;',

@@ -5,7 +5,9 @@ import {
   COLA_NOTIFICACIONES,
   OPCIONES_JOBS_NOTIFICACION,
 } from '../../infrastructure/queue/queue.constants';
+import { AVISOS_PERSONAL } from './application/ports/avisos-personal.port';
 import { COLA_NOTIFICACIONES_PORT } from './application/ports/cola-notificaciones.port';
+import { AvisosPersonalService } from './infrastructure/avisos-personal.service';
 import { BullMqColaNotificacionesAdapter } from './infrastructure/queue/bullmq-cola-notificaciones.adapter';
 
 /**
@@ -19,7 +21,10 @@ import { BullMqColaNotificacionesAdapter } from './infrastructure/queue/bullmq-c
       defaultJobOptions: OPCIONES_JOBS_NOTIFICACION,
     }),
   ],
-  providers: [{ provide: COLA_NOTIFICACIONES_PORT, useClass: BullMqColaNotificacionesAdapter }],
-  exports: [COLA_NOTIFICACIONES_PORT],
+  providers: [
+    { provide: COLA_NOTIFICACIONES_PORT, useClass: BullMqColaNotificacionesAdapter },
+    { provide: AVISOS_PERSONAL, useClass: AvisosPersonalService },
+  ],
+  exports: [COLA_NOTIFICACIONES_PORT, AVISOS_PERSONAL],
 })
 export class NotificacionesModule {}

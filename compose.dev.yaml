@@ -2,7 +2,7 @@ name: oasis-dev
 
 services:
   postgres:
-    image: postgres:17-alpine
+    image: postgres:17-alpine@sha256:f9cf3e1f0066f0eb0c48707d864f0ac5941e9ff454a072077d97a4d278d07d73
     container_name: oasis-postgres-dev
     environment:
       POSTGRES_USER: ${POSTGRES_USER:-oasis}
@@ -18,10 +18,22 @@ services:
       timeout: 5s
       retries: 10
 
+  # Redis exige contraseña en desarrollo (HT-05); si no se define REDIS_PASSWORD en `.env`,
+  # usa `dev_redis_password` por defecto para mantener compatibilidad con `pnpm dev:infra`.
   redis:
-    image: redis:7-alpine
+    image: redis:7-alpine@sha256:7f7d30b7fdd09467bac58198a1f166dd69789d348d4fe859cccb20e0cf287fbe
     container_name: oasis-redis-dev
-    command: ['redis-server', '--appendonly', 'yes']
+    environment:
+      REDIS_PASSWORD: ${REDIS_PASSWORD:-dev_redis_password}
+      REDISCLI_AUTH: ${REDIS_PASSWORD:-dev_redis_password}
+    command:
+      [
+        'redis-server',
+        '--appendonly',
+        'yes',
+        '--requirepass',
+        '${REDIS_PASSWORD:-dev_redis_password}',
+      ]
     ports:
       - '127.0.0.1:6379:6379'
     volumes:

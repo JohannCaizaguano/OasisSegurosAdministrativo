@@ -10,6 +10,7 @@ export interface PropsUsuarioCredenciales {
   activo: boolean;
   clienteId?: string | null;
   nombre: string;
+  cargo?: string | null;
   /** D2: contraseña temporal pendiente de cambio. */
   debeCambiarContrasena?: boolean;
   /** D4: versión de la política que aceptó; `null` si nunca la aceptó. */
@@ -52,6 +53,10 @@ export class UsuarioCredenciales extends Entity<PropsUsuarioCredenciales> {
 
   get nombre(): string {
     return this.props.nombre;
+  }
+
+  get cargo(): string | null {
+    return this.props.cargo ?? null;
   }
 
   get debeCambiarContrasena(): boolean {

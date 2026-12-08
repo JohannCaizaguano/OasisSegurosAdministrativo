@@ -173,6 +173,13 @@ describe('PolizasPage', () => {
     );
   });
 
+  it('lee el ramo de la URL y lo pasa al API (HU-30)', async () => {
+    montar(`/polizas?ramoId=${RAMO_ID}`);
+
+    await waitFor(() => expect(ultimaConsultaPrincipal()).toMatchObject({ ramoId: RAMO_ID }));
+    expect(screen.getByText('Ramo: filtrado')).toBeInTheDocument();
+  });
+
   it('muestra el listado paginado con 8 filas por página', async () => {
     listar.mockResolvedValue(paginada([POLIZA], { total: 45, totalPages: 6 }));
     montar();

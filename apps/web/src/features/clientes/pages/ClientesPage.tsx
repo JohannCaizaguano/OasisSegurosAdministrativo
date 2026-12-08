@@ -1,6 +1,7 @@
 import type { Cliente, FiltroEstadoCliente } from '@oasis/shared';
 import { FILTROS_ESTADO_CLIENTE } from '@oasis/shared';
 import {
+  Download,
   Mail,
   MoreHorizontal,
   Phone,
@@ -61,7 +62,12 @@ import { useDebounce } from '@/lib/use-debounce';
 import { PolizasEnFila } from '../components/DetalleCliente';
 import { FormularioCliente } from '../components/FormularioCliente';
 import { avatarCliente, nombreCliente } from '../nombre-cliente';
-import { useClientes, useDesactivarCliente, useReactivarCliente } from '../hooks';
+import {
+  useClientes,
+  useDesactivarCliente,
+  useExportarClientesCsv,
+  useReactivarCliente,
+} from '../hooks';
 
 /** «75 % del total», redondeado; sin total no hay proporción. */
 function porcentaje(parte: number, total: number): number | undefined {
@@ -130,6 +136,7 @@ export function ClientesPage() {
   const inactivos = useClientes({ q: qDiferida || undefined, estado: 'INACTIVOS', pageSize: 1 });
   const desactivar = useDesactivarCliente();
   const reactivar = useReactivarCliente();
+  const exportarCsv = useExportarClientesCsv();
 
   const clientes = consulta.data?.data ?? [];
   const meta = consulta.data?.meta;
@@ -276,6 +283,15 @@ export function ClientesPage() {
             : undefined
         }
       >
+        <Button
+          type="button"
+          variant="secondary"
+          disabled={exportarCsv.isPending}
+          onClick={() => exportarCsv.mutate({ q: qDiferida || undefined, estado })}
+        >
+          <Download aria-hidden="true" />
+          {exportarCsv.isPending ? 'Exportando…' : 'Exportar CSV'}
+        </Button>
         <Button asChild variant="secondary">
           <Link viewTransition to="/importar">
             <Upload aria-hidden="true" />

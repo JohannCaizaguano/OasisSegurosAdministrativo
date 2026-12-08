@@ -4,6 +4,8 @@
   "testEnvironment": "node",
   "testRegex": ".e2e-spec.ts$",
   "testTimeout": 180000,
+  "globalSetup": "./limpiar-colas.ts",
+  "globalTeardown": "./limpiar-colas.ts",
   "transform": {
     "^.+\\.ts$": ["ts-jest", { "tsconfig": "<rootDir>/../tsconfig.spec.json" }]
   },

@@ -5,8 +5,10 @@ import {
   CircleCheck,
   CircleX,
   Clock,
+  Download,
   FileText,
   MoreHorizontal,
+  Pencil,
   Plus,
   TriangleAlert,
   X,
@@ -60,7 +62,7 @@ import { RechazarPagoDialog } from '../components/RechazarPagoDialog';
 import { ValidarLoteDialog } from '../components/ValidarLoteDialog';
 import { ValidarPagoDialog } from '../components/ValidarPagoDialog';
 import { esperaDesde } from '../espera';
-import { usePagos, useRechazarPago, useValidarPago } from '../hooks';
+import { useExportarPagosCsv, usePagos, useRechazarPago, useValidarPago } from '../hooks';
 import { ICONOS_METODO } from '../metodos';
 
 type AccionPago = 'validar' | 'rechazar';
@@ -145,13 +147,16 @@ export function PagosPage() {
   // Los combobox son no controlados: se remontan para vaciarlos al limpiar los filtros.
   const [generacion, setGeneracion] = useState(0);
   const [pendiente, setPendiente] = useState<{ pago: Pago; accion: AccionPago } | null>(null);
+  const [editando, setEditando] = useState<Pago | null>(null);
   const [seleccionados, setSeleccionados] = useState<Set<string>>(() => new Set());
-  const [validandoLote, setValidandoLote] = useState(false);
+  // El lote se congela al abrir el diálogo: la consulta puede refrescarse y dejar de traer los pagos.
+  const [lote, setLote] = useState<Pago[] | null>(null);
   const navegar = useNavigate();
   const [registrando, setRegistrando] = useAbiertoDesdeUrl();
 
   const validar = useValidarPago();
   const rechazar = useRechazarPago();
+  const exportarCsv = useExportarPagosCsv();
 
   const consulta = usePagos({
     page: pagina,
@@ -282,6 +287,17 @@ export function PagosPage() {
                 type="button"
                 size="sm"
                 variant="secondary"
+                data-testid={`boton-editar-${pago.id}`}
+                disabled={enCurso}
+                onClick={() => setEditando(pago)}
+              >
+                <Pencil aria-hidden="true" />
+                Editar
+              </Button>
+              <Button
+                type="button"
+                size="sm"
+                variant="secondary"
                 data-testid={`boton-validar-${pago.id}`}
                 disabled={enCurso}
                 onClick={() => setPendiente({ pago, accion: 'validar' })}
@@ -324,6 +340,13 @@ export function PagosPage() {
             </DropdownMenuItem>
             {pago.estado === 'REGISTRADO' ? (
               <>
+                <DropdownMenuItem
+                  disabled={enCurso}
+                  data-testid={`menu-editar-${pago.id}`}
+                  onSelect={() => setEditando(pago)}
+                >
+                  Editar
+                </DropdownMenuItem>
                 <DropdownMenuItem
                   disabled={enCurso}
                   data-testid={`menu-validar-${pago.id}`}
@@ -398,6 +421,23 @@ export function PagosPage() {
           ) : undefined
         }
       >
+        <Button
+          type="button"
+          variant="secondary"
+          disabled={exportarCsv.isPending}
+          onClick={() =>
+            exportarCsv.mutate({
+              estado: estado === 'TODOS' ? undefined : estado,
+              desde,
+              hasta: rangoInvalido ? undefined : hasta,
+              polizaId,
+              clienteId,
+            })
+          }
+        >
+          <Download aria-hidden="true" />
+          {exportarCsv.isPending ? 'Exportando…' : 'Exportar CSV'}
+        </Button>
         <Button data-testid="boton-nuevo-pago" onClick={() => setRegistrando(true)}>
           <Plus aria-hidden="true" />
           Registrar pago
@@ -560,7 +600,7 @@ export function PagosPage() {
                       <Button
                         type="button"
                         size="sm"
-                        onClick={() => setValidandoLote(true)}
+                        onClick={() => setLote(pagosSeleccionados)}
                         data-testid="boton-validar-lote"
                       >
                         Validar seleccionados
@@ -633,6 +673,18 @@ export function PagosPage() {
         </DialogContent>
       </Dialog>
 
+      <Dialog open={editando !== null} onOpenChange={(abierto) => !abierto && setEditando(null)}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Editar pago</DialogTitle>
+            <DialogDescription>
+              Solo los pagos por validar pueden corregirse. Los cambios no modifican la póliza.
+            </DialogDescription>
+          </DialogHeader>
+          {editando ? <FormularioPago pago={editando} alGuardar={() => setEditando(null)} /> : null}
+        </DialogContent>
+      </Dialog>
+
       {pendiente?.accion === 'validar' && (
         <ValidarPagoDialog
           key={pendiente.pago.id}
@@ -663,14 +715,14 @@ export function PagosPage() {
           }
         />
       )}
-      {validandoLote && pagosSeleccionados.length > 0 && (
+      {lote && (
         <ValidarLoteDialog
-          key={pagosSeleccionados.map((pago) => pago.id).join(',')}
-          pagos={pagosSeleccionados}
+          key={lote.map((pago) => pago.id).join(',')}
+          pagos={lote}
           abierto
-          alCambiarAbierto={(abierto) => !abierto && setValidandoLote(false)}
+          alCambiarAbierto={(abierto) => !abierto && setLote(null)}
           alCompletar={() => {
-            setValidandoLote(false);
+            setLote(null);
             setSeleccionados(new Set());
           }}
         />

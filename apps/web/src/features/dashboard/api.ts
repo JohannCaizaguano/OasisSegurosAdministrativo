@@ -11,6 +11,7 @@ import type {
 } from '@oasis/shared';
 
 import { api } from '@/lib/api-client';
+import { construirQuery } from '@/lib/utils';
 
 export const dashboardApi = {
   /** Últimos pagos y recibos: resumen operativo para ADMIN y OPERADOR. */
@@ -23,8 +24,9 @@ export const dashboardApi = {
   resumenRecibos: () => api.get<RespuestaPaginada<ReciboResumen>>('/recibos?page=1&pageSize=5'),
   /** HU-42: lo publica el worker en Redis; solo ADMIN. */
   saldoOperadora: () => api.get<SaldoOperadora>('/operadora/saldo'),
-  /** HU-30: el panel del personal en una sola consulta (ADMIN y OPERADOR). */
-  indicadores: () => api.get<IndicadoresPersonal>('/indicadores'),
+  /** HU-30: el panel del personal en una sola consulta, opcionalmente por rango de fechas. */
+  indicadores: (rango?: { desde?: string; hasta?: string }) =>
+    api.get<IndicadoresPersonal>(`/indicadores${construirQuery(rango ?? {})}`),
   /** Avance de las pólizas propias y pagos por mes (rol CLIENTE). */
   misIndicadores: () => api.get<IndicadoresCliente>('/mis-indicadores'),
   /** Datos propios del asegurado (rol CLIENTE). */

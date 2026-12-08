@@ -35,6 +35,7 @@ function crearDependencias(usuario: UsuarioCredenciales | null) {
     buscarPorEmail: jest.fn(),
     buscarPorId: jest.fn().mockResolvedValue(usuario),
     actualizarPasswordHash: jest.fn(),
+    actualizarPerfil: jest.fn(),
   };
   const aceptaciones: AceptacionPoliticaRepositoryPort = {
     registrar: jest.fn().mockResolvedValue(undefined),
@@ -46,6 +47,8 @@ function crearDependencias(usuario: UsuarioCredenciales | null) {
     cerrar: jest.fn().mockResolvedValue(undefined),
     cerrarDemas: jest.fn(),
     cerrarTodas: jest.fn(),
+    listar: jest.fn(),
+    existe: jest.fn(),
   };
   const emisor: EmisorTokensPort = {
     emitir: jest.fn().mockResolvedValue({

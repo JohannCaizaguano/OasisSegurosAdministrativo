@@ -9,7 +9,9 @@ import { pagosApi } from '@/features/pagos/api';
 import { polizasApi } from '../api';
 import { PolizaDetallePage } from './PolizaDetallePage';
 
-vi.mock('../api', () => ({ polizasApi: { obtener: vi.fn(), cuotas: vi.fn() } }));
+vi.mock('../api', () => ({
+  polizasApi: { obtener: vi.fn(), cuotas: vi.fn(), documentos: vi.fn() },
+}));
 vi.mock('@/features/pagos/api', () => ({ pagosApi: { listar: vi.fn(), obtener: vi.fn() } }));
 
 const POLIZA_ID = '55555555-5555-4555-8555-555555555555';
@@ -90,6 +92,7 @@ beforeEach(() => {
   vi.clearAllMocks();
   vi.mocked(polizasApi.obtener).mockResolvedValue(POLIZA);
   vi.mocked(polizasApi.cuotas).mockResolvedValue(CUOTAS);
+  vi.mocked(polizasApi.documentos).mockResolvedValue([]);
   vi.mocked(pagosApi.listar).mockResolvedValue({
     data: [PAGO],
     meta: { page: 1, pageSize: 50, total: 1, totalPages: 1 },
@@ -115,6 +118,20 @@ describe('PolizaDetallePage (HU-51, HU-36)', () => {
     vi.mocked(polizasApi.obtener).mockResolvedValue({ ...POLIZA, cobertura: null });
     montar();
     expect(await screen.findByText('Sin cobertura registrada.')).toBeInTheDocument();
+  });
+
+  it('muestra bien asegurado, beneficiarios y deducible cuando existen (HU-69)', async () => {
+    vi.mocked(polizasApi.obtener).mockResolvedValue({
+      ...POLIZA,
+      bienAsegurado: 'Vehículo placa PBA-1234',
+      beneficiarios: 'María Pérez (100 %)',
+      deducible: '10 % mínimo $200',
+    });
+    montar();
+
+    expect(await screen.findByText('Vehículo placa PBA-1234')).toBeInTheDocument();
+    expect(screen.getByText('María Pérez (100 %)')).toBeInTheDocument();
+    expect(screen.getByText('10 % mínimo $200')).toBeInTheDocument();
   });
 
   it('las aplicaciones aparecen bajo su cuota, con su estado', async () => {

@@ -872,4 +872,60 @@ describe('PrismaPolizasRepository: vencimiento automático (HU-66) y por vencer 
     const consulta = findMany.mock.calls[0][0] as { where: { estado?: string } };
     expect(consulta.where.estado).toBe('VIGENTE');
   });
+
+  it('listar filtra por ramo junto con el cliente, el estado y la búsqueda', async () => {
+    const findMany = jest.fn().mockReturnValue([FILA]);
+    const count = jest.fn().mockReturnValue(1);
+    const prisma = {
+      poliza: { findMany, count },
+      pago: { groupBy: jest.fn().mockResolvedValue([]) },
+      $transaction: jest.fn((consultas: unknown[]) => Promise.all(consultas)),
+    };
+    const repositorio = crearRepositorio(prisma);
+
+    await repositorio.listar({
+      ramoId: DATOS.ramoId,
+      clienteId: DATOS.clienteId,
+      estado: 'VIGENTE',
+      q: 'POL-001',
+      orden: 'recientes',
+      pagina: 1,
+      porPagina: 20,
+    });
+
+    const consulta = findMany.mock.calls[0][0] as {
+      where: {
+        ramoId?: string;
+        clienteId?: string;
+        estado?: string;
+        numero?: { contains: string };
+      };
+    };
+    expect(consulta.where.ramoId).toBe(DATOS.ramoId);
+    expect(consulta.where.clienteId).toBe(DATOS.clienteId);
+    expect(consulta.where.estado).toBe('VIGENTE');
+    expect(consulta.where.numero).toEqual({ contains: 'POL-001', mode: 'insensitive' });
+    expect(count).toHaveBeenCalledWith({ where: consulta.where });
+  });
+
+  it('sin ramoId el where no restringe por ramo', async () => {
+    const findMany = jest.fn().mockReturnValue([FILA]);
+    const count = jest.fn().mockReturnValue(1);
+    const prisma = {
+      poliza: { findMany, count },
+      pago: { groupBy: jest.fn().mockResolvedValue([]) },
+      $transaction: jest.fn((consultas: unknown[]) => Promise.all(consultas)),
+    };
+    const repositorio = crearRepositorio(prisma);
+
+    await repositorio.listar({
+      clienteId: DATOS.clienteId,
+      orden: 'recientes',
+      pagina: 1,
+      porPagina: 20,
+    });
+
+    const consulta = findMany.mock.calls[0][0] as { where: { ramoId?: string } };
+    expect(consulta.where.ramoId).toBeUndefined();
+  });
 });

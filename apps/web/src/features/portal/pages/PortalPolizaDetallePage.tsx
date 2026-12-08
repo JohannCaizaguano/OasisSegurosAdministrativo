@@ -8,6 +8,7 @@ import { BotonVolver } from '@/components/layout/BotonVolver';
 import { Encabezado } from '@/components/layout/Encabezado';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Skeleton } from '@/components/ui/skeleton';
+import { DocumentosPolizaCard } from '@/features/polizas/components/DocumentosPolizaCard';
 import { ApiError } from '@/lib/api-client';
 import { formatearFecha, formatearMoneda } from '@/lib/format';
 
@@ -86,6 +87,13 @@ export function PortalPolizaDetallePage() {
   }
 
   const poliza = consulta.data;
+  const detalles = [
+    poliza.bienAsegurado
+      ? { etiqueta: 'Bien o persona asegurada', valor: poliza.bienAsegurado }
+      : null,
+    poliza.beneficiarios ? { etiqueta: 'Beneficiarios', valor: poliza.beneficiarios } : null,
+    poliza.deducible ? { etiqueta: 'Deducible', valor: poliza.deducible } : null,
+  ].filter((item): item is { etiqueta: string; valor: string } => item !== null);
 
   return (
     <div className="grid gap-5">
@@ -108,6 +116,16 @@ export function PortalPolizaDetallePage() {
           <CardTitle>Cobertura</CardTitle>
         </CardHeader>
         <CardContent className="grid gap-3">
+          {detalles.length > 0 ? (
+            <dl className="grid gap-3 rounded-md bg-background p-3 sm:grid-cols-2">
+              {detalles.map(({ etiqueta, valor }) => (
+                <div key={etiqueta} className="grid min-w-0 gap-0.5">
+                  <dt className="text-caption font-semibold text-muted-foreground">{etiqueta}</dt>
+                  <dd className="text-label break-words">{valor}</dd>
+                </div>
+              ))}
+            </dl>
+          ) : null}
           {poliza.cobertura ? (
             <p className="whitespace-pre-line text-cuerpo">{poliza.cobertura}</p>
           ) : (
@@ -132,6 +150,8 @@ export function PortalPolizaDetallePage() {
           <ListaCuotas poliza={poliza} />
         </CardContent>
       </Card>
+
+      <DocumentosPolizaCard polizaId={poliza.id} modo="portal" />
     </div>
   );
 }

@@ -76,7 +76,7 @@ export function CabeceraPersonal() {
           aria-describedby={undefined}
           className="top-3 translate-y-0 content-start pr-14 sm:p-5 sm:pr-14"
         >
-          <DialogTitle className="sr-only">Buscar cliente o ir a</DialogTitle>
+          <DialogTitle className="sr-only">Buscar cliente, póliza o recibo</DialogTitle>
           {buscando ? <BuscadorGlobal modo="dialogo" alNavegar={() => setBuscando(false)} /> : null}
         </DialogContent>
       </Dialog>

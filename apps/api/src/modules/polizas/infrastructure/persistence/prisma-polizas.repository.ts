@@ -1,21 +1,38 @@
-import type { Cuota, EstadoPoliza, OrdenPoliza } from '@oasis/shared';
+import type {
+  ActualizarRamoInput,
+  CrearRamoInput,
+  Cuota,
+  DocumentoPoliza,
+  EstadoPoliza,
+  GestionCobranza,
+  OrdenCartera,
+  OrdenPoliza,
+  RamoDetalle,
+  TipoMimeDocumentoPoliza,
+} from '@oasis/shared';
 import { aCentavos, aMonto, fechaEnGuayaquil } from '@oasis/shared';
 import { Inject, Injectable } from '@nestjs/common';
 
+import { esConflictoUnico } from '../../../../infrastructure/prisma/errores-prisma';
 import { PrismaService } from '../../../../infrastructure/prisma/prisma.service';
 import type { ClockPort } from '../../../../shared-kernel/clock.port';
+import { ConflictoError } from '../../../../shared-kernel/domain-error';
 import { TOKENS_TRANSVERSALES } from '../../../../shared-kernel/tokens';
 import { Prisma, type EstadoPago } from '../../../../generated/prisma/client';
 import { cuotaVencidaDe, proximaCuotaDe, type CuotaConEstado } from '../../domain/avance-poliza';
 import { polizaModificada } from '../../domain/errores';
 import { estadoDeCuota } from '../../domain/estado-cuota';
 import { formatearNumeroPoliza } from '../../domain/numero-poliza';
-import type { CuotaDelPlan } from '../../domain/plan-cuotas';
+import { validarReprogramacionCuotas, type CuotaDelPlan } from '../../domain/plan-cuotas';
 import { Poliza } from '../../domain/poliza';
 import type {
   CuotaEnCartera,
+  CuotaPorRecordar,
   DatosActualizarPoliza,
+  DatosCrearDocumentoPoliza,
+  DatosCrearGestionCobranza,
   DatosCrearPoliza,
+  DocumentoPolizaConRuta,
   FiltrosCartera,
   FiltrosPolizas,
   OpcionesPoliza,
@@ -37,6 +54,9 @@ interface FilaPoliza {
   estado: 'VIGENTE' | 'VENCIDA' | 'CANCELADA';
   cobertura: string | null;
   condiciones: string | null;
+  bienAsegurado: string | null;
+  beneficiarios: string | null;
+  deducible: string | null;
   createdAt: Date;
   updatedAt: Date;
   _count: { pagos: number; cuotas: number };
@@ -136,6 +156,9 @@ export class PrismaPolizasRepository implements PolizasRepositoryPort {
           fechaFin: aFecha(datos.fechaFin),
           cobertura: datos.cobertura,
           condiciones: datos.condiciones,
+          bienAsegurado: datos.bienAsegurado,
+          beneficiarios: datos.beneficiarios,
+          deducible: datos.deducible,
           // D11: pago único por defecto, creado en la misma escritura que la póliza.
           cuotas: {
             create: {
@@ -165,6 +188,7 @@ export class PrismaPolizasRepository implements PolizasRepositoryPort {
     const where: Prisma.PolizaWhereInput = {
       clienteId: filtros.clienteId,
       aseguradoraId: filtros.aseguradoraId,
+      ramoId: filtros.ramoId,
       estado: tieneFiltroVencimiento ? 'VIGENTE' : filtros.estado,
       ...(filtros.q ? { numero: { contains: filtros.q, mode: 'insensitive' as const } } : {}),
       ...(desde || hasta
@@ -283,6 +307,99 @@ export class PrismaPolizasRepository implements PolizasRepositoryPort {
     return this.listarCuotas(polizaId);
   }
 
+  /**
+   * HU-78: reprograma cuotas pendientes/parciales bajo `FOR UPDATE`, conservando intactas las
+   * `PAGADA` y las `AplicacionPago` existentes y recalculando el estado según `hoy` en Guayaquil.
+   */
+  async reprogramarCuotas(polizaId: string, cuotas: CuotaDelPlan[]): Promise<Cuota[]> {
+    const hoy = fechaEnGuayaquil(this.clock.ahora());
+    await this.prisma.$transaction(async (tx) => {
+      await this.bloquearCuotas(tx, polizaId);
+      const poliza = await tx.poliza.findUnique({
+        where: { id: polizaId },
+        select: { estado: true, primaTotal: true, fechaInicio: true, fechaFin: true },
+      });
+      if (!poliza || poliza.estado !== 'VIGENTE') {
+        throw polizaModificada();
+      }
+
+      const actuales = await tx.cuota.findMany({
+        where: { polizaId },
+        orderBy: { numero: 'asc' },
+        select: {
+          id: true,
+          numero: true,
+          valor: true,
+          valorPagado: true,
+          estado: true,
+          _count: { select: { aplicaciones: true } },
+        },
+      });
+
+      validarReprogramacionCuotas(
+        {
+          primaTotal: poliza.primaTotal.toFixed(2),
+          fechaInicio: poliza.fechaInicio.toISOString().slice(0, 10),
+          fechaFin: poliza.fechaFin.toISOString().slice(0, 10),
+        },
+        actuales.map((c) => ({
+          numero: c.numero,
+          valor: c.valor.toFixed(2),
+          valorPagado: c.valorPagado.toFixed(2),
+          estado: c.estado,
+          tieneAplicaciones: c._count.aplicaciones > 0,
+        })),
+        cuotas,
+      );
+
+      const numerosNuevos = new Set(cuotas.map((c) => c.numero));
+      const idsAEliminar = actuales
+        .filter((c) => c.estado !== 'PAGADA' && !numerosNuevos.has(c.numero))
+        .map((c) => c.id);
+      if (idsAEliminar.length > 0) {
+        await tx.cuota.deleteMany({ where: { id: { in: idsAEliminar } } });
+      }
+
+      const porNumero = new Map(actuales.map((c) => [c.numero, c]));
+      const porCrear: {
+        polizaId: string;
+        numero: number;
+        valor: string;
+        fechaVencimiento: Date;
+        estado: 'PENDIENTE' | 'PARCIAL' | 'PAGADA' | 'VENCIDA';
+      }[] = [];
+
+      for (const cuota of cuotas) {
+        const existente = porNumero.get(cuota.numero);
+        if (existente) {
+          const valorPagado = existente.valorPagado.toFixed(2);
+          await tx.cuota.update({
+            where: { id: existente.id },
+            data: {
+              valor: cuota.valor,
+              fechaVencimiento: aFecha(cuota.fechaVencimiento),
+              estado: estadoDeCuota({ ...cuota, valorPagado }, hoy),
+            },
+          });
+        } else {
+          porCrear.push({
+            polizaId,
+            numero: cuota.numero,
+            valor: cuota.valor,
+            fechaVencimiento: aFecha(cuota.fechaVencimiento),
+            estado: estadoDeCuota({ ...cuota, valorPagado: '0.00' }, hoy),
+          });
+        }
+      }
+
+      if (porCrear.length > 0) {
+        await tx.cuota.createMany({ data: porCrear });
+      }
+    });
+
+    return this.listarCuotas(polizaId);
+  }
+
   async listarCartera(
     filtros: FiltrosCartera,
   ): Promise<{ items: CuotaEnCartera[]; total: number }> {
@@ -317,7 +434,7 @@ export class PrismaPolizasRepository implements PolizasRepositoryPort {
             },
           },
         },
-        orderBy: [{ fechaVencimiento: 'asc' }, { numero: 'asc' }, { id: 'asc' }],
+        orderBy: this.ordenCartera(filtros.orden),
         skip: (filtros.pagina - 1) * filtros.porPagina,
         take: filtros.porPagina,
       }),
@@ -373,6 +490,171 @@ export class PrismaPolizasRepository implements PolizasRepositoryPort {
       });
       return actualizadas.length;
     });
+  }
+
+  async listarCuotasPorVencerEnFecha(fechaIso: string): Promise<CuotaPorRecordar[]> {
+    const filas = await this.prisma.cuota.findMany({
+      where: {
+        estado: { in: ['PENDIENTE', 'PARCIAL'] },
+        fechaVencimiento: aFecha(fechaIso),
+        poliza: { estado: 'VIGENTE' },
+      },
+      include: {
+        poliza: {
+          select: {
+            numero: true,
+            cliente: {
+              select: {
+                nombres: true,
+                apellidos: true,
+                razonSocial: true,
+                email: true,
+              },
+            },
+          },
+        },
+      },
+      orderBy: [{ polizaId: 'asc' }, { numero: 'asc' }],
+    });
+
+    return filas.map((fila) => {
+      const valorCentavos = Math.round(Number(fila.valor) * 100);
+      const pagadoCentavos = Math.round(Number(fila.valorPagado) * 100);
+      const pendiente = Math.max(0, valorCentavos - pagadoCentavos) / 100;
+      return {
+        cuotaId: fila.id,
+        numeroCuota: fila.numero,
+        fechaVencimiento: fila.fechaVencimiento.toISOString().slice(0, 10),
+        montoPendiente: pendiente.toFixed(2),
+        numeroPoliza: fila.poliza.numero,
+        clienteNombre: this.nombreCliente(fila.poliza.cliente),
+        clienteEmail: fila.poliza.cliente.email,
+      };
+    });
+  }
+
+  async crearDocumento(datos: DatosCrearDocumentoPoliza): Promise<DocumentoPoliza> {
+    const fila = await this.prisma.documentoPoliza.create({ data: datos });
+    return this.mapearDocumento(fila);
+  }
+
+  async listarDocumentosActivos(polizaId: string): Promise<DocumentoPoliza[]> {
+    const filas = await this.prisma.documentoPoliza.findMany({
+      where: { polizaId, activo: true },
+      orderBy: { creadoEn: 'desc' },
+    });
+    return filas.map((fila) => this.mapearDocumento(fila));
+  }
+
+  async buscarDocumentoActivo(
+    polizaId: string,
+    docId: string,
+  ): Promise<DocumentoPolizaConRuta | null> {
+    const fila = await this.prisma.documentoPoliza.findFirst({
+      where: { id: docId, polizaId, activo: true },
+    });
+    if (!fila) return null;
+    return { ...this.mapearDocumento(fila), rutaAlmacen: fila.rutaAlmacen };
+  }
+
+  async desactivarDocumento(polizaId: string, docId: string): Promise<DocumentoPoliza | null> {
+    const existente = await this.prisma.documentoPoliza.findFirst({
+      where: { id: docId, polizaId, activo: true },
+    });
+    if (!existente) return null;
+    const actualizado = await this.prisma.documentoPoliza.update({
+      where: { id: docId },
+      data: { activo: false },
+    });
+    return this.mapearDocumento(actualizado);
+  }
+
+  async existeCuota(cuotaId: string): Promise<boolean> {
+    const fila = await this.prisma.cuota.findUnique({
+      where: { id: cuotaId },
+      select: { id: true },
+    });
+    return fila !== null;
+  }
+
+  async listarGestionesCobranza(cuotaId: string): Promise<GestionCobranza[]> {
+    const filas = await this.prisma.gestionCobranza.findMany({
+      where: { cuotaId },
+      include: { creadoPor: { select: { nombre: true } } },
+      orderBy: { creadoEn: 'desc' },
+    });
+    return filas.map((fila) => this.mapearGestionCobranza(fila));
+  }
+
+  async crearGestionCobranza(datos: DatosCrearGestionCobranza): Promise<GestionCobranza> {
+    const fila = await this.prisma.gestionCobranza.create({
+      data: {
+        cuotaId: datos.cuotaId,
+        creadoPorId: datos.creadoPorId,
+        contactado: datos.contactado,
+        nota: datos.nota,
+        promesaPagoFecha: datos.promesaPagoFecha ? aFecha(datos.promesaPagoFecha) : null,
+      },
+      include: { creadoPor: { select: { nombre: true } } },
+    });
+    return this.mapearGestionCobranza(fila);
+  }
+
+  private ordenCartera(orden?: OrdenCartera): Prisma.CuotaOrderByWithRelationInput[] {
+    switch (orden) {
+      case 'vencimientoDesc':
+        return [{ fechaVencimiento: 'desc' }, { numero: 'asc' }, { id: 'asc' }];
+      case 'montoDesc':
+        return [{ valor: 'desc' }, { fechaVencimiento: 'asc' }, { id: 'asc' }];
+      case 'atrasoDesc':
+      case 'vencimientoAsc':
+      default:
+        return [{ fechaVencimiento: 'asc' }, { numero: 'asc' }, { id: 'asc' }];
+    }
+  }
+
+  private mapearGestionCobranza(fila: {
+    id: string;
+    cuotaId: string;
+    contactado: boolean;
+    nota: string;
+    promesaPagoFecha: Date | null;
+    creadoPorId: string;
+    creadoEn: Date;
+    creadoPor: { nombre: string };
+  }): GestionCobranza {
+    return {
+      id: fila.id,
+      cuotaId: fila.cuotaId,
+      contactado: fila.contactado,
+      nota: fila.nota,
+      promesaPagoFecha: fila.promesaPagoFecha
+        ? fila.promesaPagoFecha.toISOString().slice(0, 10)
+        : null,
+      registradoPorId: fila.creadoPorId,
+      registradoPorNombre: fila.creadoPor.nombre,
+      creadoEn: fila.creadoEn.toISOString(),
+    };
+  }
+
+  private mapearDocumento(fila: {
+    id: string;
+    polizaId: string;
+    nombreOriginal: string;
+    tipoMime: string;
+    tamanoBytes: number;
+    activo: boolean;
+    creadoEn: Date;
+  }): DocumentoPoliza {
+    return {
+      id: fila.id,
+      polizaId: fila.polizaId,
+      nombreOriginal: fila.nombreOriginal,
+      tipoMime: fila.tipoMime as TipoMimeDocumentoPoliza,
+      tamanoBytes: fila.tamanoBytes,
+      activo: fila.activo,
+      creadoEn: fila.creadoEn.toISOString(),
+    };
   }
 
   private async escribirPoliza(
@@ -498,6 +780,98 @@ export class PrismaPolizasRepository implements PolizasRepositoryPort {
     });
   }
 
+  async listarRamosCatalogo(incluirInactivos: boolean): Promise<RamoDetalle[]> {
+    const filas = await this.prisma.ramo.findMany({
+      where: incluirInactivos ? {} : { activo: true },
+      include: { _count: { select: { polizas: true } } },
+      orderBy: { nombre: 'asc' },
+    });
+    return filas.map((fila) => this.mapearRamoDetalle(fila));
+  }
+
+  async buscarRamoPorId(id: string): Promise<RamoDetalle | null> {
+    const fila = await this.prisma.ramo.findUnique({
+      where: { id },
+      include: { _count: { select: { polizas: true } } },
+    });
+    return fila ? this.mapearRamoDetalle(fila) : null;
+  }
+
+  async buscarRamoPorCodigoONombre(
+    codigo?: string,
+    nombre?: string,
+    exceptoId?: string,
+  ): Promise<RamoDetalle | null> {
+    const condiciones: Prisma.RamoWhereInput[] = [];
+    if (codigo) condiciones.push({ codigo });
+    if (nombre) condiciones.push({ nombre });
+    if (condiciones.length === 0) return null;
+    const fila = await this.prisma.ramo.findFirst({
+      where: {
+        OR: condiciones,
+        ...(exceptoId ? { id: { not: exceptoId } } : {}),
+      },
+      include: { _count: { select: { polizas: true } } },
+    });
+    return fila ? this.mapearRamoDetalle(fila) : null;
+  }
+
+  async crearRamo(datos: CrearRamoInput): Promise<RamoDetalle> {
+    try {
+      const fila = await this.prisma.ramo.create({
+        data: datos,
+        include: { _count: { select: { polizas: true } } },
+      });
+      return this.mapearRamoDetalle(fila);
+    } catch (error: unknown) {
+      if (esConflictoUnico(error)) {
+        throw new ConflictoError('Ya existe un ramo con ese código o nombre', {
+          motivo: 'RAMO_DUPLICADO',
+        });
+      }
+      throw error;
+    }
+  }
+
+  async actualizarRamo(id: string, datos: ActualizarRamoInput): Promise<RamoDetalle> {
+    try {
+      const fila = await this.prisma.ramo.update({
+        where: { id },
+        data: datos,
+        include: { _count: { select: { polizas: true } } },
+      });
+      return this.mapearRamoDetalle(fila);
+    } catch (error: unknown) {
+      if (esConflictoUnico(error)) {
+        throw new ConflictoError('Ya existe un ramo con ese nombre', {
+          campo: 'nombre',
+          motivo: 'NOMBRE_DUPLICADO',
+        });
+      }
+      throw error;
+    }
+  }
+
+  private mapearRamoDetalle(fila: {
+    id: string;
+    codigo: string;
+    nombre: string;
+    activo: boolean;
+    createdAt: Date;
+    updatedAt: Date;
+    _count: { polizas: number };
+  }): RamoDetalle {
+    return {
+      id: fila.id,
+      codigo: fila.codigo,
+      nombre: fila.nombre,
+      activo: fila.activo,
+      enUso: fila._count.polizas > 0,
+      createdAt: fila.createdAt.toISOString(),
+      updatedAt: fila.updatedAt.toISOString(),
+    };
+  }
+
   private async releerTrasEscribir(id: string, filasEscritas: number): Promise<Poliza> {
     if (filasEscritas === 0) {
       throw polizaModificada();
@@ -560,6 +934,9 @@ export class PrismaPolizasRepository implements PolizasRepositoryPort {
       estado: fila.estado,
       cobertura: fila.cobertura,
       condiciones: fila.condiciones,
+      bienAsegurado: fila.bienAsegurado,
+      beneficiarios: fila.beneficiarios,
+      deducible: fila.deducible,
       tienePagosValidados: fila._count.pagos > 0,
       enMora: fila._count.cuotas > 0,
       diasParaVencer:

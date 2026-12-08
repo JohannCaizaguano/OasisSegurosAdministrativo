@@ -22,6 +22,9 @@ export interface PropsPago {
   motivoRechazo: string | null;
   /** Nota de auditoría del operador. Interna: nunca se ancla. */
   nota: string | null;
+  comprobanteRuta?: string | null;
+  comprobanteNombre?: string | null;
+  comprobanteMime?: string | null;
   createdAt: string;
   updatedAt: string;
   /** Recibo emitido al validar; ausente si la consulta no lo leyó. */
@@ -104,6 +107,22 @@ export class Pago extends Entity<PropsPago> {
 
   get nota(): string | null {
     return this.props.nota;
+  }
+
+  get comprobanteRuta(): string | null {
+    return this.props.comprobanteRuta ?? null;
+  }
+
+  get comprobanteNombre(): string | null {
+    return this.props.comprobanteNombre ?? null;
+  }
+
+  get comprobanteMime(): string | null {
+    return this.props.comprobanteMime ?? null;
+  }
+
+  get tieneComprobante(): boolean {
+    return Boolean(this.props.comprobanteRuta);
   }
 
   get createdAt(): string {

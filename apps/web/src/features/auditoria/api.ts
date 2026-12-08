@@ -1,6 +1,6 @@
 import type { AccionAuditoria, RegistroBitacora, RespuestaPaginada } from '@oasis/shared';
 
-import { api } from '@/lib/api-client';
+import { api, apiBlob } from '@/lib/api-client';
 import { construirQuery } from '@/lib/utils';
 
 export interface FiltrosBitacora {
@@ -12,6 +12,9 @@ export interface FiltrosBitacora {
   hasta?: string;
 }
 
+/** HU-85: la exportación respeta los filtros pero no la paginación. */
+export type FiltrosExportacionBitacora = Omit<FiltrosBitacora, 'page' | 'pageSize'>;
+
 export type UsuarioFiltro = { id: string; email: string };
 
 export const auditoriaApi = {
@@ -19,4 +22,6 @@ export const auditoriaApi = {
     api.get<RespuestaPaginada<RegistroBitacora>>(`/bitacora${construirQuery({ ...filtros })}`),
   // ponytail: lista todos los usuarios con actividad en la bitácora; si crece, buscar por correo.
   listarUsuarios: () => api.get<UsuarioFiltro[]>('/bitacora/usuarios'),
+  exportar: (filtros: FiltrosExportacionBitacora) =>
+    apiBlob(`/bitacora/exportar${construirQuery({ ...filtros })}`),
 };

@@ -4,6 +4,7 @@ import {
   ActualizarPolizaUseCase,
   CambiarEstadoPolizaUseCase,
   CrearPolizaUseCase,
+  ListarPolizasUseCase,
 } from './polizas.use-cases';
 
 const POLIZA_ID = '11111111-1111-1111-1111-111111111111';
@@ -71,11 +72,25 @@ function crearDobles(poliza: Poliza | null = crearPoliza()) {
     }),
     cambiarEstado: jest.fn().mockResolvedValue(poliza),
     listarRamosActivos: jest.fn().mockResolvedValue([]),
+    listarRamosCatalogo: jest.fn().mockResolvedValue([]),
+    buscarRamoPorId: jest.fn(),
+    buscarRamoPorCodigoONombre: jest.fn(),
+    crearRamo: jest.fn(),
+    actualizarRamo: jest.fn(),
     listarCuotas: jest.fn().mockResolvedValue([cuota(1, '1500.50', '2026-01-01')]),
     reemplazarCuotas: jest.fn(),
+    reprogramarCuotas: jest.fn(),
     listarCartera: jest.fn(),
     marcarCuotasVencidas: jest.fn(),
     marcarPolizasVencidas: jest.fn(),
+    listarCuotasPorVencerEnFecha: jest.fn(),
+    crearDocumento: jest.fn(),
+    listarDocumentosActivos: jest.fn().mockResolvedValue([]),
+    buscarDocumentoActivo: jest.fn(),
+    desactivarDocumento: jest.fn(),
+    existeCuota: jest.fn(),
+    listarGestionesCobranza: jest.fn(),
+    crearGestionCobranza: jest.fn(),
   };
   return { polizas };
 }
@@ -230,6 +245,26 @@ describe('ActualizarPolizaUseCase', () => {
   });
 });
 
+describe('ListarPolizasUseCase', () => {
+  it('entrega el filtro de ramo junto con los demás al repositorio', async () => {
+    const deps = crearDobles();
+    jest.mocked(deps.polizas.listar).mockResolvedValue({ items: [], total: 0 });
+    const filtros = {
+      ramoId: RAMO_ID,
+      clienteId: CLIENTE_ID,
+      estado: 'VIGENTE' as const,
+      q: 'POL-001',
+      orden: 'recientes' as const,
+      pagina: 1,
+      porPagina: 20,
+    };
+
+    await new ListarPolizasUseCase(deps.polizas).ejecutar(filtros);
+
+    expect(deps.polizas.listar).toHaveBeenCalledWith(filtros);
+  });
+});
+
 describe('CambiarEstadoPolizaUseCase', () => {
   it('404 si la póliza no existe', async () => {
     const deps = crearDobles(null);
@@ -353,6 +388,39 @@ describe('Cobertura y condiciones (HU-51, D17)', () => {
     expect(deps.polizas.actualizar).toHaveBeenCalledWith(POLIZA_ID, {
       cobertura: 'Pérdida total',
       condiciones: null,
+    });
+    expect(deps.polizas.listarCuotas).not.toHaveBeenCalled();
+  });
+});
+
+describe('Bien asegurado, beneficiarios y deducible (HU-69)', () => {
+  it('crea la póliza con bienAsegurado, beneficiarios y deducible', async () => {
+    const deps = crearDobles();
+    const datos = {
+      ...DATOS_CREAR,
+      bienAsegurado: 'Toyota Corolla 2024 placa PBA-1234',
+      beneficiarios: 'María Pérez (100 %)',
+      deducible: '10 % mínimo USD 250',
+    };
+
+    await new CrearPolizaUseCase(deps.polizas).ejecutar(datos);
+
+    expect(deps.polizas.crear).toHaveBeenCalledWith(datos);
+  });
+
+  it('actualiza bienAsegurado y limpia deducible con null sin tocar cuotas', async () => {
+    const deps = crearDobles(crearPoliza({ tienePagosValidados: true }));
+
+    await new ActualizarPolizaUseCase(deps.polizas).ejecutar(POLIZA_ID, {
+      bienAsegurado: 'Departamento Quito Norte',
+      beneficiarios: 'Herederos legales',
+      deducible: null,
+    });
+
+    expect(deps.polizas.actualizar).toHaveBeenCalledWith(POLIZA_ID, {
+      bienAsegurado: 'Departamento Quito Norte',
+      beneficiarios: 'Herederos legales',
+      deducible: null,
     });
     expect(deps.polizas.listarCuotas).not.toHaveBeenCalled();
   });

@@ -1,5 +1,12 @@
 import { Inject, Injectable } from '@nestjs/common';
-import { fechaEnGuayaquil, proponerPlanCuotas, type ResumenImportacion } from '@oasis/shared';
+import {
+  errorImportacionSchema,
+  fechaEnGuayaquil,
+  proponerPlanCuotas,
+  type ImportacionResumen,
+  type ResumenImportacion,
+} from '@oasis/shared';
+import { z } from 'zod';
 
 import { Prisma } from '../../../../generated/prisma/client';
 import { esConflictoUnico } from '../../../../infrastructure/prisma/errores-prisma';
@@ -11,7 +18,9 @@ import { formatearNumeroPoliza } from '../../../polizas/domain/numero-poliza';
 import type {
   DatosImportacionConfirmada,
   EntradaReferencias,
+  FiltrosImportaciones,
   ImportacionesRepositoryPort,
+  ImportacionConErrores,
   ResultadoInsercion,
 } from '../../application/ports/importaciones.repository.port';
 import { errorDeFila, yaExisteCliente } from '../../domain/errores';
@@ -189,6 +198,51 @@ export class PrismaImportacionesRepository implements ImportacionesRepositoryPor
     };
   }
 
+  async listar(
+    filtros: FiltrosImportaciones,
+  ): Promise<{ items: ImportacionResumen[]; total: number }> {
+    const where: Prisma.ImportacionWhereInput = filtros.tipo ? { tipo: filtros.tipo } : {};
+    const [filas, total] = await this.prisma.$transaction([
+      this.prisma.importacion.findMany({
+        where,
+        include: { usuario: { select: { nombre: true } } },
+        orderBy: [{ creadoEn: 'desc' }, { id: 'desc' }],
+        skip: (filtros.pagina - 1) * filtros.porPagina,
+        take: filtros.porPagina,
+      }),
+      this.prisma.importacion.count({ where }),
+    ]);
+    return {
+      items: filas.map((fila) => ({
+        id: fila.id,
+        tipo: fila.tipo,
+        nombreArchivo: fila.archivoNombre,
+        totalFilas: fila.totalFilas,
+        exitosas: fila.importadas,
+        fallidas: fila.conError,
+        creadoEn: fila.creadoEn.toISOString(),
+        usuarioNombre: fila.usuario.nombre,
+      })),
+      total,
+    };
+  }
+
+  async buscarErrores(id: string): Promise<ImportacionConErrores | null> {
+    const fila = await this.prisma.importacion.findUnique({
+      where: { id },
+      select: { archivoNombre: true, resumen: true },
+    });
+    if (!fila) return null;
+
+    // El resumen lo escribió la confirmación; si falta o no tiene la forma esperada, no hay filas.
+    const resumen = fila.resumen as { errores?: unknown } | null;
+    const errores = z.array(errorImportacionSchema).safeParse(resumen?.errores ?? []);
+    return {
+      nombreArchivo: fila.archivoNombre,
+      errores: errores.success ? errores.data : [],
+    };
+  }
+
   private async insertarClientesUnoAUno(
     filas: readonly ClienteAImportar[],
   ): Promise<ResultadoInsercion> {
@@ -261,6 +315,7 @@ function aDatosCliente(fila: ClienteAImportar): Prisma.ClienteCreateManyInput {
     razonSocial: fila.razonSocial,
     email: fila.email,
     telefono: fila.telefono,
+    direccion: fila.direccion ?? null,
     busqueda: textoDeBusqueda({
       nombres: fila.nombres ?? null,
       apellidos: fila.apellidos ?? null,

@@ -153,7 +153,10 @@ describe('Solicitudes del titular (e2e)', () => {
       data: { venceEn: new Date(Date.now() + 24 * 60 * 60 * 1000) },
     });
 
-    const respuesta = await como(tokenOperador, 'get', '/api/v1/solicitudes-titular').expect(200);
+    // Filtra por el cliente propio: la base acumula solicitudes de corridas anteriores.
+    const respuesta = await como(tokenOperador, 'get', '/api/v1/solicitudes-titular')
+      .query({ q: acceso.email })
+      .expect(200);
     const fechas = (respuesta.body.data as Array<{ venceEn: string }>).map((fila) =>
       Date.parse(fila.venceEn),
     );

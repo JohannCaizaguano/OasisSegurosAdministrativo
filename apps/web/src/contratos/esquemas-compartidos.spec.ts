@@ -332,11 +332,14 @@ describe('esquemas de usuario del personal', () => {
     expect(crearUsuarioSchema.safeParse({ ...base, rol: 'CLIENTE' }).success).toBe(false);
   });
 
-  it('rechaza editar el correo de un usuario', () => {
+  it('permite editar el nombre y el correo de un usuario y rechaza campos desconocidos', () => {
     expect(actualizarUsuarioSchema.safeParse({ nombre: 'Otro Nombre' }).success).toBe(true);
     expect(
       actualizarUsuarioSchema.safeParse({ nombre: 'Otro', email: 'otro@oasis.com' }).success,
-    ).toBe(false);
+    ).toBe(true);
+    expect(actualizarUsuarioSchema.safeParse({ nombre: 'Otro', rolInvalido: true }).success).toBe(
+      false,
+    );
   });
 });
 
@@ -587,6 +590,17 @@ describe('listarPolizasQuerySchema (HU-14)', () => {
     expect(listarPolizasQuerySchema.safeParse({ orden: 'fechaFinAsc' }).success).toBe(true);
     expect(listarPolizasQuerySchema.safeParse({ orden: 'fechaFinDesc' }).success).toBe(true);
     expect(listarPolizasQuerySchema.safeParse({ orden: 'antiguas' }).success).toBe(false);
+  });
+
+  it('filtra por ramo: acepta un uuid, lo deja opcional y rechaza uno inválido en su campo', () => {
+    expect(listarPolizasQuerySchema.safeParse({}).success).toBe(true);
+
+    const valido = listarPolizasQuerySchema.safeParse({ ramoId: RAMO_ID });
+    expect(valido.success && valido.data.ramoId).toBe(RAMO_ID);
+
+    const invalido = listarPolizasQuerySchema.safeParse({ ramoId: 'Vehículos' });
+    expect(invalido.success).toBe(false);
+    expect(invalido.error?.issues[0]?.path).toEqual(['ramoId']);
   });
 });
 

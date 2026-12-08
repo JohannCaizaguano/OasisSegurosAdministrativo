@@ -21,8 +21,8 @@ describe('LineaTiempoAnclaje (HU-24)', () => {
     expect(enviado).toHaveTextContent('Enviado');
     expect(enviado).toHaveTextContent('Completado');
     expect(anclado).toHaveTextContent('Anclado');
-    // 15:00:12 UTC son las 10:00 en Guayaquil.
-    expect(anclado).toHaveTextContent(/20\/10\/2026.*10:00/);
+    // 15:00:12 UTC son las 10:00:12 en Guayaquil.
+    expect(anclado).toHaveTextContent(/20\/10\/2026.*10:00:12/);
     expect(anclado.querySelector('[data-tono="exito"]')).not.toBeNull();
   });
 
@@ -50,6 +50,22 @@ describe('LineaTiempoAnclaje (HU-24)', () => {
     expect(final).toHaveTextContent(/RPC caído/);
     expect(final.textContent?.length).toBeLessThan(260);
     expect(final.querySelector('[data-tono="error"]')).not.toBeNull();
+  });
+
+  it('un recibo anulado muestra la fecha y hora de la anulación', () => {
+    render(
+      <LineaTiempoAnclaje
+        recibo={reciboDetalle({
+          estado: 'ANULADO',
+          ancladoEn: '2026-10-20T15:00:12.000Z',
+          anuladoEn: '2026-10-21T16:30:00.000Z',
+        })}
+      />,
+    );
+    const final = pasos()[2];
+    expect(final).toHaveTextContent('Anulado');
+    // 16:30 UTC son las 11:30 en Guayaquil.
+    expect(final).toHaveTextContent(/21\/10\/2026.*11:30:00/);
   });
 
   it('enlaza la transacción en una pestaña nueva y segura', () => {

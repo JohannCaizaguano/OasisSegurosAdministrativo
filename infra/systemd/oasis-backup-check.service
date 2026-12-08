@@ -1,0 +1,15 @@
+[Unit]
+Description=Verificación semanal de integridad de respaldos restic de Oasis Seguros (ADR-026)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+User=oasis
+Group=oasis
+WorkingDirectory=/opt/oasis
+Environment=COMPOSE_DIR=/opt/oasis
+Environment=RESTIC_ENV_FILE=/etc/oasis/restic.env
+ExecStart=/opt/oasis/infra/scripts/backup-restic.sh --check
+StandardOutput=journal
+StandardError=journal

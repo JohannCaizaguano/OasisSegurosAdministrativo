@@ -52,6 +52,10 @@ class RecibosEnMemoria implements RecibosRepositoryPort {
     return null;
   }
 
+  async buscarDatosCorreo(): Promise<null> {
+    return null;
+  }
+
   async guardar(recibo: Recibo): Promise<Recibo> {
     this.guardados.push(recibo);
     return recibo;

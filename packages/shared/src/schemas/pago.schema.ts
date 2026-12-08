@@ -7,27 +7,55 @@ import { estadoReciboSchema, reciboResumenSchema } from './recibo.schema';
 export const metodoPagoSchema = z.enum(METODOS_PAGO);
 export const estadoPagoSchema = z.enum(ESTADOS_PAGO);
 
+const montoPagoSchema = montoDecimalSchema.refine(
+  (valor) => Number(valor) > 0,
+  'El monto debe ser mayor que cero',
+);
+
+const fechaPagoSchema = z.iso
+  .date()
+  .refine((fecha) => fecha <= fechaEnGuayaquil(new Date()), 'La fecha de pago no puede ser futura');
+
+const referenciaPagoSchema = z
+  .string()
+  .trim()
+  .min(1, 'La referencia es obligatoria')
+  .max(100, 'La referencia no puede superar los 100 caracteres');
+
+const notaPagoSchema = z.string().trim().max(300, 'La nota no puede superar los 300 caracteres');
+
 /** D6: monto positivo, referencia obligatoria y fecha que no sea futura en Guayaquil. */
 export const crearPagoSchema = z.object({
   polizaId: z.uuid('Seleccione una póliza'),
-  monto: montoDecimalSchema.refine(
-    (valor) => Number(valor) > 0,
-    'El monto debe ser mayor que cero',
-  ),
-  fechaPago: z.iso
-    .date()
-    .refine(
-      (fecha) => fecha <= fechaEnGuayaquil(new Date()),
-      'La fecha de pago no puede ser futura',
-    ),
+  monto: montoPagoSchema,
+  fechaPago: fechaPagoSchema,
   metodo: metodoPagoSchema,
-  referencia: z
-    .string()
-    .trim()
-    .min(1, 'La referencia es obligatoria')
-    .max(100, 'La referencia no puede superar los 100 caracteres'),
+  referencia: referenciaPagoSchema,
 });
 export type CrearPagoInput = z.infer<typeof crearPagoSchema>;
+
+export const actualizarPagoSchema = z
+  .object({
+    monto: montoPagoSchema.optional(),
+    fechaPago: fechaPagoSchema.optional(),
+    metodoPagoId: z.uuid('Seleccione un método de pago').optional(),
+    referencia: referenciaPagoSchema.optional(),
+    nota: notaPagoSchema.nullable().optional(),
+  })
+  .refine((value) => Object.values(value).some((campo) => campo !== undefined), {
+    message: 'Debe enviar al menos un campo a actualizar',
+  });
+export type ActualizarPagoInput = z.infer<typeof actualizarPagoSchema>;
+
+export const reportarPagoClienteSchema = z.object({
+  polizaId: z.uuid('Seleccione una póliza'),
+  monto: montoPagoSchema,
+  fechaPago: fechaPagoSchema,
+  metodoPagoId: z.uuid('Seleccione un método de pago'),
+  referencia: referenciaPagoSchema,
+  nota: notaPagoSchema.optional(),
+});
+export type ReportarPagoClienteInput = z.infer<typeof reportarPagoClienteSchema>;
 
 export const listarPagosQuerySchema = paginacionQuerySchema
   .extend({
@@ -59,13 +87,18 @@ export const pagoSchema = z.object({
   nota: z.string().nullish(),
   /** Motivo obligatorio del rechazo (HU-19). */
   motivoRechazo: z.string().nullish(),
+  comprobanteNombre: z.string().nullish(),
+  tieneComprobante: z.boolean().optional(),
   createdAt: z.iso.datetime(),
   updatedAt: z.iso.datetime(),
 });
 export type Pago = z.infer<typeof pagoSchema>;
 
-/** Fila de `/mis-pagos` (D7): el recibo solo existe si el pago fue validado. */
-export const pagoClienteSchema = pagoSchema.extend({
+/**
+ * Fila de `/mis-pagos` (D7): el recibo solo existe si el pago fue validado. La `nota` es interna
+ * del operador y no se expone al cliente.
+ */
+export const pagoClienteSchema = pagoSchema.omit({ nota: true }).extend({
   recibo: z.object({ id: z.uuid(), codigo: z.string() }).nullable(),
 });
 export type PagoCliente = z.infer<typeof pagoClienteSchema>;

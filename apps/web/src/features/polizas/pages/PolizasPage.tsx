@@ -9,6 +9,7 @@ import {
   CalendarRange,
   CalendarX,
   Clock,
+  Download,
   MoreHorizontal,
   Plus,
   ShieldCheck,
@@ -77,11 +78,16 @@ import { cn } from '@/lib/utils';
 
 import { FormularioPoliza } from '../components/FormularioPoliza';
 import { PlanCuotasDialog } from '../components/PlanCuotasDialog';
-import { useCambiarEstadoPoliza, useCatalogoAseguradoras, usePolizas } from '../hooks';
+import {
+  useCambiarEstadoPoliza,
+  useCatalogoAseguradoras,
+  useExportarPolizasCsv,
+  usePolizas,
+} from '../hooks';
 import { transcursoVigencia } from '../vigencia';
 
 const TODAS = 'TODAS';
-type ClaveFiltroUrl = 'venceEnDias' | 'venceDesde' | 'venceHasta';
+type ClaveFiltroUrl = 'venceEnDias' | 'venceDesde' | 'venceHasta' | 'estado' | 'ramoId';
 const ERROR_RANGO_VENCIMIENTO = '«Vence hasta» no puede ser anterior a «Vence desde»';
 
 /** HU-67: texto corto de días para vencer en filas vigentes. */
@@ -199,12 +205,16 @@ export function PolizasPage() {
     venceEnDiasParam === '30' ? 30 : venceEnDiasParam === '60' ? 60 : undefined;
   const venceDesde = filtrosUrl.leer('venceDesde');
   const venceHasta = filtrosUrl.leer('venceHasta');
+  // HU-30: la tarjeta «Por ramo» del inicio abre esta lista con el ramo ya elegido.
+  const ramoId = filtrosUrl.leer('ramoId');
   const rangoVencimientoInvalido = !!venceDesde && !!venceHasta && venceDesde > venceHasta;
 
   const [clienteId, setClienteId] = useState<string | undefined>(undefined);
   const [generacionCliente, setGeneracionCliente] = useState(0);
   const [aseguradoraId, setAseguradoraId] = useState(TODAS);
-  const [estado, setEstado] = useState<EstadoPoliza | typeof TODAS>(TODAS);
+  // HU-30: las cifras del inicio abren la lista ya filtrada por estado.
+  const estado: EstadoPoliza | typeof TODAS =
+    ESTADOS_POLIZA.find((valor) => valor === filtrosUrl.leer('estado')) ?? TODAS;
   const [orden, setOrden] = useState<OrdenPoliza>('recientes');
   const [pagina, setPagina] = useState(1);
   const [formularioAbierto, setFormularioAbierto] = useAbiertoDesdeUrl();
@@ -219,6 +229,7 @@ export function PolizasPage() {
   const consulta = usePolizas({
     clienteId,
     aseguradoraId: aseguradoraFiltro,
+    ramoId,
     estado: estado === TODAS ? undefined : estado,
     venceEnDias,
     venceDesde,
@@ -230,6 +241,7 @@ export function PolizasPage() {
   const filtrosConteo = {
     clienteId,
     aseguradoraId: aseguradoraFiltro,
+    ramoId,
     venceEnDias,
     venceDesde,
     venceHasta: rangoVencimientoInvalido ? undefined : venceHasta,
@@ -240,6 +252,7 @@ export function PolizasPage() {
   const canceladas = usePolizas({ ...filtrosConteo, estado: 'CANCELADA' });
   const aseguradoras = useCatalogoAseguradoras();
   const cambiarEstado = useCambiarEstadoPoliza();
+  const exportarCsv = useExportarPolizasCsv();
 
   const polizas = consulta.data?.data ?? [];
   const meta = consulta.data?.meta;
@@ -250,6 +263,7 @@ export function PolizasPage() {
   const hayFiltros =
     clienteId !== undefined ||
     aseguradoraId !== TODAS ||
+    ramoId !== undefined ||
     estado !== TODAS ||
     venceEnDias !== undefined ||
     venceDesde !== undefined ||
@@ -261,6 +275,7 @@ export function PolizasPage() {
   const resumenGlobal =
     clienteId === undefined &&
     aseguradoraFiltro === undefined &&
+    ramoId === undefined &&
     venceEnDias === undefined &&
     venceDesde === undefined &&
     venceHasta === undefined
@@ -297,6 +312,18 @@ export function PolizasPage() {
             etiqueta: `Aseguradora: ${nombreAseguradora ?? 'elegida'}`,
             alQuitar: () => {
               setAseguradoraId(TODAS);
+              setPagina(1);
+            },
+          },
+        ]
+      : []),
+    ...(ramoId
+      ? [
+          {
+            clave: 'ramoId',
+            etiqueta: 'Ramo: filtrado',
+            alQuitar: () => {
+              filtrosUrl.cambiar({ ramoId: undefined });
               setPagina(1);
             },
           },
@@ -473,15 +500,15 @@ export function PolizasPage() {
   }
 
   function cambiarCifra(clave: string | null) {
-    const siguiente = clave ?? TODAS;
-    setEstado(ESTADOS_POLIZA.find((valor) => valor === siguiente) ?? TODAS);
+    filtrosUrl.cambiar({
+      estado: ESTADOS_POLIZA.find((valor) => valor === (clave ?? TODAS)),
+    });
     setPagina(1);
   }
 
   function limpiarFiltros() {
     setClienteId(undefined);
     setAseguradoraId(TODAS);
-    setEstado(TODAS);
     filtrosUrl.limpiar();
     setOrden('recientes');
     setPagina(1);
@@ -512,6 +539,26 @@ export function PolizasPage() {
             : undefined
         }
       >
+        <Button
+          type="button"
+          variant="secondary"
+          disabled={exportarCsv.isPending}
+          onClick={() =>
+            exportarCsv.mutate({
+              clienteId,
+              aseguradoraId: aseguradoraFiltro,
+              ramoId,
+              estado: estado === TODAS ? undefined : estado,
+              venceEnDias,
+              venceDesde,
+              venceHasta: rangoVencimientoInvalido ? undefined : venceHasta,
+              orden,
+            })
+          }
+        >
+          <Download aria-hidden="true" />
+          {exportarCsv.isPending ? 'Exportando…' : 'Exportar CSV'}
+        </Button>
         <Button asChild variant="secondary">
           <Link viewTransition to="/importar">
             <Upload aria-hidden="true" />
@@ -571,6 +618,7 @@ export function PolizasPage() {
               [
                 clienteId,
                 aseguradoraFiltro,
+                ramoId,
                 estado !== TODAS,
                 venceEnDias !== undefined,
                 venceDesde !== undefined || venceHasta !== undefined,

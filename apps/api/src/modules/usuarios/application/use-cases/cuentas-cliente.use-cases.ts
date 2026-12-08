@@ -1,6 +1,10 @@
 import type { RestablecerContrasenaClienteRespuesta } from '@oasis/shared';
 
-import { NoEncontradoError, ReglaNegocioError } from '../../../../shared-kernel/domain-error';
+import {
+  ConflictoError,
+  NoEncontradoError,
+  ReglaNegocioError,
+} from '../../../../shared-kernel/domain-error';
 import type { RegistroAplicacion } from '../../../../shared-kernel/registro';
 import type { AlmacenSesionesPort } from '../../../auth/application/ports/almacen-sesiones.port';
 import type { HasherPort } from '../../../auth/application/ports/hasher.port';
@@ -111,5 +115,32 @@ export class ReactivarCuentaClienteUseCase {
       });
     }
     return this.usuarios.cambiarActivo(id, true);
+  }
+}
+
+export class CorregirCorreoClienteUseCase {
+  constructor(
+    private readonly usuarios: UsuariosRepositoryPort,
+    private readonly sesiones: AlmacenSesionesPort,
+  ) {}
+
+  async ejecutar(id: string, email: string): Promise<Usuario> {
+    const cuenta = await this.usuarios.buscarCuentaClientePorId(id);
+    if (!cuenta) {
+      throw new NoEncontradoError('Usuario', id);
+    }
+    const emailNormalizado = email.trim().toLowerCase();
+    const cambiaEmail = emailNormalizado !== cuenta.email;
+    if (cambiaEmail && (await this.usuarios.existeCorreo(emailNormalizado))) {
+      throw new ConflictoError('Ya existe un usuario con ese correo', {
+        campo: 'email',
+        motivo: 'EMAIL_DUPLICADO',
+      });
+    }
+    const usuario = await this.usuarios.actualizar(id, { email: emailNormalizado });
+    if (cambiaEmail) {
+      await this.sesiones.cerrarTodas(id);
+    }
+    return usuario;
   }
 }

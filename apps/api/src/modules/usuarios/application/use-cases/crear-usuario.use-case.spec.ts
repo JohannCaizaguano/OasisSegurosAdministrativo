@@ -61,6 +61,28 @@ describe('CrearUsuarioUseCase', () => {
       email: 'nuevo@oasis.com',
       nombre: 'Nuevo Usuario',
       rol: 'OPERADOR',
+      cargo: null,
+      passwordHash: 'hash-temporal',
+      debeCambiarContrasena: true,
+    });
+  });
+
+  it('persiste el cargo del usuario del personal cuando se informa', async () => {
+    const deps = crearDobles(crearUsuario({ cargo: 'Asesor Comercial' }));
+    const caso = new CrearUsuarioUseCase(deps.usuarios, deps.generador, deps.hasher);
+
+    await caso.ejecutar({
+      email: 'asesor@oasis.com',
+      nombre: 'Ana Asesora',
+      rol: 'OPERADOR',
+      cargo: 'Asesor Comercial',
+    });
+
+    expect(deps.usuarios.crear).toHaveBeenCalledWith({
+      email: 'asesor@oasis.com',
+      nombre: 'Ana Asesora',
+      rol: 'OPERADOR',
+      cargo: 'Asesor Comercial',
       passwordHash: 'hash-temporal',
       debeCambiarContrasena: true,
     });

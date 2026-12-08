@@ -36,4 +36,17 @@ describe('RegistrarSolicitudUseCase (D12)', () => {
       codigo: 'NO_ENCONTRADO',
     });
   });
+
+  it('guarda el detalle del cliente sin tocar la nota del personal', async () => {
+    const { caso } = crear({ id: CLIENTE, nombre: 'Ana Pérez' });
+
+    const solicitud = await caso.ejecutar({
+      clienteId: CLIENTE,
+      tipo: 'RECTIFICACION',
+      detalle: 'Actualizar la dirección de domicilio',
+    });
+
+    expect(solicitud.detalleCliente).toBe('Actualizar la dirección de domicilio');
+    expect(solicitud.nota).toBeNull();
+  });
 });

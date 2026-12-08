@@ -1,4 +1,4 @@
-import { normalizarBusqueda } from '@oasis/shared';
+import { normalizarBusqueda, type NotaCliente } from '@oasis/shared';
 import { Injectable } from '@nestjs/common';
 
 import { esConflictoUnico } from '../../../../infrastructure/prisma/errores-prisma';
@@ -10,6 +10,7 @@ import type {
   ClientesRepositoryPort,
   DatosActualizarCliente,
   DatosCrearCliente,
+  DatosCrearNotaCliente,
   FiltrosClientes,
   PaginaClientes,
 } from '../../application/ports/clientes.repository.port';
@@ -23,6 +24,9 @@ interface FilaCliente {
   razonSocial: string | null;
   email: string;
   telefono: string | null;
+  direccion?: string | null;
+  contactoAlterno?: string | null;
+  representanteLegal?: string | null;
   activo: boolean;
   _count?: { polizas: number };
   createdAt: Date;
@@ -50,6 +54,9 @@ export class PrismaClientesRepository implements ClientesRepositoryPort {
           razonSocial: datos.razonSocial,
           email: datos.email,
           telefono: datos.telefono,
+          direccion: datos.direccion ?? null,
+          contactoAlterno: datos.contactoAlterno ?? null,
+          representanteLegal: datos.representanteLegal ?? null,
           busqueda: textoDeBusqueda({
             nombres: datos.nombres ?? null,
             apellidos: datos.apellidos ?? null,
@@ -125,6 +132,41 @@ export class PrismaClientesRepository implements ClientesRepositoryPort {
     return fila !== null && fila.id !== exceptoId;
   }
 
+  async listarNotas(clienteId: string): Promise<NotaCliente[]> {
+    const filas = await this.prisma.notaCliente.findMany({
+      where: { clienteId },
+      include: { creadoPor: { select: { nombre: true } } },
+      orderBy: { creadoEn: 'desc' },
+    });
+    return filas.map((fila) => ({
+      id: fila.id,
+      clienteId: fila.clienteId,
+      autorId: fila.creadoPorId,
+      autorNombre: fila.creadoPor.nombre,
+      contenido: fila.contenido,
+      creadoEn: fila.creadoEn.toISOString(),
+    }));
+  }
+
+  async crearNota(datos: DatosCrearNotaCliente): Promise<NotaCliente> {
+    const fila = await this.prisma.notaCliente.create({
+      data: {
+        clienteId: datos.clienteId,
+        creadoPorId: datos.creadoPorId,
+        contenido: datos.contenido,
+      },
+      include: { creadoPor: { select: { nombre: true } } },
+    });
+    return {
+      id: fila.id,
+      clienteId: fila.clienteId,
+      autorId: fila.creadoPorId,
+      autorNombre: fila.creadoPor.nombre,
+      contenido: fila.contenido,
+      creadoEn: fila.creadoEn.toISOString(),
+    };
+  }
+
   /** D8: `undefined` si el cambio no toca ningún campo buscable (p. ej. solo `activo`). */
   private async busquedaActualizada(
     id: string,
@@ -167,6 +209,9 @@ export class PrismaClientesRepository implements ClientesRepositoryPort {
       razonSocial: fila.razonSocial,
       email: fila.email,
       telefono: fila.telefono,
+      direccion: fila.direccion ?? null,
+      contactoAlterno: fila.contactoAlterno ?? null,
+      representanteLegal: fila.representanteLegal ?? null,
       activo: fila.activo,
       tienePolizas: (fila._count?.polizas ?? 0) > 0,
       createdAt: fila.createdAt.toISOString(),

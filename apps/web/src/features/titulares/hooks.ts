@@ -3,13 +3,15 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
 
 import { ApiError } from '@/lib/api-client';
+import { descargarBlob } from '@/lib/descarga';
 
-import { titularesApi } from './api';
+import { titularesApi, type FiltrosSolicitudes } from './api';
 
-export function useSolicitudes() {
+export function useSolicitudes(filtros: FiltrosSolicitudes = {}) {
   return useQuery({
-    queryKey: ['solicitudes-titular'],
-    queryFn: () => titularesApi.listar(),
+    queryKey: ['solicitudes-titular', filtros],
+    queryFn: () => titularesApi.listar(filtros),
+    placeholderData: (anterior) => anterior,
   });
 }
 
@@ -45,21 +47,12 @@ export function useResolverSolicitud() {
   });
 }
 
-function descargar(contenido: Blob, nombre: string) {
-  const url = URL.createObjectURL(contenido);
-  const enlace = document.createElement('a');
-  enlace.href = url;
-  enlace.download = nombre;
-  enlace.click();
-  URL.revokeObjectURL(url);
-}
-
 /** D13: el JSON de la solicitud de acceso resuelta; el nombre viene del `Content-Disposition`. */
 export function useDescargarExportacion() {
   return useMutation({
     mutationFn: (id: string) => titularesApi.exportacion(id),
     onSuccess: ({ contenido, nombre }, id) => {
-      descargar(contenido, nombre ?? `datos-titular-${id}.json`);
+      descargarBlob(contenido, nombre ?? `datos-titular-${id}.json`);
     },
     onError: (error) => {
       toast.error(

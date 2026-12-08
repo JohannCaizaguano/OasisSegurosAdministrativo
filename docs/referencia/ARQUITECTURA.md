@@ -221,7 +221,7 @@ Todos los usuarios acceden al SRPP mediante inicio de sesión. Las aseguradoras 
 | --- | --- | --- |
 | auth | Inicio y cierre de sesión, renovación de tokens, recuperación de contraseña, cierre por inactividad | @nestjs/jwt, passport, argon2 |
 | usuarios | Cuentas del personal y de clientes, aceptación de la política de datos | Prisma |
-| clientes | Registro, consulta e importación de clientes | Prisma, exceljs |
+| clientes | Registro, consulta e importación de clientes | Prisma, SheetJS 0.20.3 |
 | polizas | Aseguradoras, pólizas, plan de cuotas, vencimientos y catálogos | Prisma, @nestjs/schedule |
 | pagos | Registro, validación individual y en lote, rechazo y aplicación de pagos a cuotas; carga de pagos notificados por las aseguradoras | Prisma, lector de Excel y CSV |
 | recibos | Emisión, anclaje, verificación y anulación de recibos; formato imprimible con QR y saldo de la cuenta operadora | viem, BullMQ, canonicalize, qrcode.react |
@@ -428,7 +428,7 @@ Todas las entidades usan `id: uuid` como clave primaria. Montos en `Decimal(12,2
 | AplicacionPago | pagoId (FK), cuotaId (FK), monto | N:1 Pago; N:1 Cuota |
 | Recibo | codigo (único, de verificación), pagoId (FK, único), idOnchain, hashRecibo, sal (hex), payloadCanonico (text), estado (PENDIENTE_ANCLAJE \| ENVIADO \| ANCLADO \| FALLIDO \| ANULADO), txHash, blockNumber, gasUsed, creadoEn, enviadoEn, ancladoEn | 1:0..1 con Pago |
 
-La fuente exacta de los campos es `apps/api/prisma/schema.prisma`; esta tabla resume las entidades del diagrama. El listado de pagos dispone del índice compuesto `(poliza_id, estado)` de HT-17.
+La fuente exacta de los campos es `apps/api/prisma/schema.prisma`; esta tabla resume las entidades del diagrama. Los campos `ultimoIngresoEn` (HU-62, S8) y `polizaAnteriorId` (HU-68, S8) y el índice compuesto `(poliza_id, estado)` de HT-17 (S7) se incorporan en sus respectivas migraciones.
 
 ### 9.1. Interfaz del contrato RegistroRecibos
 
@@ -529,10 +529,10 @@ Cada decisión se registra en docs/adr/ del repositorio.
 | ADR-022 | Importación de cartera en el servidor con vista previa | Aceptada |
 | ADR-023 | Notificaciones por correo desde el worker | Aceptada |
 | ADR-024 | Carga de pagos notificados por la aseguradora | Aceptada |
-| ADR-025 | Almacenamiento y entrega de comprobantes | Aceptada |
+| ADR-025 | Almacenamiento y entrega de comprobantes | Sin asignación documental |
 | ADR-026 | Respaldos cifrados con restic en almacenamiento externo | Aceptada |
-| ADR-027 | Segundo factor TOTP para el administrador | Aceptada |
-| ADR-028 | Generación de reportes en CSV y PDF en el servidor | Aceptada |
+| ADR-027 | Segundo factor TOTP para el administrador | Aceptada (S8) |
+| ADR-028 | Generación de reportes en CSV y PDF en el servidor | Sin asignación documental |
 | ADR-029 | @oasis/shared en CJS y ESM para el bundler | Aceptada |
 | ADR-030 | Colores del sistema alineados con la landing de Oasis Seguros | Aceptada |
 | ADR-031 | Diseño final de la interfaz: Claroscuro v2 | Aceptada |

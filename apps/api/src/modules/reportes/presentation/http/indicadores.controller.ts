@@ -1,7 +1,9 @@
 import { Controller, Get } from '@nestjs/common';
 import { ApiOperation, ApiTags } from '@nestjs/swagger';
+import { indicadoresPersonalQuerySchema, type IndicadoresPersonalQuery } from '@oasis/shared';
 
 import { Roles, UsuarioActual, type UsuarioAutenticado } from '../../../../common/auth/decorators';
+import { ZodQuery } from '../../../../common/pipes/zod-validation.pipe';
 import { ObtenerIndicadoresClienteUseCase } from '../../application/use-cases/obtener-indicadores-cliente.use-case';
 import { ObtenerIndicadoresPersonalUseCase } from '../../application/use-cases/obtener-indicadores-personal.use-case';
 
@@ -13,8 +15,8 @@ export class IndicadoresController {
   @Get()
   @Roles('ADMIN', 'OPERADOR')
   @ApiOperation({ summary: 'Indicadores del panel del personal (HU-30)' })
-  obtener() {
-    return this.obtenerIndicadores.ejecutar();
+  obtener(@ZodQuery(indicadoresPersonalQuerySchema) query: IndicadoresPersonalQuery) {
+    return this.obtenerIndicadores.ejecutar({ desde: query.desde, hasta: query.hasta });
   }
 }
 

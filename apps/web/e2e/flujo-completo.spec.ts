@@ -15,6 +15,9 @@ test('flujo completo de validación, anclaje y verificación con sesión', async
   page,
   request,
 }) => {
+  // La cola de anclaje tiene concurrencia 1 y `diseno.spec.ts` ocupa el otro worker casi toda
+  // la corrida: el anclaje puede tardar más que en aislamiento.
+  test.slow();
   await page.setExtraHTTPHeaders({ 'X-Forwarded-For': IP });
 
   // 0. Preparación por API: asegurar un pago REGISTRADO que validar en la UI.

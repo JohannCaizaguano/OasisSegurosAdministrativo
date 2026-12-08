@@ -40,3 +40,41 @@ export function polizaModificada(): ConflictoError {
 export function polizaNoVigente(mensaje: string): ReglaNegocioError {
   return new ReglaNegocioError(mensaje, { campo: 'estado', motivo: 'POLIZA_NO_VIGENTE' });
 }
+
+export function cuotaYaPagada(numero: number): ReglaNegocioError {
+  return new ReglaNegocioError(`La cuota ${numero} ya está pagada y no puede reprogramarse`, {
+    campo: 'cuotas',
+    motivo: 'CUOTA_YA_PAGADA',
+  });
+}
+
+export function valorMenorAPagado(indice: number, pagado: string): ReglaNegocioError {
+  return new ReglaNegocioError(
+    `El valor de la cuota no puede ser menor al monto ya pagado (${pagado})`,
+    {
+      campo: `cuotas.${indice}.valor`,
+      motivo: 'VALOR_MENOR_A_PAGADO',
+    },
+  );
+}
+
+export function numeracionReprogramacionInvalida(esperado: number): ReglaNegocioError {
+  return new ReglaNegocioError(
+    `La reprogramación debe iniciar en la cuota ${esperado} y continuar de forma consecutiva`,
+    { campo: 'cuotas', motivo: 'NUMERACION_INVALIDA' },
+  );
+}
+
+export function cuotaConAplicacionesNoEliminable(numero: number): ReglaNegocioError {
+  return new ReglaNegocioError(
+    `La cuota ${numero} tiene pagos aplicados y no puede eliminarse al reprogramar`,
+    { campo: 'cuotas', motivo: 'CUOTA_CON_APLICACIONES' },
+  );
+}
+
+export function maximoCuotasExcedido(maximo: number): ReglaNegocioError {
+  return new ReglaNegocioError(`El plan total no puede superar las ${maximo} cuotas`, {
+    campo: 'cuotas',
+    motivo: 'MAXIMO_CUOTAS_EXCEDIDO',
+  });
+}

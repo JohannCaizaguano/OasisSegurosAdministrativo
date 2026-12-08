@@ -1,11 +1,13 @@
-import { ShieldCheck } from 'lucide-react';
+import { ShieldCheck, Upload } from 'lucide-react';
 import { useState } from 'react';
 
 import { AvisoError, AvisoVacio } from '@/components/DataState';
 import { Encabezado } from '@/components/layout/Encabezado';
 import { Paginacion } from '@/components/Paginacion';
+import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
 
+import { ReportarPagoDialog } from '../components/ReportarPagoDialog';
 import { TarjetaPolizaPortal } from '../components/TarjetaPolizaPortal';
 import { useMisPolizasPortal } from '../hooks';
 
@@ -14,6 +16,7 @@ const PAGE_SIZE = 8;
 /** `/portal/polizas`: la cartera del cliente, una tarjeta por póliza. */
 export function PortalPolizasPage() {
   const [pagina, setPagina] = useState(1);
+  const [reportando, setReportando] = useState(false);
   const consulta = useMisPolizasPortal(pagina);
   const polizas = consulta.data?.data ?? [];
   const total = consulta.data?.meta.total ?? 0;
@@ -23,7 +26,12 @@ export function PortalPolizasPage() {
       <Encabezado
         titulo="Mis pólizas"
         descripcion="El saldo, el avance de sus pagos y la próxima cuota de cada póliza."
-      />
+      >
+        <Button type="button" onClick={() => setReportando(true)}>
+          <Upload aria-hidden="true" />
+          Reportar pago
+        </Button>
+      </Encabezado>
 
       {consulta.isLoading ? (
         <div className="grid gap-3" aria-hidden="true">
@@ -55,6 +63,7 @@ export function PortalPolizasPage() {
           />
         </div>
       )}
+      <ReportarPagoDialog abierto={reportando} alCambiarAbierto={setReportando} />
     </div>
   );
 }

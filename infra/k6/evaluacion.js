@@ -171,10 +171,10 @@ export function registrarPoliza(d) {
   const i = __VU * 100000 + __ITER;
   const inicio = hoy();
   const fin = new Date(Date.parse(inicio) + 365 * 86400 * 1000).toISOString().slice(0, 10);
+  // HU-65: el API asigna el correlativo `POL-AAAA-NNNNN` automáticamente.
   const r = http.post(
     `${BASE_URL}/api/v1/polizas`,
     JSON.stringify({
-      numero: `EVAL-${ESCENARIO}-${Date.now()}-${i}`,
       clienteId: elegir(d.clientes, i),
       aseguradoraId: elegir(d.aseguradoras, i),
       ramoId: elegir(d.ramos, i),

@@ -70,4 +70,50 @@ describe('cobertura de @Roles', () => {
     expect(roles('UsuariosController.reactivarCliente')).toEqual(['ADMIN']);
     expect(roles('PagosController.validarLote')).toEqual(['ADMIN', 'OPERADOR']);
   });
+
+  it('catálogos solo ADMIN escribe, documentos de póliza y reprogramación de cuotas por rol', () => {
+    const roles = (clave: string) =>
+      [...(rutasDeclaradas().find((ruta) => ruta.clave === clave)?.roles ?? [])].sort();
+    expect(roles('RamosController.listar')).toEqual(['ADMIN', 'OPERADOR']);
+    expect(roles('RamosController.crear')).toEqual(['ADMIN']);
+    expect(roles('RamosController.actualizar')).toEqual(['ADMIN']);
+    expect(roles('RamosController.desactivar')).toEqual(['ADMIN']);
+    expect(roles('RamosController.reactivar')).toEqual(['ADMIN']);
+    expect(roles('MetodosPagoController.listar')).toEqual(['ADMIN', 'OPERADOR']);
+    expect(roles('MetodosPagoController.crear')).toEqual(['ADMIN']);
+    expect(roles('MetodosPagoController.actualizar')).toEqual(['ADMIN']);
+    expect(roles('MetodosPagoController.desactivar')).toEqual(['ADMIN']);
+    expect(roles('MetodosPagoController.reactivar')).toEqual(['ADMIN']);
+    expect(roles('DocumentosPolizaController.adjuntar')).toEqual(['ADMIN', 'OPERADOR']);
+    expect(roles('DocumentosPolizaController.listar')).toEqual(['ADMIN', 'OPERADOR']);
+    expect(roles('DocumentosPolizaController.descargar')).toEqual(['ADMIN', 'OPERADOR']);
+    expect(roles('DocumentosPolizaController.desactivar')).toEqual(['ADMIN', 'OPERADOR']);
+    expect(roles('MisDocumentosPolizaController.listar')).toEqual(['CLIENTE']);
+    expect(roles('MisDocumentosPolizaController.descargar')).toEqual(['CLIENTE']);
+    expect(roles('CuotasController.reprogramar')).toEqual(['ADMIN', 'OPERADOR']);
+  });
+
+  it('cuentas, sesiones, notas de cliente y perfil del portal respetan los roles', () => {
+    const roles = (clave: string) =>
+      [...(rutasDeclaradas().find((ruta) => ruta.clave === clave)?.roles ?? [])].sort();
+    expect(roles('UsuariosController.corregirCorreoDeCliente')).toEqual(['ADMIN']);
+    expect(roles('AuthController.actualizarMiPerfil')).toEqual(['ADMIN', 'OPERADOR']);
+    expect(roles('AuthController.listarSesiones')).toEqual(['ADMIN', 'CLIENTE', 'OPERADOR']);
+    expect(roles('AuthController.revocarOtrasSesiones')).toEqual(['ADMIN', 'CLIENTE', 'OPERADOR']);
+    expect(roles('AuthController.revocarSesion')).toEqual(['ADMIN', 'CLIENTE', 'OPERADOR']);
+    expect(roles('ClientesController.listarNotas')).toEqual(['ADMIN', 'OPERADOR']);
+    expect(roles('ClientesController.crearNota')).toEqual(['ADMIN', 'OPERADOR']);
+    expect(roles('MiPerfilClienteController.obtener')).toEqual(['CLIENTE']);
+    expect(roles('MiPerfilClienteController.actualizar')).toEqual(['CLIENTE']);
+  });
+
+  it('buscador global, solicitudes del portal y sistema (HU-56, HU-57 y HU-84)', () => {
+    const roles = (clave: string) =>
+      [...(rutasDeclaradas().find((ruta) => ruta.clave === clave)?.roles ?? [])].sort();
+    expect(roles('BusquedaController.buscar')).toEqual(['ADMIN', 'CLIENTE', 'OPERADOR']);
+    expect(roles('MisSolicitudesController.crear')).toEqual(['CLIENTE']);
+    expect(roles('MisSolicitudesController.listar')).toEqual(['CLIENTE']);
+    expect(roles('SistemaController.estado')).toEqual(['ADMIN']);
+    expect(roles('SistemaController.ejecutarTarea')).toEqual(['ADMIN']);
+  });
 });

@@ -19,6 +19,7 @@ vi.mock('../api', () => ({
     reactivar: vi.fn(),
     restablecerContrasena: vi.fn(),
     listarCuentasCliente: vi.fn(),
+    corregirCorreoCliente: vi.fn(),
     restablecerContrasenaCliente: vi.fn(),
     desactivarCuentaCliente: vi.fn(),
     reactivarCuentaCliente: vi.fn(),
@@ -27,6 +28,7 @@ vi.mock('../api', () => ({
 
 const listar = vi.mocked(usuariosApi.listar);
 const crear = vi.mocked(usuariosApi.crear);
+const actualizar = vi.mocked(usuariosApi.actualizar);
 const desactivar = vi.mocked(usuariosApi.desactivar);
 
 const ADMIN_ID = '11111111-1111-1111-1111-111111111111';
@@ -320,6 +322,100 @@ describe('UsuariosPage · Cuentas de clientes (HU-60)', () => {
 
     await waitFor(() =>
       expect(usuariosApi.desactivarCuentaCliente).toHaveBeenCalledWith(CUENTA_CLIENTE.id),
+    );
+  });
+
+  it('permite corregir el correo de una cuenta de cliente (HU-61)', async () => {
+    vi.mocked(usuariosApi.corregirCorreoCliente).mockResolvedValue({
+      ...CUENTA_CLIENTE,
+      email: 'ana.corregida@example.com',
+    });
+    montar();
+    await screen.findByText('Operador Oasis');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Cuentas de clientes' }));
+    await screen.findByText('ana@example.com');
+
+    const menu = screen.getByTestId(`menu-cuenta-cliente-${CUENTA_CLIENTE.id}`);
+    fireEvent.pointerDown(menu, { button: 0 });
+    fireEvent.click(menu);
+    fireEvent.click(await screen.findByRole('menuitem', { name: 'Corregir correo' }));
+
+    const dialogo = await screen.findByRole('dialog', { name: /Corregir correo/i });
+    const campoCorreo = within(dialogo).getByLabelText('Nuevo correo electrónico');
+    fireEvent.change(campoCorreo, { target: { value: 'ANA.CORREGIDA@EXAMPLE.COM' } });
+    fireEvent.click(within(dialogo).getByRole('button', { name: 'Guardar correo' }));
+
+    await waitFor(() =>
+      expect(usuariosApi.corregirCorreoCliente).toHaveBeenCalledWith(CUENTA_CLIENTE.id, {
+        email: 'ana.corregida@example.com',
+      }),
+    );
+  });
+});
+
+describe('UsuariosPage · cargo y corrección de correo (HU-55 y HU-61)', () => {
+  it('permite registrar el cargo opcional al crear usuario y lo muestra en la fila solo si existe', async () => {
+    listar.mockResolvedValue(
+      respuesta([
+        { ...ADMIN, cargo: 'Gerente General' },
+        { ...OPERADOR, cargo: null },
+      ]),
+    );
+    crear.mockResolvedValue({
+      usuario: { ...OPERADOR, cargo: 'Ejecutiva de cuentas' },
+      contrasenaTemporal: 'Temporal.123',
+    });
+    montar();
+
+    expect(await screen.findByText(/Gerente General/)).toBeInTheDocument();
+    expect(screen.getByText('operador@oasis.com')).toBeInTheDocument();
+    expect(screen.queryByText(/operador@oasis\.com ·/)).not.toBeInTheDocument();
+
+    fireEvent.click(screen.getByTestId('boton-nuevo-usuario'));
+    llenarNuevoUsuario('nuevo@oasis.com');
+    fireEvent.change(screen.getByLabelText('Cargo'), {
+      target: { value: 'Ejecutiva de cuentas' },
+    });
+    fireEvent.click(screen.getByTestId('boton-guardar-usuario'));
+
+    await waitFor(() =>
+      expect(crear).toHaveBeenCalledWith(
+        expect.objectContaining({
+          email: 'nuevo@oasis.com',
+          nombre: 'Nuevo Operador',
+          cargo: 'Ejecutiva de cuentas',
+        }),
+      ),
+    );
+  });
+
+  it('permite editar el correo y cargo en el diálogo de edición avisando el cierre de sesiones', async () => {
+    actualizar.mockResolvedValue({
+      ...OPERADOR,
+      email: 'operador.nuevo@oasis.com',
+      cargo: 'Analista',
+    });
+    montar();
+    await screen.findByText('Operador Oasis');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Editar a Operador Oasis' }));
+    const dialogo = await screen.findByRole('dialog');
+
+    expect(within(dialogo).getByText(/cerrará todas las sesiones/i)).toBeInTheDocument();
+    const campoCorreo = within(dialogo).getByLabelText('Correo electrónico');
+    expect(campoCorreo).toHaveValue('operador@oasis.com');
+
+    fireEvent.change(campoCorreo, { target: { value: 'operador.nuevo@oasis.com' } });
+    fireEvent.change(within(dialogo).getByLabelText('Cargo'), { target: { value: 'Analista' } });
+    fireEvent.click(within(dialogo).getByTestId('boton-guardar-usuario'));
+
+    await waitFor(() =>
+      expect(actualizar).toHaveBeenCalledWith(OPERADOR_ID, {
+        nombre: 'Operador Oasis',
+        email: 'operador.nuevo@oasis.com',
+        cargo: 'Analista',
+      }),
     );
   });
 });

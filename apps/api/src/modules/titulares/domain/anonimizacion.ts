@@ -31,6 +31,9 @@ export interface DatosAnonimizadosCliente {
   identificacion: string;
   email: string;
   telefono: null;
+  direccion: null;
+  contactoAlterno: null;
+  representanteLegal: null;
   busqueda: null;
   activo: false;
 }
@@ -48,6 +51,9 @@ export function datosAnonimizadosCliente(
     identificacion: identificacionAnonima(semilla),
     email: correoAnonimizado(clienteId),
     telefono: null,
+    direccion: null,
+    contactoAlterno: null,
+    representanteLegal: null,
     busqueda: null,
     activo: false,
   };

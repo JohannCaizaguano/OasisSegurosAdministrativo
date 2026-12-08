@@ -53,8 +53,9 @@ export async function crearPolizaPropia(
   request: APIRequestContext,
   headers: Record<string, string>,
   opciones: { clienteId?: string; prima?: string; cobertura?: string; condiciones?: string } = {},
-): Promise<{ id: string; numero: string; clienteId: string }> {
+): Promise<{ id: string; numero: string; clienteId: string; clienteNombre?: string }> {
   let clienteId = opciones.clienteId;
+  let clienteNombre: string | undefined;
   if (!clienteId) {
     const sufijo = Date.now();
     // La identificación se sortea y, si coincidiera con otra fila, se reintenta con otra semilla.
@@ -71,6 +72,7 @@ export async function crearPolizaPropia(
       });
       if (cliente.ok()) {
         clienteId = ((await cliente.json()) as { id: string }).id;
+        clienteNombre = `Cliente E2E ${sufijo}`;
         break;
       }
       expect(cliente.status(), await cliente.text()).toBe(409);
@@ -102,7 +104,7 @@ export async function crearPolizaPropia(
   });
   expect(poliza.ok(), await poliza.text()).toBeTruthy();
   const creada = (await poliza.json()) as { id: string; numero: string };
-  return { id: creada.id, numero: creada.numero, clienteId };
+  return { id: creada.id, numero: creada.numero, clienteId, clienteNombre };
 }
 
 /** Enlace «Pagos» del riel: con pagos por validar se llama «Pagos, N por validar» (D26 c). */

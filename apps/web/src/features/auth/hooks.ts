@@ -1,7 +1,13 @@
-import type { AceptarPoliticaInput, CambiarContrasenaInput, LoginInput } from '@oasis/shared';
+import type {
+  AceptarPoliticaInput,
+  ActualizarMiPerfilPersonalInput,
+  CambiarContrasenaInput,
+  LoginInput,
+} from '@oasis/shared';
 import { AVISO_INACTIVIDAD_MS, INACTIVIDAD_SESION_MS, LATIDO_SESION_MS } from '@oasis/shared';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { toast } from 'sonner';
 
 import { useAuthStore, type MotivoCierre } from '@/lib/auth-store';
 import { msDesdeUltimaPeticion, refrescarToken } from '@/lib/api-client';
@@ -64,6 +70,49 @@ export function useSesionActual(habilitada = true) {
     queryFn: () => authApi.me(),
     enabled: habilitada,
     staleTime: 60_000,
+  });
+}
+
+export function useActualizarMiPerfil() {
+  const actualizarUsuario = useAuthStore((estado) => estado.actualizarUsuario);
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (datos: ActualizarMiPerfilPersonalInput) => authApi.actualizarMiPerfil(datos),
+    onSuccess: (actualizado) => {
+      actualizarUsuario({ nombre: actualizado.nombre, cargo: actualizado.cargo ?? null });
+      toast.success('Datos actualizados');
+      void queryClient.invalidateQueries({ queryKey: ['sesion'] });
+      void queryClient.invalidateQueries({ queryKey: ['auth', 'me'] });
+    },
+  });
+}
+
+export function useSesionesActivas() {
+  return useQuery({
+    queryKey: ['auth', 'sesiones'],
+    queryFn: () => authApi.sesiones(),
+  });
+}
+
+export function useCerrarSesionActiva() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (sid: string) => authApi.cerrarSesionActiva(sid),
+    onSuccess: () => {
+      toast.success('Sesión cerrada');
+      void queryClient.invalidateQueries({ queryKey: ['auth', 'sesiones'] });
+    },
+  });
+}
+
+export function useCerrarOtrasSesiones() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: () => authApi.cerrarOtrasSesiones(),
+    onSuccess: () => {
+      toast.success('Se cerraron las demás sesiones');
+      void queryClient.invalidateQueries({ queryKey: ['auth', 'sesiones'] });
+    },
   });
 }
 

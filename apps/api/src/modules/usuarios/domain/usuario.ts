@@ -6,6 +6,7 @@ export interface PropsUsuario {
   id: string;
   email: string;
   nombre: string;
+  cargo?: string | null;
   rol: Rol;
   activo: boolean;
   clienteId: string | null;
@@ -30,6 +31,10 @@ export class Usuario extends Entity<PropsUsuario> {
 
   get nombre(): string {
     return this.props.nombre;
+  }
+
+  get cargo(): string | null {
+    return this.props.cargo ?? null;
   }
 
   get rol(): Rol {

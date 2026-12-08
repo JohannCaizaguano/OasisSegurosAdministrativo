@@ -1,9 +1,16 @@
 import type { ActualizarUsuarioInput } from '@oasis/shared';
 
-import { NoEncontradoError, ReglaNegocioError } from '../../../../shared-kernel/domain-error';
+import {
+  ConflictoError,
+  NoEncontradoError,
+  ReglaNegocioError,
+} from '../../../../shared-kernel/domain-error';
 import type { AlmacenSesionesPort } from '../../../auth/application/ports/almacen-sesiones.port';
 import type { Usuario } from '../../domain/usuario';
-import type { UsuariosRepositoryPort } from '../ports/usuarios.repository.port';
+import type {
+  DatosActualizarUsuario,
+  UsuariosRepositoryPort,
+} from '../ports/usuarios.repository.port';
 
 export class EditarUsuarioUseCase {
   constructor(
@@ -16,6 +23,26 @@ export class EditarUsuarioUseCase {
     if (!existente) {
       throw new NoEncontradoError('Usuario', id);
     }
+
+    const emailNormalizado =
+      datos.email !== undefined ? datos.email.trim().toLowerCase() : undefined;
+    const cambiaEmail = emailNormalizado !== undefined && emailNormalizado !== existente.email;
+    if (cambiaEmail && (await this.usuarios.existeCorreo(emailNormalizado))) {
+      throw new ConflictoError('Ya existe un usuario con ese correo', {
+        campo: 'email',
+        motivo: 'EMAIL_DUPLICADO',
+      });
+    }
+
+    const datosActualizar: DatosActualizarUsuario = {
+      ...(datos.nombre !== undefined ? { nombre: datos.nombre } : {}),
+      ...(emailNormalizado !== undefined ? { email: emailNormalizado } : {}),
+      ...(datos.rol !== undefined ? { rol: datos.rol } : {}),
+      ...(datos.cargo !== undefined
+        ? { cargo: datos.cargo?.trim() ? datos.cargo.trim() : null }
+        : {}),
+    };
+
     const cambiaRol = datos.rol !== undefined && datos.rol !== existente.rol;
     if (cambiaRol) {
       if (id === actorId) {
@@ -23,17 +50,18 @@ export class EditarUsuarioUseCase {
           motivo: 'AUTO_MODIFICACION',
         });
       }
-      const resultado = await this.usuarios.actualizarSiNoEsUltimoAdmin(id, datos);
+      const resultado = await this.usuarios.actualizarSiNoEsUltimoAdmin(id, datosActualizar);
       if (resultado === 'ultimo-admin') {
         throw new ReglaNegocioError('No se puede quitar el rol al último administrador activo', {
           motivo: 'ULTIMO_ADMIN',
         });
       }
-      // Si Redis falla aquí (502), el rol ya quedó guardado y el refresco emite el nuevo: el viejo
-      // vive como mucho lo que dura el access token, así que no hace falta reintentar.
       await this.sesiones.cerrarTodas(id);
     } else {
-      await this.usuarios.actualizar(id, datos);
+      await this.usuarios.actualizar(id, datosActualizar);
+      if (cambiaEmail) {
+        await this.sesiones.cerrarTodas(id);
+      }
     }
     return this.releer(id);
   }

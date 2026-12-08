@@ -2,7 +2,7 @@ import type { ReciboDetalle } from '@oasis/shared';
 import { Ban, Check, Circle, Clock, ExternalLink, X } from 'lucide-react';
 
 import { LineaTiempo, type PasoLineaTiempo } from '@/components/LineaTiempo';
-import { formatearFecha } from '@/lib/format';
+import { formatearFechaHoraEcuador } from '@/lib/format';
 
 const MAX_ERROR = 160;
 
@@ -17,7 +17,11 @@ function resumir(texto: string): string {
 function pasoFinal(recibo: ReciboDetalle): PasoLineaTiempo {
   switch (recibo.estado) {
     case 'ANCLADO':
-      return { titulo: 'Anclado', ...COMPLETADO, fecha: formatearFecha(recibo.ancladoEn) };
+      return {
+        titulo: 'Anclado',
+        ...COMPLETADO,
+        fecha: recibo.ancladoEn ? formatearFechaHoraEcuador(recibo.ancladoEn) : null,
+      };
     case 'ENVIADO':
       return { titulo: 'Anclado', ...EN_CURSO };
     case 'FALLIDO':
@@ -36,6 +40,7 @@ function pasoFinal(recibo: ReciboDetalle): PasoLineaTiempo {
       return {
         titulo: 'Anulado',
         estado: recibo.ancladoEn ? 'Anulado tras anclarse' : 'Anulado',
+        fecha: recibo.anuladoEn ? formatearFechaHoraEcuador(recibo.anuladoEn) : null,
         tono: 'neutro',
         icono: Ban,
       };
@@ -46,10 +51,14 @@ function pasoFinal(recibo: ReciboDetalle): PasoLineaTiempo {
 
 function pasosDe(recibo: ReciboDetalle): PasoLineaTiempo[] {
   const enviado: PasoLineaTiempo = recibo.enviadoEn
-    ? { titulo: 'Enviado', ...COMPLETADO, fecha: formatearFecha(recibo.enviadoEn) }
+    ? {
+        titulo: 'Enviado',
+        ...COMPLETADO,
+        fecha: formatearFechaHoraEcuador(recibo.enviadoEn),
+      }
     : { titulo: 'Enviado', ...(recibo.estado === 'PENDIENTE_ANCLAJE' ? EN_CURSO : PENDIENTE) };
   return [
-    { titulo: 'Creado', ...COMPLETADO, fecha: formatearFecha(recibo.creadoEn) },
+    { titulo: 'Creado', ...COMPLETADO, fecha: formatearFechaHoraEcuador(recibo.creadoEn) },
     enviado,
     pasoFinal(recibo),
   ];

@@ -3,6 +3,7 @@ import { Module } from '@nestjs/common';
 import { ASEGURADORAS_REPOSITORY } from './application/ports/aseguradoras.repository.port';
 import {
   ActualizarAseguradoraUseCase,
+  CambiarEstadoAseguradoraUseCase,
   CrearAseguradoraUseCase,
   ListarAseguradorasUseCase,
   ObtenerAseguradoraUseCase,
@@ -33,6 +34,11 @@ import { AseguradorasController } from './presentation/http/aseguradoras.control
       provide: ActualizarAseguradoraUseCase,
       inject: [ASEGURADORAS_REPOSITORY],
       useFactory: (repo: PrismaAseguradorasRepository) => new ActualizarAseguradoraUseCase(repo),
+    },
+    {
+      provide: CambiarEstadoAseguradoraUseCase,
+      inject: [ASEGURADORAS_REPOSITORY],
+      useFactory: (repo: PrismaAseguradorasRepository) => new CambiarEstadoAseguradoraUseCase(repo),
     },
   ],
   exports: [ASEGURADORAS_REPOSITORY],

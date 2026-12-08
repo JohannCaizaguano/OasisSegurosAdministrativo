@@ -33,6 +33,7 @@ const VENCIDA: SolicitudTitular = {
   estado: 'PENDIENTE',
   resueltaEn: null,
   resueltaPorId: null,
+  detalleCliente: 'Corregir mi teléfono',
   nota: null,
   porVencer: true,
 };
@@ -47,6 +48,7 @@ const POR_VENCER: SolicitudTitular = {
   estado: 'PENDIENTE',
   resueltaEn: null,
   resueltaPorId: null,
+  detalleCliente: 'Copia de mi póliza de vehículo',
   nota: null,
   porVencer: true,
 };
@@ -61,6 +63,7 @@ const ELIMINACION: SolicitudTitular = {
   estado: 'PENDIENTE',
   resueltaEn: null,
   resueltaPorId: null,
+  detalleCliente: 'Quiero que borren mis datos',
   nota: null,
   porVencer: false,
 };
@@ -75,6 +78,7 @@ const RESUELTA: SolicitudTitular = {
   estado: 'RESUELTA',
   resueltaEn: '2026-11-27T15:00:00.000Z',
   resueltaPorId: '99999999-9999-4999-8999-999999999999',
+  detalleCliente: 'Necesito una copia de mi póliza',
   nota: 'Se entregaron sus datos.',
   porVencer: false,
 };
@@ -93,7 +97,7 @@ const CLIENTE_CARLOS: ClienteDetalle = {
   updatedAt: '2026-10-01T12:00:00.000Z',
 };
 
-function montar(rol: Rol = 'ADMIN') {
+function montar(rol: Rol = 'ADMIN', ruta = '/solicitudes-titular') {
   useAuthStore.setState({
     accessToken: 'token',
     autenticado: true,
@@ -109,7 +113,7 @@ function montar(rol: Rol = 'ADMIN') {
     <QueryClientProvider
       client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}
     >
-      <MemoryRouter>
+      <MemoryRouter initialEntries={[ruta]}>
         <SolicitudesTitularPage />
       </MemoryRouter>
     </QueryClientProvider>,
@@ -121,6 +125,7 @@ beforeEach(() => {
   vi.setSystemTime(AHORA);
   vi.mocked(titularesApi.listar).mockResolvedValue({
     data: [POR_VENCER, ELIMINACION, RESUELTA, VENCIDA],
+    meta: { page: 1, pageSize: 8, total: 4, totalPages: 1 },
   });
   vi.mocked(titularesApi.resolver).mockResolvedValue({ ...VENCIDA, estado: 'RESUELTA' });
   vi.mocked(clientesApi.obtener).mockResolvedValue(CLIENTE_CARLOS);
@@ -134,15 +139,88 @@ afterEach(() => {
 });
 
 describe('SolicitudesTitularPage', () => {
-  it('ordena por vencimiento y distingue en texto la que vence de la ya vencida', async () => {
+  it('lista las solicitudes con su plazo y su estado, y pide la primera página de 8', async () => {
     montar();
 
-    const pendientes = await screen.findByRole('list', { name: 'Solicitudes pendientes' });
-    const filas = within(pendientes).getAllByRole('listitem');
-    expect(filas[0]).toHaveTextContent('Ana Pérez');
-    expect(filas[1]).toHaveTextContent('Luis Mora');
-    expect(within(filas[0]).getByText('Venció hace 2 días')).toHaveAttribute('data-plazo', 'error');
-    expect(within(filas[1]).getByText('Vence en 2 días')).toHaveAttribute('data-plazo', 'aviso');
+    const lista = await screen.findByRole('list', { name: 'Solicitudes del titular' });
+    const filas = within(lista).getAllByRole('listitem');
+    expect(filas[0]).toHaveTextContent('Luis Mora');
+    expect(filas[1]).toHaveTextContent('Carlos Ruiz');
+    expect(within(filas[0]).getByText('Vence en 2 días')).toHaveAttribute('data-plazo', 'aviso');
+    expect(within(filas[3]).getByText('Venció hace 2 días')).toHaveAttribute('data-plazo', 'error');
+    expect(titularesApi.listar).toHaveBeenCalledWith(
+      expect.objectContaining({ page: 1, pageSize: 8 }),
+    );
+  });
+
+  it('muestra el detalle del cliente y la respuesta del personal como datos distintos', async () => {
+    montar();
+
+    const resuelta = await screen.findByRole('listitem', { name: /Luis Mora, resuelta/ });
+    expect(within(resuelta).getByText(/Necesito una copia de mi póliza/)).toBeInTheDocument();
+    expect(within(resuelta).getByText(/Se entregaron sus datos/)).toBeInTheDocument();
+
+    const pendiente = await screen.findByRole('listitem', { name: /Ana Pérez/ });
+    expect(within(pendiente).getByText(/Corregir mi teléfono/)).toBeInTheDocument();
+    expect(within(pendiente).queryByText(/Respuesta del personal/)).not.toBeInTheDocument();
+  });
+
+  it('toma los filtros de la URL y los aplica al listado', async () => {
+    montar('ADMIN', '/solicitudes-titular?tipo=ACCESO&estado=PENDIENTE');
+
+    await screen.findByRole('list', { name: 'Solicitudes del titular' });
+    expect(titularesApi.listar).toHaveBeenCalledWith(
+      expect.objectContaining({ page: 1, tipo: 'ACCESO', estado: 'PENDIENTE' }),
+    );
+    expect(screen.getByLabelText('Tipo')).toHaveValue('ACCESO');
+    expect(screen.getByLabelText('Estado')).toHaveValue('PENDIENTE');
+  });
+
+  it('al cambiar un filtro vuelve a la página 1 y lo deja en la URL', async () => {
+    montar('ADMIN', '/solicitudes-titular?page=2');
+    await screen.findByRole('list', { name: 'Solicitudes del titular' });
+
+    fireEvent.change(screen.getByLabelText('Tipo'), { target: { value: 'ELIMINACION' } });
+
+    await waitFor(() =>
+      expect(titularesApi.listar).toHaveBeenLastCalledWith(
+        expect.objectContaining({ page: 1, tipo: 'ELIMINACION' }),
+      ),
+    );
+  });
+
+  it('retrasa la búsqueda del servidor mientras se escribe (m7)', async () => {
+    montar();
+    await screen.findByRole('list', { name: 'Solicitudes del titular' });
+
+    const buscador = screen.getByRole('searchbox', { name: 'Buscar solicitudes' });
+    for (const valor of ['A', 'An', 'Ana']) {
+      fireEvent.change(buscador, { target: { value: valor } });
+    }
+
+    await waitFor(() =>
+      expect(titularesApi.listar).toHaveBeenCalledWith(
+        expect.objectContaining({ q: 'Ana', page: 1 }),
+      ),
+    );
+    await new Promise((resolver) => setTimeout(resolver, 50));
+    const conTexto = vi.mocked(titularesApi.listar).mock.calls.filter(([filtros]) => filtros?.q);
+    expect(conTexto).toHaveLength(1);
+  });
+
+  it('pagina el listado de 8 en 8', async () => {
+    vi.mocked(titularesApi.listar).mockResolvedValue({
+      data: [POR_VENCER],
+      meta: { page: 1, pageSize: 8, total: 20, totalPages: 3 },
+    });
+    montar();
+    await screen.findByRole('list', { name: 'Solicitudes del titular' });
+
+    fireEvent.click(screen.getByRole('button', { name: 'Página siguiente' }));
+
+    await waitFor(() =>
+      expect(titularesApi.listar).toHaveBeenLastCalledWith(expect.objectContaining({ page: 2 })),
+    );
   });
 
   it('«Anonimizar» no se habilita hasta escribir la identificación exacta del titular', async () => {

@@ -1,6 +1,6 @@
 import type { AccionAuditoria, RegistroBitacora } from '@oasis/shared';
 import { ACCIONES_AUDITORIA, fechaEnGuayaquil } from '@oasis/shared';
-import { ChevronDown, FilterX, UserRound } from 'lucide-react';
+import { ChevronDown, Download, FilterX, UserRound } from 'lucide-react';
 import { Fragment, useId, useState, type CSSProperties } from 'react';
 
 import { AvisoError, AvisoVacio, EsqueletoTabla } from '@/components/DataState';
@@ -20,7 +20,7 @@ import {
 } from '@/components/ui/select';
 import { cn } from '@/lib/utils';
 
-import { useBitacora, useUsuariosParaFiltro } from '../hooks';
+import { useBitacora, useDescargarBitacora, useUsuariosParaFiltro } from '../hooks';
 import { ACCIONES, agruparPorDia, horaEcuador, presentacionAccion } from '../linea-tiempo';
 
 /** La bitácora y la conciliación muestran 6 filas por página (DESIGN.md §Densidad). */
@@ -29,6 +29,7 @@ const PAGE_SIZE = 6;
 const ETIQUETAS_ENTIDAD: Record<string, string> = {
   Poliza: 'Póliza',
   PlanCuotas: 'Plan de cuotas',
+  TareaSistema: 'Tarea del sistema',
 };
 const TODOS = 'TODOS';
 const TODAS = 'TODAS';
@@ -158,14 +159,14 @@ export function BitacoraPage({ incrustada = false }: { incrustada?: boolean }) {
   const [pagina, setPagina] = useState(1);
 
   const usuarios = useUsuariosParaFiltro();
-  const consulta = useBitacora({
-    page: pagina,
-    pageSize: PAGE_SIZE,
+  const filtros = {
     usuarioId: usuarioId === TODOS ? undefined : usuarioId,
     accion: accion === TODAS ? undefined : (accion as AccionAuditoria),
     desde: desde || undefined,
     hasta: hasta || undefined,
-  });
+  };
+  const consulta = useBitacora({ page: pagina, pageSize: PAGE_SIZE, ...filtros });
+  const exportar = useDescargarBitacora();
 
   const meta = consulta.data?.meta;
 
@@ -202,6 +203,16 @@ export function BitacoraPage({ incrustada = false }: { incrustada?: boolean }) {
             <span aria-live="polite" className="cifra text-label text-muted-foreground">
               {meta ? `${meta.total} ${meta.total === 1 ? 'registro' : 'registros'}` : '—'}
             </span>
+            <Button
+              type="button"
+              variant="link"
+              size="sm"
+              disabled={exportar.isPending}
+              onClick={() => exportar.mutate(filtros)}
+            >
+              <Download aria-hidden="true" />
+              {exportar.isPending ? 'Exportando…' : 'Exportar CSV'}
+            </Button>
           </div>
 
           <div className="grid grid-cols-2 items-end gap-3 rounded-lg bg-background p-3 lg:grid-cols-[minmax(0,1.3fr)_minmax(0,1.2fr)_minmax(0,1fr)_minmax(0,1fr)_auto]">

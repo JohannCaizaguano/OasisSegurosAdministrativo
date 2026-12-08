@@ -1,4 +1,11 @@
-import { CircleUserRound, House, Receipt, ShieldCheck, type LucideIcon } from 'lucide-react';
+import {
+  CircleUserRound,
+  House,
+  Receipt,
+  ShieldCheck,
+  Wallet,
+  type LucideIcon,
+} from 'lucide-react';
 import { Link, useLocation } from 'react-router-dom';
 
 import { estaActivo } from './estaActivo';
@@ -15,6 +22,7 @@ interface Pestana {
 const PESTANAS: Pestana[] = [
   { a: '/portal', texto: 'Inicio', icono: House },
   { a: '/portal/polizas', texto: 'Pólizas', icono: ShieldCheck },
+  { a: '/portal/pagos', texto: 'Pagos', icono: Wallet },
   { a: '/portal/recibos', texto: 'Recibos', icono: Receipt },
   { a: '/portal/cuenta', texto: 'Cuenta', icono: CircleUserRound },
 ];
@@ -47,7 +55,7 @@ export function BarraInferiorCliente() {
           style={estilo}
           className="pointer-events-none absolute top-0 left-0 rounded-full bg-secondary duration-300 ease-cajon motion-reduce:duration-0 riel:rounded-none riel:bg-transparent riel:shadow-[inset_0_-2px_0_var(--foreground)]"
         />
-        <ul className="grid grid-cols-4 riel:flex riel:gap-1">
+        <ul className="grid grid-cols-5 riel:flex riel:gap-1">
           {PESTANAS.map(({ a, texto, icono: Icono }) => {
             const activa = actual === a;
             return (

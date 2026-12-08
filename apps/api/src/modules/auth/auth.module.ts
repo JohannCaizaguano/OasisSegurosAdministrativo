@@ -10,11 +10,17 @@ import { EMISOR_TOKENS } from './application/ports/emisor-tokens.port';
 import { HASHER } from './application/ports/hasher.port';
 import { USUARIO_AUTH_REPOSITORY } from './application/ports/usuario-auth.repository.port';
 import { AceptarPoliticaUseCase } from './application/use-cases/aceptar-politica.use-case';
+import { ActualizarMiPerfilPersonalUseCase } from './application/use-cases/actualizar-mi-perfil-personal.use-case';
 import { CerrarSesionUseCase } from './application/use-cases/cerrar-sesion.use-case';
 import { CambiarContrasenaUseCase } from './application/use-cases/cambiar-contrasena.use-case';
 import { LoginUseCase } from './application/use-cases/login.use-case';
 import { ObtenerSesionUseCase } from './application/use-cases/obtener-sesion.use-case';
 import { RefrescarSesionUseCase } from './application/use-cases/refrescar-sesion.use-case';
+import {
+  CerrarOtrasSesionesUseCase,
+  CerrarSesionPorSidUseCase,
+  ListarSesionesActivasUseCase,
+} from './application/use-cases/sesiones.use-cases';
 import { PrismaAceptacionPoliticaRepository } from './infrastructure/persistence/prisma-aceptacion-politica.repository';
 import { PrismaUsuarioAuthRepository } from './infrastructure/persistence/prisma-usuario-auth.repository';
 import { Argon2HasherAdapter } from './infrastructure/security/argon2-hasher.adapter';
@@ -90,6 +96,30 @@ import { PoliticaController } from './presentation/http/politica.controller';
         emisor: JwtEmisorAdapter,
         clock: ClockPort,
       ) => new AceptarPoliticaUseCase(usuarios, aceptaciones, sesiones, emisor, clock),
+    },
+    {
+      provide: ActualizarMiPerfilPersonalUseCase,
+      inject: [USUARIO_AUTH_REPOSITORY],
+      useFactory: (usuarios: PrismaUsuarioAuthRepository) =>
+        new ActualizarMiPerfilPersonalUseCase(usuarios),
+    },
+    {
+      provide: ListarSesionesActivasUseCase,
+      inject: [ALMACEN_SESIONES],
+      useFactory: (sesiones: RedisAlmacenSesionesAdapter) =>
+        new ListarSesionesActivasUseCase(sesiones),
+    },
+    {
+      provide: CerrarOtrasSesionesUseCase,
+      inject: [ALMACEN_SESIONES],
+      useFactory: (sesiones: RedisAlmacenSesionesAdapter) =>
+        new CerrarOtrasSesionesUseCase(sesiones),
+    },
+    {
+      provide: CerrarSesionPorSidUseCase,
+      inject: [ALMACEN_SESIONES],
+      useFactory: (sesiones: RedisAlmacenSesionesAdapter) =>
+        new CerrarSesionPorSidUseCase(sesiones),
     },
   ],
   exports: [HASHER, ALMACEN_SESIONES, USUARIO_AUTH_REPOSITORY],

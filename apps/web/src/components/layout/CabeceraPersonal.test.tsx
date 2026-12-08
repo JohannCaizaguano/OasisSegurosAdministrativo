@@ -63,7 +63,9 @@ describe('CabeceraPersonal', () => {
 
     const cabecera = container.querySelector('[data-cabecera="personal"]');
     expect(cabecera).toBeInTheDocument();
-    expect(screen.getByRole('combobox', { name: 'Buscar cliente' })).toBeInTheDocument();
+    expect(
+      screen.getByRole('combobox', { name: 'Buscar cliente, póliza o recibo' }),
+    ).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Avisos' })).toBeInTheDocument();
   });
 
@@ -72,7 +74,9 @@ describe('CabeceraPersonal', () => {
 
     expect(screen.queryByRole('combobox')).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Buscar' }));
-    expect(screen.getByRole('combobox', { name: 'Buscar cliente' })).toBeInTheDocument();
+    expect(
+      screen.getByRole('combobox', { name: 'Buscar cliente, póliza o recibo' }),
+    ).toBeInTheDocument();
   });
 
   it('toma el nombre de la sesión y no lo escribe a mano', () => {
@@ -114,5 +118,28 @@ describe('CabeceraPersonal', () => {
     montar('/pagos');
 
     expect(screen.queryByRole('navigation', { name: 'Migas de pan' })).not.toBeInTheDocument();
+  });
+
+  it('muestra el cargo en el menú del personal cuando existe y no deja separador si es nulo (HU-55)', () => {
+    useAuthStore.setState({
+      accessToken: 'token',
+      usuario: { ...USUARIO, cargo: 'Asesora Comercial' },
+      autenticado: true,
+    });
+    const cliente = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    render(
+      <QueryClientProvider client={cliente}>
+        <MemoryRouter>
+          <CabeceraPersonal />
+        </MemoryRouter>
+      </QueryClientProvider>,
+    );
+
+    expect(screen.getByTestId('menu-usuario')).toHaveTextContent('Operador · Asesora Comercial');
+    cleanup();
+
+    montar();
+    expect(screen.getByTestId('menu-usuario')).toHaveTextContent('Operador');
+    expect(screen.getByTestId('menu-usuario')).not.toHaveTextContent('Operador ·');
   });
 });

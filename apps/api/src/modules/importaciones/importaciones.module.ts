@@ -7,7 +7,9 @@ import type { ImportacionesRepositoryPort } from './application/ports/importacio
 import { LECTOR_HOJAS } from './application/ports/lector-hojas.port';
 import type { LectorHojasPort } from './application/ports/lector-hojas.port';
 import { ConfirmarImportacionUseCase } from './application/use-cases/confirmar-importacion.use-case';
+import { ExportarErroresImportacionUseCase } from './application/use-cases/exportar-errores-importacion.use-case';
 import { GenerarPlantillaUseCase } from './application/use-cases/generar-plantilla.use-case';
+import { ListarImportacionesUseCase } from './application/use-cases/listar-importaciones.use-case';
 import { VistaPreviaImportacionUseCase } from './application/use-cases/vista-previa-importacion.use-case';
 import { PrismaImportacionesRepository } from './infrastructure/persistence/prisma-importaciones.repository';
 import { RedisAlmacenVistaPreviaAdapter } from './infrastructure/redis/redis-almacen-vista-previa.adapter';
@@ -39,6 +41,18 @@ import { ImportacionesController } from './presentation/http/importaciones.contr
       provide: GenerarPlantillaUseCase,
       inject: [LECTOR_HOJAS],
       useFactory: (lector: LectorHojasPort) => new GenerarPlantillaUseCase(lector),
+    },
+    {
+      provide: ListarImportacionesUseCase,
+      inject: [IMPORTACIONES_REPOSITORY],
+      useFactory: (repositorio: ImportacionesRepositoryPort) =>
+        new ListarImportacionesUseCase(repositorio),
+    },
+    {
+      provide: ExportarErroresImportacionUseCase,
+      inject: [IMPORTACIONES_REPOSITORY],
+      useFactory: (repositorio: ImportacionesRepositoryPort) =>
+        new ExportarErroresImportacionUseCase(repositorio),
     },
   ],
 })

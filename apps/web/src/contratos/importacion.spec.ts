@@ -294,6 +294,7 @@ describe('solicitudes del titular (HU-53, D12)', () => {
         estado: 'PENDIENTE',
         resueltaEn: null,
         resueltaPorId: null,
+        detalleCliente: null,
         nota: null,
         porVencer: true,
       }).success,

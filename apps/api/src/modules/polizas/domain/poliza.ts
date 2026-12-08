@@ -22,6 +22,9 @@ export interface PropsPoliza {
   /** HU-51 (D17): textos libres; null si no se capturaron. */
   cobertura: string | null;
   condiciones: string | null;
+  bienAsegurado?: string | null;
+  beneficiarios?: string | null;
+  deducible?: string | null;
   /** D11: si tiene pagos VALIDADOS, la prima no se puede editar. */
   tienePagosValidados: boolean;
   /** RN-16 (D15): tiene al menos una cuota VENCIDA. */
@@ -96,6 +99,18 @@ export class Poliza extends Entity<PropsPoliza> {
 
   get condiciones(): string | null {
     return this.props.condiciones;
+  }
+
+  get bienAsegurado(): string | null {
+    return this.props.bienAsegurado ?? null;
+  }
+
+  get beneficiarios(): string | null {
+    return this.props.beneficiarios ?? null;
+  }
+
+  get deducible(): string | null {
+    return this.props.deducible ?? null;
   }
 
   get tienePagosValidados(): boolean {

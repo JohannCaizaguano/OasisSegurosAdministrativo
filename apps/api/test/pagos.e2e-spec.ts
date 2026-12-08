@@ -130,7 +130,7 @@ describe('Pagos: registrar, validar y rechazar (e2e)', () => {
     });
   });
 
-  it('5. validar: 200 con autor, fecha y recibo PENDIENTE_ANCLAJE; otra vez → 422; sin PATCH /pagos/:id (HU-18)', async () => {
+  it('5. validar: 200 con autor, fecha y recibo PENDIENTE_ANCLAJE; otra vez → 422; PATCH solo en REGISTRADO (RN-03, HU-72)', async () => {
     const polizaId = await crearPolizaDePrueba(prisma);
     const pago = await registrar(polizaId).expect(201);
     const pagoId = pago.body.id as string;
@@ -142,9 +142,26 @@ describe('Pagos: registrar, validar y rechazar (e2e)', () => {
     expect(respuesta.body.recibo).toMatchObject({ estado: 'PENDIENTE_ANCLAJE' });
     expect(respuesta.body.recibo.codigo).toMatch(/^RC-[0-9A-F]{12}$/);
     await validar(pagoId).expect(422);
-    await como(tokenOperador, 'patch', `/api/v1/pagos/${pagoId}`)
+
+    // HU-72: el pago VALIDADO ya no se edita; el motivo viaja en `details`.
+    const validadoNoEditable = await como(tokenOperador, 'patch', `/api/v1/pagos/${pagoId}`)
       .send({ monto: '1.00' })
-      .expect(404);
+      .expect(422);
+    expect(validadoNoEditable.body.details).toEqual({
+      campo: 'estado',
+      motivo: 'PAGO_NO_EDITABLE',
+    });
+
+    // Un pago REGISTRADO sí se edita (RN-03); no hay PUT.
+    const registrado = await registrar(polizaId).expect(201);
+    const editado = await como(
+      tokenOperador,
+      'patch',
+      `/api/v1/pagos/${registrado.body.id as string}`,
+    )
+      .send({ monto: '99.00' })
+      .expect(200);
+    expect(editado.body).toMatchObject({ id: registrado.body.id, monto: '99' });
     await como(tokenOperador, 'put', `/api/v1/pagos/${pagoId}`).send({ monto: '1.00' }).expect(404);
   });
 

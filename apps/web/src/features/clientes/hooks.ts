@@ -3,11 +3,14 @@ import type {
   Cliente,
   CrearClienteInput,
   CrearCuentaClienteInput,
+  CrearNotaClienteInput,
 } from '@oasis/shared';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
 
 import { usePolizas } from '@/features/polizas/hooks';
+import { ApiError } from '@/lib/api-client';
+import { descargarBlob } from '@/lib/descarga';
 
 import { clientesApi, type FiltrosClientes } from './api';
 
@@ -81,6 +84,21 @@ export function useCrearCuentaCliente() {
   });
 }
 
+export function useExportarClientesCsv() {
+  return useMutation({
+    mutationFn: (filtros: Omit<FiltrosClientes, 'page' | 'pageSize'>) =>
+      clientesApi.exportarCsv(filtros),
+    onSuccess: ({ contenido, nombre }) => {
+      descargarBlob(contenido, nombre ?? 'clientes.csv');
+    },
+    onError: (error) => {
+      toast.error(
+        error instanceof ApiError ? error.message : 'No fue posible exportar los clientes',
+      );
+    },
+  });
+}
+
 export function useReactivarCliente() {
   const queryClient = useQueryClient();
   return useMutation({
@@ -100,4 +118,23 @@ export function useReactivarCliente() {
  */
 export function usePolizasDelCliente(cliente: Cliente) {
   return usePolizas({ clienteId: cliente.id, pageSize: 20 }, cliente.tienePolizas);
+}
+
+export function useNotasCliente(id: string | undefined) {
+  return useQuery({
+    queryKey: ['clientes', 'notas', id],
+    queryFn: () => clientesApi.listarNotas(id as string),
+    enabled: !!id,
+  });
+}
+
+export function useCrearNotaCliente(clienteId: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (datos: CrearNotaClienteInput) => clientesApi.crearNota(clienteId, datos),
+    onSuccess: () => {
+      toast.success('Nota agregada');
+      void queryClient.invalidateQueries({ queryKey: ['clientes', 'notas', clienteId] });
+    },
+  });
 }

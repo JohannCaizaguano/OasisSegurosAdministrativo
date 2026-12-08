@@ -2,7 +2,7 @@ import type { Request } from 'express';
 
 import type { UsuarioAutenticado } from '../../../../common/auth/decorators';
 import type { ClockPort } from '../../../../shared-kernel/clock.port';
-import { solicitudTitularSchema } from '@oasis/shared';
+import { listarSolicitudesTitularQuerySchema, solicitudTitularSchema } from '@oasis/shared';
 import type { ExportarDatosTitularUseCase } from '../../application/use-cases/exportar-datos-titular.use-case';
 import type { ListarSolicitudesUseCase } from '../../application/use-cases/listar-solicitudes.use-case';
 import type { RegistrarSolicitudUseCase } from '../../application/use-cases/registrar-solicitud.use-case';
@@ -32,13 +32,16 @@ function solicitud(): SolicitudTitular {
     clienteNombre: 'Ana Pérez',
     tipo: 'ACCESO',
     recibidaEn: RECIBIDA,
+    detalleCliente: 'Quiero mi historial de pagos',
   });
 }
 
 function crear(ahora: Date, solicitudes: SolicitudTitular[] = [solicitud()]) {
   const reloj: ClockPort = { ahora: () => ahora };
   const registrar = { ejecutar: jest.fn().mockResolvedValue(solicitudes[0]) };
-  const listar = { ejecutar: jest.fn().mockResolvedValue(solicitudes) };
+  const listar = {
+    ejecutar: jest.fn().mockResolvedValue({ items: solicitudes, total: solicitudes.length }),
+  };
   const resolver = { ejecutar: jest.fn().mockResolvedValue(solicitudes[0]) };
   const exportar = {
     ejecutar: jest.fn().mockResolvedValue({
@@ -60,18 +63,42 @@ describe('SolicitudesTitularController (D12 y D13)', () => {
   it('marca porVencer las solicitudes a las que les faltan dos días o menos', async () => {
     const { controlador } = crear(new Date('2026-11-24T15:00:00.000Z'));
 
-    const { data } = await controlador.listar();
+    const { data } = await controlador.listar(listarSolicitudesTitularQuerySchema.parse({}));
 
     expect(data[0].porVencer).toBe(true);
+    expect(data[0].detalleCliente).toBe('Quiero mi historial de pagos');
     expect(solicitudTitularSchema.safeParse(data[0]).success).toBe(true);
   });
 
   it('no marca porVencer una solicitud que aún tiene días de plazo', async () => {
     const { controlador } = crear(new Date('2026-11-20T15:00:00.000Z'));
 
-    const { data } = await controlador.listar();
+    const { data } = await controlador.listar(listarSolicitudesTitularQuerySchema.parse({}));
 
     expect(data[0].porVencer).toBe(false);
+  });
+
+  it('pagina y filtra por tipo, estado y texto, y devuelve la meta', async () => {
+    const { controlador, listar } = crear(RECIBIDA);
+
+    const respuesta = await controlador.listar(
+      listarSolicitudesTitularQuerySchema.parse({
+        page: '2',
+        pageSize: '10',
+        tipo: 'ACCESO',
+        estado: 'PENDIENTE',
+        q: 'Ana',
+      }),
+    );
+
+    expect(listar.ejecutar).toHaveBeenCalledWith({
+      tipo: 'ACCESO',
+      estado: 'PENDIENTE',
+      q: 'Ana',
+      pagina: 2,
+      porPagina: 10,
+    });
+    expect(respuesta.meta).toEqual({ page: 2, pageSize: 10, total: 1, totalPages: 1 });
   });
 
   it('la resolución pasa el usuario, su rol y la IP a la que registra la bitácora', async () => {

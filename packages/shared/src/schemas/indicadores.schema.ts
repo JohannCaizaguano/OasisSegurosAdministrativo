@@ -1,5 +1,13 @@
 import { z } from 'zod';
-import { montoDecimalSchema } from './common.schema';
+import { montoDecimalSchema, vacioComoAusente, validarRangoFechas } from './common.schema';
+
+export const indicadoresPersonalQuerySchema = z
+  .object({
+    desde: z.preprocess(vacioComoAusente, z.iso.date().optional()),
+    hasta: z.preprocess(vacioComoAusente, z.iso.date().optional()),
+  })
+  .superRefine(validarRangoFechas);
+export type IndicadoresPersonalQuery = z.infer<typeof indicadoresPersonalQuerySchema>;
 
 /** Mes calendario de Guayaquil como `AAAA-MM`. */
 const mesSchema = z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/);

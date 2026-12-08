@@ -17,10 +17,21 @@ const SUBPAGINAS: [RegExp, Migas][] = [
     /^\/clientes\/[^/]+$/,
     { anterior: { a: '/clientes', texto: 'Clientes' }, actual: 'Detalle de cliente' },
   ],
+  [
+    /^\/aseguradoras\/[^/]+$/,
+    {
+      anterior: { a: '/admin?pestana=aseguradoras', texto: 'Aseguradoras' },
+      actual: 'Detalle de aseguradora',
+    },
+  ],
   [/^\/recibos\/verificar\/[^/]+$/, { anterior: RECIBOS, actual: 'Resultado de la verificación' }],
   [/^\/recibos\/[^/]+\/imprimir$/, { anterior: RECIBOS, actual: 'Recibo imprimible' }],
   [/^\/recibos\/(?!verificar$)[^/]+$/, { anterior: RECIBOS, actual: 'Detalle de recibo' }],
   [/^\/cuenta$/, { anterior: INICIO, actual: 'Mi cuenta' }],
+  [
+    /^\/portal\/pagos\/[^/]+$/,
+    { anterior: { a: '/portal/pagos', texto: 'Mis pagos' }, actual: 'Detalle de pago' },
+  ],
 ];
 
 export function migasDeRuta(ruta: string): Migas | null {

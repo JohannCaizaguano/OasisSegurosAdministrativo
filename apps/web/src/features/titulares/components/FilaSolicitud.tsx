@@ -33,8 +33,17 @@ export function FilaSolicitud({
           <span className="cifra">{formatearSoloFecha(solicitud.recibidaEn)}</span>
         </p>
         <VencimientoSolicitud solicitud={solicitud} />
+        {solicitud.detalleCliente ? (
+          <p className="text-caption break-words whitespace-pre-line text-muted-foreground">
+            <span className="font-medium text-foreground">Detalle del cliente:</span>{' '}
+            {solicitud.detalleCliente}
+          </p>
+        ) : null}
         {solicitud.nota ? (
-          <p className="text-caption text-muted-foreground">Nota: {solicitud.nota}</p>
+          <p className="text-caption break-words whitespace-pre-line text-muted-foreground">
+            <span className="font-medium text-foreground">Respuesta del personal:</span>{' '}
+            {solicitud.nota}
+          </p>
         ) : null}
       </div>
       <div className="flex flex-wrap items-center justify-end gap-2">

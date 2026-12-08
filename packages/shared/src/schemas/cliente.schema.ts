@@ -36,6 +36,33 @@ const clienteBaseSchema = z.object({
     vacioComoAusente,
     z.string().trim().min(7, 'El teléfono debe tener al menos 7 caracteres').max(20).optional(),
   ),
+  direccion: z.preprocess(
+    vacioComoAusente,
+    z
+      .string()
+      .trim()
+      .max(250, 'La dirección no puede superar los 250 caracteres')
+      .nullable()
+      .optional(),
+  ),
+  contactoAlterno: z.preprocess(
+    vacioComoAusente,
+    z
+      .string()
+      .trim()
+      .max(150, 'El contacto alterno no puede superar los 150 caracteres')
+      .nullable()
+      .optional(),
+  ),
+  representanteLegal: z.preprocess(
+    vacioComoAusente,
+    z
+      .string()
+      .trim()
+      .max(150, 'El representante legal no puede superar los 150 caracteres')
+      .nullable()
+      .optional(),
+  ),
 });
 
 function validarNombrePersona(
@@ -161,3 +188,38 @@ export const listarClientesQuerySchema = paginacionQuerySchema.extend({
   estado: filtroEstadoClienteSchema.default('ACTIVOS'),
 });
 export type ListarClientesQuery = z.infer<typeof listarClientesQuerySchema>;
+
+export const crearNotaClienteSchema = z.object({
+  contenido: z
+    .string()
+    .trim()
+    .min(1, 'La nota no puede estar vacía')
+    .max(500, 'La nota no puede superar los 500 caracteres'),
+});
+export type CrearNotaClienteInput = z.infer<typeof crearNotaClienteSchema>;
+
+export const notaClienteSchema = z.object({
+  id: z.uuid(),
+  clienteId: z.uuid(),
+  autorId: z.uuid().nullable().optional(),
+  autorNombre: z.string().nullable().optional(),
+  contenido: z.string().min(1).max(500),
+  creadoEn: z.iso.datetime(),
+});
+export type NotaCliente = z.infer<typeof notaClienteSchema>;
+
+export const actualizarMiContactoClienteSchema = z.object({
+  email: z.string().trim().toLowerCase().pipe(z.email('Correo electrónico inválido')),
+  telefono: z
+    .string()
+    .trim()
+    .min(7, 'El teléfono debe tener al menos 7 caracteres')
+    .max(20, 'El teléfono no puede superar los 20 caracteres'),
+  direccion: z
+    .string()
+    .trim()
+    .max(250, 'La dirección no puede superar los 250 caracteres')
+    .nullable()
+    .optional(),
+});
+export type ActualizarMiContactoClienteInput = z.infer<typeof actualizarMiContactoClienteSchema>;

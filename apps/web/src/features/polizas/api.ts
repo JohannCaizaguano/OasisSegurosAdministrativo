@@ -5,20 +5,24 @@ import type {
   CrearPolizaInput,
   Cuota,
   DefinirPlanCuotasInput,
+  DocumentoPoliza,
   EstadoPoliza,
   OrdenPoliza,
   Poliza,
   Ramo,
+  ReprogramarCuotasInput,
   RespuestaPaginada,
 } from '@oasis/shared';
 
-import { api } from '@/lib/api-client';
+import { api, apiBlob, apiFetch } from '@/lib/api-client';
 import { construirQuery } from '@/lib/utils';
 
 export interface FiltrosPolizas {
   q?: string;
   clienteId?: string;
   aseguradoraId?: string;
+  /** HU-30: la cifra «Por ramo» abre las pólizas de ese ramo. */
+  ramoId?: string;
   estado?: EstadoPoliza;
   venceEnDias?: 30 | 60;
   venceDesde?: string;
@@ -43,6 +47,22 @@ export const polizasApi = {
   cuotas: (id: string) => api.get<Cuota[]>(`/polizas/${id}/cuotas`),
   definirCuotas: (id: string, datos: DefinirPlanCuotasInput) =>
     api.put<Cuota[]>(`/polizas/${id}/cuotas`, datos),
+  reprogramarCuotas: (id: string, datos: ReprogramarCuotasInput) =>
+    api.patch<Cuota[]>(`/polizas/${id}/cuotas/reprogramar`, datos),
+  documentos: (id: string) => api.get<DocumentoPoliza[]>(`/polizas/${id}/documentos`),
+  subirDocumento: (id: string, archivo: File) => {
+    const cuerpo = new FormData();
+    cuerpo.append('archivo', archivo);
+    return apiFetch<DocumentoPoliza>(`/polizas/${id}/documentos`, {
+      method: 'POST',
+      body: cuerpo,
+    });
+  },
+  descargarDocumento: (id: string, docId: string) => apiBlob(`/polizas/${id}/documentos/${docId}`),
+  desactivarDocumento: (id: string, docId: string) =>
+    api.post<DocumentoPoliza>(`/polizas/${id}/documentos/${docId}/desactivar`),
   // D10: catálogo de solo lectura, sin paginación.
   ramos: () => api.get<Ramo[]>('/ramos'),
+  exportarCsv: (filtros: Omit<FiltrosPolizas, 'page' | 'pageSize'> = {}) =>
+    apiBlob(`/polizas/exportar${construirQuery({ ...filtros })}`),
 };

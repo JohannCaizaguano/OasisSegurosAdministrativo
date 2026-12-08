@@ -49,9 +49,14 @@ interface DatosFormulario {
   fechaFin: string;
   cobertura: string;
   condiciones: string;
+  bienAsegurado: string;
+  beneficiarios: string;
+  deducible: string;
 }
 
 const MAX_TEXTO = 2000;
+const MAX_BIEN_BENEFICIARIOS = 300;
+const MAX_DEDUCIBLE = 150;
 
 const FECHA_ISO = /^\d{4}-\d{2}-\d{2}$/;
 
@@ -194,6 +199,9 @@ export function FormularioPoliza({ poliza, alGuardar }: FormularioPolizaProps) {
           fechaFin: poliza.fechaFin,
           cobertura: poliza.cobertura ?? '',
           condiciones: poliza.condiciones ?? '',
+          bienAsegurado: poliza.bienAsegurado ?? '',
+          beneficiarios: poliza.beneficiarios ?? '',
+          deducible: poliza.deducible ?? '',
         }
       : {
           clienteId: '',
@@ -204,6 +212,9 @@ export function FormularioPoliza({ poliza, alGuardar }: FormularioPolizaProps) {
           fechaFin: '',
           cobertura: '',
           condiciones: '',
+          bienAsegurado: '',
+          beneficiarios: '',
+          deducible: '',
         },
   });
 
@@ -261,6 +272,9 @@ export function FormularioPoliza({ poliza, alGuardar }: FormularioPolizaProps) {
         'fechaFin',
         'cobertura',
         'condiciones',
+        'bienAsegurado',
+        'beneficiarios',
+        'deducible',
       ]
     : [
         'clienteId',
@@ -271,6 +285,9 @@ export function FormularioPoliza({ poliza, alGuardar }: FormularioPolizaProps) {
         'fechaFin',
         'cobertura',
         'condiciones',
+        'bienAsegurado',
+        'beneficiarios',
+        'deducible',
       ];
 
   function manejarError(error: unknown) {
@@ -303,6 +320,9 @@ export function FormularioPoliza({ poliza, alGuardar }: FormularioPolizaProps) {
             fechaFin,
             cobertura,
             condiciones,
+            bienAsegurado,
+            beneficiarios,
+            deducible,
           } = datos;
           editar.mutate(
             {
@@ -316,6 +336,9 @@ export function FormularioPoliza({ poliza, alGuardar }: FormularioPolizaProps) {
                 // El esquema convierte el texto vacío en `null`, que borra el guardado.
                 cobertura,
                 condiciones,
+                bienAsegurado,
+                beneficiarios,
+                deducible,
               } as ActualizarPolizaInput,
             },
             { onSuccess: alGuardar, onError: manejarError },
@@ -463,6 +486,47 @@ export function FormularioPoliza({ poliza, alGuardar }: FormularioPolizaProps) {
           <LineaCuotas etiqueta="Plan de cuotas previsto" pasos={plan} />
         </section>
       ) : null}
+
+      <Campo
+        id="poliza-bien-asegurado"
+        label="Bien o persona asegurada"
+        ayuda="Opcional. Hasta 300 caracteres (ej. placa, inmueble o persona cubierta)."
+        error={errores.bienAsegurado?.message}
+      >
+        {(atributos) => (
+          <Input
+            {...atributos}
+            maxLength={MAX_BIEN_BENEFICIARIOS}
+            {...formulario.register('bienAsegurado')}
+          />
+        )}
+      </Campo>
+
+      <Campo
+        id="poliza-beneficiarios"
+        label="Beneficiarios"
+        ayuda="Opcional. Hasta 300 caracteres."
+        error={errores.beneficiarios?.message}
+      >
+        {(atributos) => (
+          <Input
+            {...atributos}
+            maxLength={MAX_BIEN_BENEFICIARIOS}
+            {...formulario.register('beneficiarios')}
+          />
+        )}
+      </Campo>
+
+      <Campo
+        id="poliza-deducible"
+        label="Deducible"
+        ayuda="Opcional. Hasta 150 caracteres (ej. 10 % mínimo $200)."
+        error={errores.deducible?.message}
+      >
+        {(atributos) => (
+          <Input {...atributos} maxLength={MAX_DEDUCIBLE} {...formulario.register('deducible')} />
+        )}
+      </Campo>
 
       <CampoTextoLargo
         control={formulario.control}

@@ -31,8 +31,9 @@ describe('GenerarPlantillaUseCase (HU-34, D11)', () => {
       'razonSocial',
       'email',
       'telefono',
+      'direccion',
     ]);
-    expect(hojas[0].filas[1]).toHaveLength(7);
+    expect(hojas[0].filas[1]).toHaveLength(8);
     expect(hojas[1].nombre).toBe('Instrucciones');
   });
 

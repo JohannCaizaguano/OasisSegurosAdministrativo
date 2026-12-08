@@ -1,7 +1,7 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import type { EstadoRecibo, ReciboResumen } from '@oasis/shared';
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
-import { MemoryRouter, useLocation } from 'react-router-dom';
+import { MemoryRouter, Link, useLocation } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { recibosApi } from '../api';
@@ -25,12 +25,12 @@ function Ubicacion() {
   return <output data-testid="ubicacion">{pathname}</output>;
 }
 
-function montar() {
+function montar(ruta = '/recibos') {
   render(
     <QueryClientProvider
       client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}
     >
-      <MemoryRouter>
+      <MemoryRouter initialEntries={[ruta]}>
         <RecibosPage />
         <Ubicacion />
       </MemoryRouter>
@@ -62,6 +62,31 @@ function llamadasDeLista() {
     .map(([filtros]) => filtros)
     .filter((filtros) => filtros.pageSize === 8 && filtros.estado === undefined);
 }
+
+describe('RecibosPage · filtro desde la URL', () => {
+  it('abre filtrada por el estado de la URL y lo suelta al volver a Recibos', async () => {
+    conRecibos('FALLIDO');
+    render(
+      <QueryClientProvider
+        client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}
+      >
+        <MemoryRouter initialEntries={['/recibos?estado=FALLIDO']}>
+          <RecibosPage />
+          <Link to="/recibos">Recibos</Link>
+          <Ubicacion />
+        </MemoryRouter>
+      </QueryClientProvider>,
+    );
+
+    await waitFor(() =>
+      expect(listar).toHaveBeenCalledWith(expect.objectContaining({ estado: 'FALLIDO' })),
+    );
+
+    fireEvent.click(screen.getByRole('link', { name: 'Recibos' }));
+
+    await waitFor(() => expect(llamadasDeLista().length).toBeGreaterThan(0));
+  });
+});
 
 describe('RecibosPage', () => {
   it('sin recibos explica y propone ir a Pagos', async () => {
@@ -100,9 +125,12 @@ describe('RecibosPage', () => {
     };
     listar.mockImplementation(async (filtros) => {
       if (filtros.pageSize === 1) {
+        const total = filtros.estados
+          ? filtros.estados.reduce((suma, estado) => suma + (totales[estado] ?? 0), 0)
+          : (totales[filtros.estado ?? ''] ?? 0);
         return {
           data: [],
-          meta: { page: 1, pageSize: 1, total: totales[filtros.estado ?? ''] ?? 0, totalPages: 0 },
+          meta: { page: 1, pageSize: 1, total, totalPages: 0 },
         };
       }
       return {
@@ -130,6 +158,57 @@ describe('RecibosPage', () => {
       expect(listar).toHaveBeenCalledWith(
         expect.objectContaining({ estado: 'FALLIDO', page: 1, pageSize: 8 }),
       ),
+    );
+  });
+
+  it('la cifra «En proceso» cuenta ENVIADO y PENDIENTE_ANCLAJE y abre esa misma lista (I-4)', async () => {
+    listar.mockImplementation(async (filtros) => {
+      if (filtros.pageSize === 1) {
+        const total = filtros.estados?.includes('ENVIADO') ? 4 : 0;
+        return { data: [], meta: { page: 1, pageSize: 1, total, totalPages: 0 } };
+      }
+      return {
+        data: [
+          recibo('ENVIADO', 0),
+          recibo('ENVIADO', 1),
+          recibo('PENDIENTE_ANCLAJE', 2),
+          recibo('PENDIENTE_ANCLAJE', 3),
+        ],
+        meta: { page: filtros.page, pageSize: 8, total: 4, totalPages: 1 },
+      };
+    });
+    montar();
+
+    const cifra = await screen.findByRole('button', { name: /En proceso/ });
+    await waitFor(() => expect(cifra).toHaveTextContent('4'));
+
+    fireEvent.click(cifra);
+
+    await waitFor(() =>
+      expect(listar).toHaveBeenCalledWith(
+        expect.objectContaining({
+          page: 1,
+          pageSize: 8,
+          estados: ['ENVIADO', 'PENDIENTE_ANCLAJE'],
+        }),
+      ),
+    );
+    expect(await screen.findByTestId('conteo-recibos')).toHaveTextContent('4 recibos');
+    expect(screen.getAllByTestId(/^enlace-recibo-/)).toHaveLength(4);
+  });
+
+  it('lee «estados» de la URL y deja activa la cifra «En proceso»', async () => {
+    conRecibos('ENVIADO', 'PENDIENTE_ANCLAJE');
+    montar('/recibos?estados=ENVIADO,PENDIENTE_ANCLAJE');
+
+    await waitFor(() =>
+      expect(listar).toHaveBeenCalledWith(
+        expect.objectContaining({ estados: ['ENVIADO', 'PENDIENTE_ANCLAJE'], page: 1 }),
+      ),
+    );
+    expect(screen.getByRole('button', { name: /En proceso/ })).toHaveAttribute(
+      'aria-pressed',
+      'true',
     );
   });
 

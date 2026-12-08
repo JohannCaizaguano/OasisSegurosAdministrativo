@@ -59,9 +59,22 @@ describe('ObtenerIndicadoresPersonalUseCase', () => {
 
     const resultado = await casoDeUso.ejecutar();
 
-    expect(repo.indicadoresPersonal).toHaveBeenCalledWith('2026-11-25');
+    expect(repo.indicadoresPersonal).toHaveBeenCalledWith('2026-11-25', undefined);
     expect(resultado.generadoEn).toBe('2026-11-26T03:00:00.000Z');
     expect(indicadoresPersonalSchema.safeParse(resultado).success).toBe(true);
+  });
+
+  it('pasa el rango de fechas al repositorio cuando el panel lo elige (HU-30)', async () => {
+    const repo = repoSimulado();
+    const ahora = new Date('2026-11-26T03:00:00.000Z');
+    const casoDeUso = new ObtenerIndicadoresPersonalUseCase(repo, { ahora: () => ahora });
+
+    await casoDeUso.ejecutar({ desde: '2026-11-01', hasta: '2026-11-30' });
+
+    expect(repo.indicadoresPersonal).toHaveBeenCalledWith('2026-11-25', {
+      desde: '2026-11-01',
+      hasta: '2026-11-30',
+    });
   });
 });
 

@@ -61,4 +61,18 @@ describe('PrismaUsuariosRepository', () => {
       await expect(repo.crearCuentaCliente(datos)).rejects.toMatchObject({ codigo: 'CONFLICTO' });
     });
   });
+
+  it('traduce el P2002 al actualizar correo en 409 EMAIL_DUPLICADO', async () => {
+    const p2002 = new Prisma.PrismaClientKnownRequestError('único', {
+      code: 'P2002',
+      clientVersion: 'test',
+    });
+    const prisma = { usuario: { update: jest.fn().mockRejectedValue(p2002) } };
+    const repositorio = new PrismaUsuariosRepository(prisma as unknown as PrismaService);
+
+    await expect(repositorio.actualizar('u-1', { email: 'dup@oasis.com' })).rejects.toMatchObject({
+      codigo: 'CONFLICTO',
+      detalles: { campo: 'email', motivo: 'EMAIL_DUPLICADO' },
+    });
+  });
 });

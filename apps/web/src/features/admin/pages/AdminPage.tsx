@@ -1,5 +1,13 @@
 import type { IndicadoresPersonal } from '@oasis/shared';
-import { Anchor, Building2, ScrollText, UsersRound, type LucideIcon } from 'lucide-react';
+import {
+  Activity,
+  Anchor,
+  Building2,
+  ScrollText,
+  Tags,
+  UsersRound,
+  type LucideIcon,
+} from 'lucide-react';
 import { lazy, Suspense, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 
@@ -22,9 +30,19 @@ const BitacoraPage = lazy(() =>
     default: modulo.BitacoraPage,
   })),
 );
+const CatalogosTab = lazy(() =>
+  import('@/features/catalogos/CatalogosTab').then((modulo) => ({
+    default: modulo.CatalogosTab,
+  })),
+);
 const RecibosAnclaje = lazy(() =>
   import('@/features/dashboard/components/RecibosAnclaje').then((modulo) => ({
     default: modulo.RecibosAnclaje,
+  })),
+);
+const SistemaTab = lazy(() =>
+  import('@/features/sistema/SistemaTab').then((modulo) => ({
+    default: modulo.SistemaTab,
   })),
 );
 const SaludAnclaje = lazy(() =>
@@ -47,7 +65,7 @@ function CargandoPestana() {
   );
 }
 
-type Pestana = 'usuarios' | 'bitacora' | 'aseguradoras' | 'anclaje';
+type Pestana = 'usuarios' | 'bitacora' | 'aseguradoras' | 'catalogos' | 'anclaje' | 'sistema';
 
 const PESTANAS: {
   id: Pestana;
@@ -58,8 +76,10 @@ const PESTANAS: {
   { id: 'usuarios', texto: 'Usuarios', icono: UsersRound, contador: (r) => r.usuarios?.total },
   { id: 'bitacora', texto: 'Bitácora', icono: ScrollText, contador: (r) => r.eventosSemana },
   { id: 'aseguradoras', texto: 'Aseguradoras', icono: Building2, contador: (r) => r.aseguradoras },
+  { id: 'catalogos', texto: 'Catálogos', icono: Tags, contador: () => undefined },
   // El anclaje no lleva cifra: sus alertas se dicen en el texto de la píldora.
   { id: 'anclaje', texto: 'Anclaje', icono: Anchor, contador: () => undefined },
+  { id: 'sistema', texto: 'Sistema', icono: Activity, contador: () => undefined },
 ];
 
 const POR_DEFECTO: Pestana = 'usuarios';
@@ -211,7 +231,9 @@ export function AdminPage() {
           {activa === 'usuarios' ? <UsuariosPage incrustada /> : null}
           {activa === 'bitacora' ? <BitacoraPage incrustada /> : null}
           {activa === 'aseguradoras' ? <AseguradorasPage incrustada /> : null}
+          {activa === 'catalogos' ? <CatalogosTab /> : null}
           {activa === 'anclaje' ? <PestanaAnclaje /> : null}
+          {activa === 'sistema' ? <SistemaTab /> : null}
         </Suspense>
       </section>
     </div>

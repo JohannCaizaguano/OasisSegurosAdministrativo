@@ -147,4 +147,95 @@ describe('PrismaClientesRepository', () => {
     expect(create.mock.calls[0][0].data.tipoPersona).toBe('JURIDICA');
     expect(create.mock.calls[1][0].data.tipoPersona).toBe('NATURAL');
   });
+
+  it('persiste direccion, contactoAlterno y representanteLegal al crear', async () => {
+    const create = jest.fn().mockResolvedValue({
+      id: 'c1',
+      tipoPersona: 'JURIDICA',
+      tipoIdentificacion: 'RUC',
+      identificacion: '1792345678001',
+      nombres: null,
+      apellidos: null,
+      razonSocial: 'Andes S.A.',
+      email: 'andes@example.com',
+      telefono: '022345678',
+      direccion: 'Av. Shyris 450',
+      contactoAlterno: 'María Ruiz - 0991112222',
+      representanteLegal: 'Carlos Vega',
+      activo: true,
+      createdAt: new Date(),
+      updatedAt: new Date(),
+    });
+    const repositorio = new PrismaClientesRepository({
+      cliente: { create },
+    } as unknown as PrismaService);
+
+    const cliente = await repositorio.crear({
+      tipoIdentificacion: 'RUC',
+      identificacion: '1792345678001',
+      razonSocial: 'Andes S.A.',
+      email: 'andes@example.com',
+      telefono: '022345678',
+      direccion: 'Av. Shyris 450',
+      contactoAlterno: 'María Ruiz - 0991112222',
+      representanteLegal: 'Carlos Vega',
+    });
+
+    expect(create.mock.calls[0][0].data).toMatchObject({
+      direccion: 'Av. Shyris 450',
+      contactoAlterno: 'María Ruiz - 0991112222',
+      representanteLegal: 'Carlos Vega',
+    });
+    expect(cliente.direccion).toBe('Av. Shyris 450');
+    expect(cliente.contactoAlterno).toBe('María Ruiz - 0991112222');
+    expect(cliente.representanteLegal).toBe('Carlos Vega');
+  });
+
+  it('lista y crea notas del cliente ordenadas por fecha descendente', async () => {
+    const fecha = new Date('2026-12-07T10:00:00.000Z');
+    const findMany = jest.fn().mockResolvedValue([
+      {
+        id: 'n1',
+        clienteId: 'c1',
+        contenido: 'Seguimiento',
+        creadoPorId: 'u1',
+        creadoEn: fecha,
+        creadoPor: { nombre: 'Operador Oasis' },
+      },
+    ]);
+    const create = jest.fn().mockResolvedValue({
+      id: 'n2',
+      clienteId: 'c1',
+      contenido: 'Nueva nota',
+      creadoPorId: 'u1',
+      creadoEn: fecha,
+      creadoPor: { nombre: 'Operador Oasis' },
+    });
+    const repositorio = new PrismaClientesRepository({
+      notaCliente: { findMany, create },
+    } as unknown as PrismaService);
+
+    const notas = await repositorio.listarNotas('c1');
+    expect(findMany).toHaveBeenCalledWith({
+      where: { clienteId: 'c1' },
+      include: { creadoPor: { select: { nombre: true } } },
+      orderBy: { creadoEn: 'desc' },
+    });
+    expect(notas[0]).toEqual({
+      id: 'n1',
+      clienteId: 'c1',
+      autorId: 'u1',
+      autorNombre: 'Operador Oasis',
+      contenido: 'Seguimiento',
+      creadoEn: fecha.toISOString(),
+    });
+
+    const creada = await repositorio.crearNota({
+      clienteId: 'c1',
+      creadoPorId: 'u1',
+      contenido: 'Nueva nota',
+    });
+    expect(creada.id).toBe('n2');
+    expect(creada.autorNombre).toBe('Operador Oasis');
+  });
 });

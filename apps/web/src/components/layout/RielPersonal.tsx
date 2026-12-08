@@ -1,5 +1,6 @@
 import type { Rol } from '@oasis/shared';
 import {
+  BarChart3,
   CalendarClock,
   ClipboardList,
   Cog,
@@ -54,7 +55,10 @@ const SECCIONES: Seccion[] = [
   },
   {
     titulo: 'Documentos',
-    enlaces: [{ a: '/recibos', texto: 'Recibos', icono: Receipt }],
+    enlaces: [
+      { a: '/recibos', texto: 'Recibos', icono: Receipt },
+      { a: '/reportes', texto: 'Reportes', icono: BarChart3 },
+    ],
   },
   {
     titulo: 'Administración',

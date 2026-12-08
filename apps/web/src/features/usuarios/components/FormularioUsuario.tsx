@@ -28,6 +28,7 @@ const ROLES: { valor: RolPersonal; titulo: string; descripcion: string }[] = [
 interface DatosFormulario {
   email?: string;
   nombre: string;
+  cargo?: string;
   rol: RolPersonal;
 }
 
@@ -46,8 +47,13 @@ export function FormularioUsuario({ usuario, actorId, alGuardar }: FormularioUsu
   const formulario = useForm<DatosFormulario>({
     resolver: resolver as Resolver<DatosFormulario>,
     defaultValues: esEdicion
-      ? { nombre: usuario.nombre, rol: usuario.rol as RolPersonal }
-      : { email: '', nombre: '', rol: 'OPERADOR' },
+      ? {
+          email: usuario.email,
+          nombre: usuario.nombre,
+          cargo: usuario.cargo ?? '',
+          rol: usuario.rol as RolPersonal,
+        }
+      : { email: '', nombre: '', cargo: '', rol: 'OPERADOR' },
   });
 
   const crear = useCrearUsuario();
@@ -58,9 +64,9 @@ export function FormularioUsuario({ usuario, actorId, alGuardar }: FormularioUsu
   function manejarError(error: unknown) {
     const detalle =
       error instanceof ApiError ? (error.details as { campo?: string } | undefined) : undefined;
-    if (detalle?.campo === 'email') {
-      formulario.setError('email', {
-        message: error instanceof Error ? error.message : 'Correo duplicado',
+    if (detalle?.campo === 'email' || detalle?.campo === 'nombre' || detalle?.campo === 'cargo') {
+      formulario.setError(detalle.campo, {
+        message: error instanceof Error ? error.message : 'Valor inválido',
       });
       return;
     }
@@ -73,7 +79,15 @@ export function FormularioUsuario({ usuario, actorId, alGuardar }: FormularioUsu
       onSubmit={formulario.handleSubmit((datos) => {
         if (esEdicion && usuario) {
           const cambios: ActualizarUsuarioInput = { nombre: datos.nombre };
-          // Enviar el rol solo si cambió evita cerrar sesiones al editar solo el nombre.
+          const emailNormalizado = datos.email?.trim().toLowerCase();
+          // Enviar correo o rol solo si cambió evita cerrar sesiones al editar solo nombre o cargo.
+          if (emailNormalizado && emailNormalizado !== usuario.email.toLowerCase()) {
+            cambios.email = emailNormalizado;
+          }
+          const cargoNormalizado = datos.cargo?.trim() || null;
+          if (cargoNormalizado !== (usuario.cargo ?? null)) {
+            cambios.cargo = cargoNormalizado;
+          }
           if (datos.rol !== usuario.rol) {
             cambios.rol = datos.rol;
           }
@@ -83,34 +97,47 @@ export function FormularioUsuario({ usuario, actorId, alGuardar }: FormularioUsu
           );
           return;
         }
+        const cargoNormalizado = datos.cargo?.trim() || undefined;
         crear.mutate(
-          { email: datos.email ?? '', nombre: datos.nombre, rol: datos.rol },
+          {
+            email: datos.email ?? '',
+            nombre: datos.nombre,
+            rol: datos.rol,
+            ...(cargoNormalizado ? { cargo: cargoNormalizado } : {}),
+          },
           { onSuccess: (creado) => alGuardar(creado), onError: manejarError },
         );
       })}
     >
-      {!esEdicion && (
-        <div className="grid gap-2">
-          <Label htmlFor="usuario-email">Correo electrónico</Label>
-          <Input
-            id="usuario-email"
-            type="email"
-            autoComplete="off"
-            aria-invalid={errores.email ? true : undefined}
-            aria-describedby={errores.email ? 'usuario-email-error' : undefined}
-            {...formulario.register('email')}
-          />
-          {errores.email && (
-            <p
-              id="usuario-email-error"
-              role="alert"
-              className="text-caption font-medium text-destructive"
-            >
-              {errores.email.message}
-            </p>
-          )}
-        </div>
-      )}
+      <div className="grid gap-2">
+        <Label htmlFor="usuario-email">Correo electrónico</Label>
+        <Input
+          id="usuario-email"
+          type="email"
+          autoComplete="off"
+          aria-invalid={errores.email ? true : undefined}
+          aria-describedby={
+            [esEdicion && 'usuario-email-ayuda', errores.email && 'usuario-email-error']
+              .filter(Boolean)
+              .join(' ') || undefined
+          }
+          {...formulario.register('email')}
+        />
+        {esEdicion && (
+          <p id="usuario-email-ayuda" className="text-caption text-muted-foreground">
+            Cambiar el correo cerrará todas las sesiones activas del usuario.
+          </p>
+        )}
+        {errores.email && (
+          <p
+            id="usuario-email-error"
+            role="alert"
+            className="text-caption font-medium text-destructive"
+          >
+            {errores.email.message}
+          </p>
+        )}
+      </div>
       <div className="grid gap-2">
         <Label htmlFor="usuario-nombre">Nombre</Label>
         <Input
@@ -126,6 +153,30 @@ export function FormularioUsuario({ usuario, actorId, alGuardar }: FormularioUsu
             className="text-caption font-medium text-destructive"
           >
             {errores.nombre.message}
+          </p>
+        )}
+      </div>
+      <div className="grid gap-2">
+        <Label htmlFor="usuario-cargo">Cargo</Label>
+        <Input
+          id="usuario-cargo"
+          maxLength={60}
+          aria-invalid={errores.cargo ? true : undefined}
+          aria-describedby={['usuario-cargo-ayuda', errores.cargo && 'usuario-cargo-error']
+            .filter(Boolean)
+            .join(' ')}
+          {...formulario.register('cargo')}
+        />
+        <p id="usuario-cargo-ayuda" className="text-caption text-muted-foreground">
+          Opcional. Hasta 60 caracteres.
+        </p>
+        {errores.cargo && (
+          <p
+            id="usuario-cargo-error"
+            role="alert"
+            className="text-caption font-medium text-destructive"
+          >
+            {errores.cargo.message}
           </p>
         )}
       </div>

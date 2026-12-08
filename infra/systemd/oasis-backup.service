@@ -1,0 +1,14 @@
+[Unit]
+Description=Respaldo diario cifrado de PostgreSQL y de los archivos de Oasis Seguros (restic)
+Wants=network-online.target
+After=network-online.target docker.service
+Requires=docker.service
+
+[Service]
+Type=oneshot
+User=oasis
+Group=oasis
+WorkingDirectory=/opt/oasis
+ExecStart=/opt/oasis/infra/scripts/backup-restic.sh
+NoNewPrivileges=true
+PrivateTmp=true

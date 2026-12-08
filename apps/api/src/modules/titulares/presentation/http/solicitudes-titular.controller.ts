@@ -1,11 +1,14 @@
 import type {
   CrearSolicitudTitularInput,
+  ListarSolicitudesTitularQuery,
+  ListarSolicitudesTitularRespuesta,
   ResolverSolicitudTitularInput,
   SolicitudTitular as SolicitudTitularRespuesta,
 } from '@oasis/shared';
 import {
   crearSolicitudTitularSchema,
   idUuidParamSchema,
+  listarSolicitudesTitularQuerySchema,
   resolverSolicitudTitularSchema,
 } from '@oasis/shared';
 import { Controller, Get, HttpCode, Inject, Post, Req, StreamableFile } from '@nestjs/common';
@@ -14,7 +17,7 @@ import type { Request } from 'express';
 
 import { Auditar } from '../../../../common/auditoria/auditar.decorator';
 import { Roles, UsuarioActual, type UsuarioAutenticado } from '../../../../common/auth/decorators';
-import { ZodBody, ZodParam } from '../../../../common/pipes/zod-validation.pipe';
+import { ZodBody, ZodParam, ZodQuery } from '../../../../common/pipes/zod-validation.pipe';
 import { TOKENS_TRANSVERSALES } from '../../../../shared-kernel/tokens';
 import type { ClockPort } from '../../../../shared-kernel/clock.port';
 import { ExportarDatosTitularUseCase } from '../../application/use-cases/exportar-datos-titular.use-case';
@@ -22,6 +25,7 @@ import { ListarSolicitudesUseCase } from '../../application/use-cases/listar-sol
 import { RegistrarSolicitudUseCase } from '../../application/use-cases/registrar-solicitud.use-case';
 import { ResolverSolicitudUseCase } from '../../application/use-cases/resolver-solicitud.use-case';
 import type { SolicitudTitular } from '../../domain/solicitud-titular';
+import { aRespuestaSolicitud } from './solicitud-titular.respuesta';
 
 /** HU-53 (D12 y D13): solicitudes de acceso, rectificación y eliminación del titular. */
 @ApiTags('solicitudes-titular')
@@ -47,11 +51,27 @@ export class SolicitudesTitularController {
 
   @Get()
   @ApiOperation({
-    summary: 'Lista las solicitudes por vencimiento e indica las que están por vencer',
+    summary: 'Lista las solicitudes por vencimiento e indica las que están por vencer (HU-81)',
   })
-  async listar(): Promise<{ data: SolicitudTitularRespuesta[] }> {
-    const solicitudes = await this.listarSolicitudes.ejecutar();
-    return { data: solicitudes.map((solicitud) => this.aRespuesta(solicitud)) };
+  async listar(
+    @ZodQuery(listarSolicitudesTitularQuerySchema) query: ListarSolicitudesTitularQuery,
+  ): Promise<ListarSolicitudesTitularRespuesta> {
+    const pagina = await this.listarSolicitudes.ejecutar({
+      tipo: query.tipo,
+      estado: query.estado,
+      q: query.q,
+      pagina: query.page,
+      porPagina: query.pageSize,
+    });
+    return {
+      data: pagina.items.map((solicitud) => this.aRespuesta(solicitud)),
+      meta: {
+        page: query.page,
+        pageSize: query.pageSize,
+        total: pagina.total,
+        totalPages: Math.ceil(pagina.total / query.pageSize),
+      },
+    };
   }
 
   @Get(':id/exportacion')
@@ -90,18 +110,6 @@ export class SolicitudesTitularController {
   }
 
   private aRespuesta(solicitud: SolicitudTitular): SolicitudTitularRespuesta {
-    return {
-      id: solicitud.id,
-      clienteId: solicitud.clienteId,
-      clienteNombre: solicitud.clienteNombre,
-      tipo: solicitud.tipo,
-      recibidaEn: solicitud.recibidaEn,
-      venceEn: solicitud.venceEn,
-      estado: solicitud.estado,
-      resueltaEn: solicitud.resueltaEn,
-      resueltaPorId: solicitud.resueltaPorId,
-      nota: solicitud.nota,
-      porVencer: solicitud.porVencer(this.clock.ahora()),
-    };
+    return aRespuestaSolicitud(solicitud, this.clock.ahora());
   }
 }

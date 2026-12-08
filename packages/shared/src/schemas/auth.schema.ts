@@ -13,6 +13,7 @@ export const usuarioSesionSchema = z.object({
   email: z.email(),
   rol: rolSchema,
   nombre: z.string().min(1),
+  cargo: z.string().trim().max(60).nullable().optional(),
   clienteId: z.uuid().nullish(),
 });
 
@@ -54,3 +55,28 @@ export const cambiarContrasenaSchema = z
   });
 
 export type CambiarContrasenaInput = z.infer<typeof cambiarContrasenaSchema>;
+
+export const actualizarMiPerfilPersonalSchema = z.object({
+  nombre: z
+    .string()
+    .trim()
+    .min(2, 'El nombre debe tener al menos 2 caracteres')
+    .max(120, 'El nombre no puede superar los 120 caracteres'),
+  cargo: z
+    .string()
+    .trim()
+    .max(60, 'El cargo no puede superar los 60 caracteres')
+    .nullable()
+    .optional(),
+});
+export type ActualizarMiPerfilPersonalInput = z.infer<typeof actualizarMiPerfilPersonalSchema>;
+
+export const sesionActivaSchema = z.object({
+  sid: z.string().min(1),
+  ipRed: z.string().nullable(),
+  dispositivo: z.string().nullable(),
+  creadaEn: z.iso.datetime(),
+  ultimaActividadEn: z.iso.datetime(),
+  esActual: z.boolean(),
+});
+export type SesionActiva = z.infer<typeof sesionActivaSchema>;

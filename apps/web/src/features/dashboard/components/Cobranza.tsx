@@ -7,7 +7,7 @@ import { cn } from '@/lib/utils';
 
 import { nombreMes, porcentaje, variacion, type Variacion } from '../panel';
 import { GraficoCobranza } from './GraficoCobranza';
-import { TarjetaPanel } from './TarjetaPanel';
+import { EnlaceVerTodo, TarjetaPanel } from './TarjetaPanel';
 
 const COMPARACION: Record<Variacion['tipo'], { Icono: LucideIcon; clase: string }> = {
   sube: { Icono: TrendingUp, clase: 'bg-estado-exito-fondo text-estado-exito' },
@@ -43,14 +43,39 @@ function Comparacion({ cobranza }: { cobranza: IndicadoresPersonal['cobranza'] }
 /** Retardo de las barras: crecen cuando su tarjeta ya llegó (DESIGN.md §Datos que llegan). */
 const TRAS_LA_TARJETA_MS = 180;
 
-export function Cobranza({ cobranza }: { cobranza: IndicadoresPersonal['cobranza'] }) {
+export function Cobranza({
+  cobranza,
+  desde,
+  hasta,
+}: {
+  cobranza: IndicadoresPersonal['cobranza'];
+  /** HU-30: el rango elegido en el panel manda sobre el último mes del gráfico. */
+  desde?: string;
+  hasta?: string;
+}) {
   const mes = nombreMes(cobranza.meses[cobranza.meses.length - 1].mes);
   const cubierto = porcentaje(cobranza.cubiertoMes, cobranza.esperadoMes);
   const sinCuotas = Number(cobranza.esperadoMes) === 0;
   const mostrado = useCifraAnimada(Number(cobranza.mesActual)) ?? Number(cobranza.mesActual);
+  // Sin rango, el mes del gráfico abre sus cobros; con rango, se respeta el periodo elegido.
+  const periodo = cobranza.meses[cobranza.meses.length - 1].mes;
+  const diasDelMes = new Date(
+    Number(periodo.slice(0, 4)),
+    Number(periodo.slice(5, 7)),
+    0,
+  ).getDate();
+  const enlace =
+    desde || hasta
+      ? `/pagos?estado=VALIDADO${desde ? `&desde=${desde}` : ''}${hasta ? `&hasta=${hasta}` : ''}`
+      : `/pagos?estado=VALIDADO&desde=${periodo}-01&hasta=${periodo}-${String(diasDelMes).padStart(2, '0')}`;
 
   return (
-    <TarjetaPanel titulo={`Cobranza de ${mes}`} id="titulo-cobranza" Icono={ChartColumn}>
+    <TarjetaPanel
+      titulo={`Cobranza de ${mes}`}
+      id="titulo-cobranza"
+      Icono={ChartColumn}
+      acciones={<EnlaceVerTodo to={enlace}>Ver los cobros</EnlaceVerTodo>}
+    >
       <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
         <p
           className="cifra text-[28px] leading-none font-bold riel:text-cifra"

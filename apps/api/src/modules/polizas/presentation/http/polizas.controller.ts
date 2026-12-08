@@ -13,11 +13,12 @@ import {
   idUuidParamSchema,
   listarPolizasQuerySchema,
 } from '@oasis/shared';
-import { Controller, Get, HttpCode, Patch, Post } from '@nestjs/common';
+import { Controller, Get, Header, HttpCode, Patch, Post } from '@nestjs/common';
 import { ApiOperation, ApiTags } from '@nestjs/swagger';
 
 import { Auditar } from '../../../../common/auditoria/auditar.decorator';
 import { Roles, UsuarioActual, type UsuarioAutenticado } from '../../../../common/auth/decorators';
+import { generarCsvSeguro } from '../../../../common/csv/generar-csv';
 import { ZodBody, ZodParam, ZodQuery } from '../../../../common/pipes/zod-validation.pipe';
 import {
   ActualizarPolizaUseCase,
@@ -46,6 +47,9 @@ function aRespuesta(poliza: Poliza): PolizaRespuesta {
     estado: poliza.estado,
     cobertura: poliza.cobertura,
     condiciones: poliza.condiciones,
+    bienAsegurado: poliza.bienAsegurado,
+    beneficiarios: poliza.beneficiarios,
+    deducible: poliza.deducible,
     clienteNombre: poliza.clienteNombre,
     aseguradoraNombre: poliza.aseguradoraNombre,
     tienePagosValidados: poliza.tienePagosValidados,
@@ -83,6 +87,7 @@ export class PolizasController {
       porPagina: query.pageSize,
       clienteId: query.clienteId,
       aseguradoraId: query.aseguradoraId,
+      ramoId: query.ramoId,
       estado: query.estado,
       q: query.q,
       orden: query.orden,
@@ -100,6 +105,51 @@ export class PolizasController {
         totalPages: Math.ceil(pagina.total / query.pageSize),
       },
     };
+  }
+
+  @Get('exportar')
+  @Header('Content-Type', 'text/csv; charset=utf-8')
+  @Header('Content-Disposition', 'attachment; filename="polizas.csv"')
+  @ApiOperation({ summary: 'Exporta pólizas filtradas a CSV seguro' })
+  async exportar(@ZodQuery(listarPolizasQuerySchema) query: ListarPolizasQuery): Promise<string> {
+    const pagina = await this.listarPolizas.ejecutar({
+      pagina: 1,
+      porPagina: 10_000,
+      clienteId: query.clienteId,
+      aseguradoraId: query.aseguradoraId,
+      ramoId: query.ramoId,
+      estado: query.estado,
+      q: query.q,
+      orden: query.orden,
+      venceEnDias:
+        query.venceEnDias === 30 || query.venceEnDias === 60 ? query.venceEnDias : undefined,
+      venceDesde: query.venceDesde,
+      venceHasta: query.venceHasta,
+    });
+    return generarCsvSeguro(
+      [
+        'Número',
+        'Cliente',
+        'Aseguradora',
+        'Ramo',
+        'Prima total',
+        'Saldo',
+        'Inicio',
+        'Fin',
+        'Estado',
+      ],
+      pagina.items.map((poliza) => [
+        poliza.numero,
+        poliza.clienteNombre ?? poliza.clienteId,
+        poliza.aseguradoraNombre ?? poliza.aseguradoraId,
+        poliza.ramo,
+        poliza.primaTotal,
+        poliza.saldo,
+        poliza.fechaInicio,
+        poliza.fechaFin,
+        poliza.estado,
+      ]),
+    );
   }
 
   @Get(':id')

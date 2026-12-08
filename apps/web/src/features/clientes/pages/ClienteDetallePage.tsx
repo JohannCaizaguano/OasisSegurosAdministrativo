@@ -1,16 +1,22 @@
 import {
   aCentavos,
   aMonto,
+  crearNotaClienteSchema,
   type ClienteDetalle,
+  type CrearNotaClienteInput,
   type Poliza,
   type ReciboResumen,
 } from '@oasis/shared';
+import { zodResolver } from '@hookform/resolvers/zod';
 import {
+  Briefcase,
   CalendarDays,
   FileText,
   IdCard,
   KeyRound,
   Mail,
+  MapPin,
+  MessageSquarePlus,
   Pencil,
   Phone,
   Printer,
@@ -18,9 +24,11 @@ import {
   UserCheck,
   UserRound,
   UserRoundPlus,
+  Users,
   UserX,
 } from 'lucide-react';
 import { useState, type CSSProperties, type ReactNode } from 'react';
+import { useForm, useWatch } from 'react-hook-form';
 import { Link, useParams } from 'react-router-dom';
 import { toast } from 'sonner';
 
@@ -48,7 +56,9 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog';
+import { Label } from '@/components/ui/label';
 import { Skeleton } from '@/components/ui/skeleton';
+import { Textarea } from '@/components/ui/textarea';
 import { PagosRecientes } from '@/features/pagos/components/PagosRecientes';
 import { VistaRapidaPoliza } from '@/features/polizas/components/VistaRapidaPoliza';
 import { usePolizas } from '@/features/polizas/hooks';
@@ -71,7 +81,7 @@ import { cn } from '@/lib/utils';
 import { CrearCuentaDialog } from '../components/CrearCuentaDialog';
 import { TarjetaPoliza } from '../components/DetalleCliente';
 import { FormularioCliente } from '../components/FormularioCliente';
-import { useCliente } from '../hooks';
+import { useCliente, useCrearNotaCliente, useNotasCliente } from '../hooks';
 import { avatarCliente, NOMBRES_IDENTIFICACION, nombreCliente } from '../nombre-cliente';
 
 const CLIENTES = { a: '/clientes', texto: 'Clientes' };
@@ -224,6 +234,33 @@ function Contacto({ cliente }: { cliente: ClienteDetalle }) {
       termino: 'Registrado',
       valor: <span className="cifra">{formatearSoloFecha(cliente.createdAt)}</span>,
     },
+    ...(cliente.direccion
+      ? [
+          {
+            icono: MapPin,
+            termino: 'Dirección',
+            valor: <span className="break-words">{cliente.direccion}</span>,
+          },
+        ]
+      : []),
+    ...(cliente.contactoAlterno
+      ? [
+          {
+            icono: Users,
+            termino: 'Contacto alterno',
+            valor: <span className="break-words">{cliente.contactoAlterno}</span>,
+          },
+        ]
+      : []),
+    ...(cliente.representanteLegal
+      ? [
+          {
+            icono: Briefcase,
+            termino: 'Representante legal',
+            valor: <span className="break-words">{cliente.representanteLegal}</span>,
+          },
+        ]
+      : []),
   ];
   return (
     <Card className="min-w-0">
@@ -617,6 +654,116 @@ function SolicitudesDelTitular({
   );
 }
 
+/** Notas internas de gestión del cliente (`GET/POST /clientes/:id/notas`). */
+function NotasDelCliente({ clienteId }: { clienteId: string }) {
+  const consulta = useNotasCliente(clienteId);
+  const crear = useCrearNotaCliente(clienteId);
+  const formulario = useForm<CrearNotaClienteInput>({
+    resolver: zodResolver(crearNotaClienteSchema),
+    defaultValues: { contenido: '' },
+  });
+  const contenido = useWatch({ control: formulario.control, name: 'contenido' }) ?? '';
+  const errores = formulario.formState.errors;
+  const notas = consulta.data ?? [];
+
+  return (
+    <Card className="min-w-0">
+      <CardHeader>
+        <CardTitle className="flex items-center gap-2">
+          <span
+            aria-hidden="true"
+            className="grid size-9 place-items-center rounded-md bg-secondary text-foreground"
+          >
+            <MessageSquarePlus className="size-4" />
+          </span>
+          Notas de gestión
+        </CardTitle>
+      </CardHeader>
+      <CardContent className="grid gap-4">
+        <form
+          className="grid gap-3"
+          noValidate
+          onSubmit={formulario.handleSubmit((datos) => {
+            crear.mutate(datos, {
+              onSuccess: () => formulario.reset(),
+              onError: (error) => {
+                const detalle =
+                  error instanceof ApiError
+                    ? (error.details as { campo?: string } | undefined)
+                    : undefined;
+                if (detalle?.campo === 'contenido') {
+                  formulario.setError('contenido', {
+                    message: error instanceof Error ? error.message : 'Nota inválida',
+                  });
+                  return;
+                }
+                toast.error(
+                  error instanceof ApiError ? error.message : 'No fue posible guardar la nota',
+                );
+              },
+            });
+          })}
+        >
+          <div className="grid gap-1.5">
+            <div className="flex items-baseline justify-between gap-2">
+              <Label htmlFor="nota-cliente-contenido">Nueva nota</Label>
+              <span className="cifra text-caption text-muted-foreground">
+                {contenido.length}/500
+              </span>
+            </div>
+            <Textarea
+              id="nota-cliente-contenido"
+              rows={2}
+              maxLength={500}
+              placeholder="Registre acuerdos, horarios preferidos o seguimiento…"
+              aria-invalid={errores.contenido ? true : undefined}
+              aria-describedby={errores.contenido ? 'nota-cliente-error' : undefined}
+              {...formulario.register('contenido')}
+            />
+            {errores.contenido && (
+              <p
+                id="nota-cliente-error"
+                role="alert"
+                className="text-caption font-medium text-destructive"
+              >
+                {errores.contenido.message}
+              </p>
+            )}
+          </div>
+          <div className="flex justify-end">
+            <Button type="submit" size="sm" disabled={crear.isPending}>
+              {crear.isPending ? 'Guardando…' : 'Agregar nota'}
+            </Button>
+          </div>
+        </form>
+
+        {consulta.isLoading ? (
+          <EsqueletoTabla filas={2} />
+        ) : consulta.isError ? (
+          <AvisoError error={consulta.error} alReintentar={() => void consulta.refetch()} />
+        ) : notas.length === 0 ? (
+          <AvisoVacio descripcion="Las notas ayudan al equipo a recordar acuerdos y preferencias del cliente.">
+            Sin notas de gestión
+          </AvisoVacio>
+        ) : (
+          <ul aria-label="Notas de gestión" className="m-0 list-none divide-y divide-border p-0">
+            {notas.map((nota) => (
+              <li key={nota.id} className="grid gap-1 py-3 first:pt-0 last:pb-0">
+                <p className="text-label break-words whitespace-pre-wrap">{nota.contenido}</p>
+                <p className="text-caption text-muted-foreground">
+                  <span>{nota.autorNombre ?? 'Personal'}</span>
+                  {' · '}
+                  <span className="cifra">{formatearFecha(nota.creadoEn)}</span>
+                </p>
+              </li>
+            ))}
+          </ul>
+        )}
+      </CardContent>
+    </Card>
+  );
+}
+
 /**
  * `/clientes/:id` (ADR-034 y HU-10): la ficha del cliente con su cartera, su cuenta, sus pólizas,
  * sus pagos, sus recibos, sus solicitudes y su contacto.
@@ -709,6 +856,7 @@ export function ClienteDetallePage() {
           <CuentaDelCliente cliente={cliente} esAdmin={esAdmin} />
           <PolizasDelCliente cliente={cliente} />
           <Contacto cliente={cliente} />
+          <NotasDelCliente clienteId={cliente.id} />
         </div>
         <div className="grid min-w-0 gap-4">
           <PagosRecientes clienteId={cliente.id} mostrarPoliza />

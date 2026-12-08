@@ -196,6 +196,20 @@ export const rutas: RouteObject[] = [
                     Component: m.ImportarPage,
                   })),
               },
+              {
+                path: '/aseguradoras/:id',
+                lazy: () =>
+                  import('@/features/aseguradoras/pages/AseguradoraDetallePage').then((m) => ({
+                    Component: m.AseguradoraDetallePage,
+                  })),
+              },
+              {
+                path: '/reportes',
+                lazy: () =>
+                  import('@/features/reportes/pages/ReportesPage').then((m) => ({
+                    Component: m.ReportesPage,
+                  })),
+              },
             ],
           },
           {
@@ -230,6 +244,20 @@ export const rutas: RouteObject[] = [
                   })),
               },
               {
+                path: '/portal/pagos',
+                lazy: () =>
+                  import('@/features/portal/pages/PortalPagosPage').then((m) => ({
+                    Component: m.PortalPagosPage,
+                  })),
+              },
+              {
+                path: '/portal/pagos/:id',
+                lazy: () =>
+                  import('@/features/portal/pages/PortalPagoDetallePage').then((m) => ({
+                    Component: m.PortalPagoDetallePage,
+                  })),
+              },
+              {
                 path: '/portal/recibos/:id',
                 lazy: () =>
                   import('@/features/recibos/pages/ReciboImprimiblePage').then((m) => ({
@@ -241,6 +269,13 @@ export const rutas: RouteObject[] = [
                 lazy: () =>
                   import('@/features/portal/pages/PortalCuentaPage').then((m) => ({
                     Component: m.PortalCuentaPage,
+                  })),
+              },
+              {
+                path: '/portal/solicitudes',
+                lazy: () =>
+                  import('@/features/portal/pages/PortalSolicitudesPage').then((m) => ({
+                    Component: m.PortalSolicitudesPage,
                   })),
               },
             ],

@@ -4,7 +4,7 @@ import { ddmmaaaaAISO, serieExcelAISO } from '../dominio/fechas';
 import { validarIdentificacion } from '../validacion/identificacion';
 import { normalizarMontoImportado } from '../validacion/montos';
 import { crearClienteSchema } from './cliente.schema';
-import { montoPositivoSchema } from './common.schema';
+import { montoPositivoSchema, paginacionQuerySchema } from './common.schema';
 import { MAX_CUOTAS_PLAN } from './cuota.schema';
 import { crearPolizaSchema, validarFechas } from './poliza.schema';
 
@@ -148,3 +148,20 @@ export const resumenImportacionSchema = z.object({
   resumen: z.unknown(),
 });
 export type ResumenImportacion = z.infer<typeof resumenImportacionSchema>;
+
+export const listarImportacionesQuerySchema = paginacionQuerySchema.extend({
+  tipo: tipoImportacionSchema.optional(),
+});
+export type ListarImportacionesQuery = z.infer<typeof listarImportacionesQuerySchema>;
+
+export const importacionResumenSchema = z.object({
+  id: z.uuid(),
+  tipo: tipoImportacionSchema,
+  nombreArchivo: z.string().min(1),
+  totalFilas: z.number().int().nonnegative(),
+  exitosas: z.number().int().nonnegative(),
+  fallidas: z.number().int().nonnegative(),
+  creadoEn: z.iso.datetime(),
+  usuarioNombre: z.string(),
+});
+export type ImportacionResumen = z.infer<typeof importacionResumenSchema>;

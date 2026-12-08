@@ -43,6 +43,8 @@ function crearDobles(usuario: Usuario | null = crearUsuario()) {
     cerrar: jest.fn(),
     cerrarDemas: jest.fn(),
     cerrarTodas: jest.fn(),
+    listar: jest.fn(),
+    existe: jest.fn(),
   };
   return { usuarios, sesiones };
 }

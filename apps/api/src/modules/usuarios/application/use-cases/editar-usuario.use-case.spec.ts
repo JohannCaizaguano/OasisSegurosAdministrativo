@@ -43,6 +43,8 @@ function crearDobles(usuario: Usuario | null = crearUsuario()) {
     cerrar: jest.fn(),
     cerrarDemas: jest.fn(),
     cerrarTodas: jest.fn(),
+    listar: jest.fn(),
+    existe: jest.fn(),
   };
   return { usuarios, sesiones };
 }
@@ -113,5 +115,56 @@ describe('EditarUsuarioUseCase', () => {
     await expect(caso.ejecutar(ACTOR_ID, USUARIO_ID, { nombre: 'Nadie' })).rejects.toMatchObject({
       codigo: 'NO_ENCONTRADO',
     });
+  });
+
+  it('actualiza el cargo sin cerrar sesiones', async () => {
+    const deps = crearDobles();
+    const caso = new EditarUsuarioUseCase(deps.usuarios, deps.sesiones);
+
+    await caso.ejecutar(ACTOR_ID, USUARIO_ID, { cargo: 'Jefe de Cartera' });
+
+    expect(deps.usuarios.actualizar).toHaveBeenCalledWith(USUARIO_ID, {
+      cargo: 'Jefe de Cartera',
+    });
+    expect(deps.sesiones.cerrarTodas).not.toHaveBeenCalled();
+  });
+
+  it('cambiar el correo valida unicidad, actualiza y cierra todas las sesiones', async () => {
+    const deps = crearDobles();
+    jest.mocked(deps.usuarios.existeCorreo).mockResolvedValue(false);
+    const caso = new EditarUsuarioUseCase(deps.usuarios, deps.sesiones);
+
+    await caso.ejecutar(ACTOR_ID, USUARIO_ID, { email: 'nuevo@oasis.com' });
+
+    expect(deps.usuarios.existeCorreo).toHaveBeenCalledWith('nuevo@oasis.com');
+    expect(deps.usuarios.actualizar).toHaveBeenCalledWith(USUARIO_ID, {
+      email: 'nuevo@oasis.com',
+    });
+    expect(deps.sesiones.cerrarTodas).toHaveBeenCalledWith(USUARIO_ID);
+  });
+
+  it('rechaza con 409 EMAIL_DUPLICADO si el nuevo correo ya está en uso', async () => {
+    const deps = crearDobles();
+    jest.mocked(deps.usuarios.existeCorreo).mockResolvedValue(true);
+    const caso = new EditarUsuarioUseCase(deps.usuarios, deps.sesiones);
+
+    await expect(
+      caso.ejecutar(ACTOR_ID, USUARIO_ID, { email: 'duplicado@oasis.com' }),
+    ).rejects.toMatchObject({
+      codigo: 'CONFLICTO',
+      detalles: { campo: 'email', motivo: 'EMAIL_DUPLICADO' },
+    });
+    expect(deps.usuarios.actualizar).not.toHaveBeenCalled();
+    expect(deps.sesiones.cerrarTodas).not.toHaveBeenCalled();
+  });
+
+  it('enviar el mismo correo no cierra sesiones', async () => {
+    const deps = crearDobles();
+    const caso = new EditarUsuarioUseCase(deps.usuarios, deps.sesiones);
+
+    await caso.ejecutar(ACTOR_ID, USUARIO_ID, { email: 'operador@oasis.com' });
+
+    expect(deps.usuarios.existeCorreo).not.toHaveBeenCalled();
+    expect(deps.sesiones.cerrarTodas).not.toHaveBeenCalled();
   });
 });

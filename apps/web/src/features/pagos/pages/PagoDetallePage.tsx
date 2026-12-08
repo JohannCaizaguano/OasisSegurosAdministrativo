@@ -13,13 +13,16 @@ import {
   Check,
   Circle,
   Clock,
+  Download,
   FileText,
   Hash,
   History,
   ListChecks,
   Mail,
+  Pencil,
   Phone,
   Receipt,
+  Send,
   TriangleAlert,
   X,
   type LucideIcon,
@@ -36,17 +39,32 @@ import { Migas } from '@/components/layout/Migas';
 import { Encabezado } from '@/components/layout/Encabezado';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+} from '@/components/ui/dialog';
 import { Skeleton } from '@/components/ui/skeleton';
 import { useCliente } from '@/features/clientes/hooks';
 import { avatarCliente, nombreCliente } from '@/features/clientes/nombre-cliente';
 import { useCuotas, usePoliza } from '@/features/polizas/hooks';
+import { useReenviarCorreoRecibo } from '@/features/recibos/hooks';
 import { useAuthStore } from '@/lib/auth-store';
 import { formatearFecha, formatearFechaHoraEcuador, formatearMoneda } from '@/lib/format';
 import { cn } from '@/lib/utils';
 
 import { esperaDesde } from '../espera';
-import { usePago, useRechazarPago, useValidarPago, useVistaPrevia } from '../hooks';
+import {
+  useDescargarComprobantePago,
+  usePago,
+  useRechazarPago,
+  useValidarPago,
+  useVistaPrevia,
+} from '../hooks';
 import { ICONOS_METODO } from '../metodos';
+import { FormularioPago } from '../components/FormularioPago';
 import { RechazarPagoDialog } from '../components/RechazarPagoDialog';
 import { ValidarPagoDialog } from '../components/ValidarPagoDialog';
 import { LineaVistaPrevia } from '../components/VistaPreviaCuotas';
@@ -391,7 +409,10 @@ export function PagoDetallePage() {
   const cliente = poliza.data?.clienteNombre;
   const validar = useValidarPago();
   const rechazar = useRechazarPago();
+  const descargarComprobante = useDescargarComprobantePago();
+  const reenviarCorreo = useReenviarCorreoRecibo();
   const [decision, setDecision] = useState<DecisionPago | null>(null);
+  const [editando, setEditando] = useState(false);
 
   const rol = useAuthStore((estado) => estado.usuario?.rol);
   const esPersonal = rol === 'ADMIN' || rol === 'OPERADOR';
@@ -439,6 +460,15 @@ export function PagoDetallePage() {
         </div>
         {puedeDecidir ? (
           <>
+            <Button
+              type="button"
+              variant="secondary"
+              disabled={enCurso}
+              onClick={() => setEditando(true)}
+            >
+              <Pencil aria-hidden="true" />
+              Editar
+            </Button>
             <Button
               type="button"
               variant="danger-outline"
@@ -504,6 +534,23 @@ export function PagoDetallePage() {
                     {pago.nota}
                   </p>
                 ) : null}
+                {pago.tieneComprobante ? (
+                  <div className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-md bg-secondary px-3.5 py-2.5">
+                    <span className="truncate text-label font-semibold">
+                      {pago.comprobanteNombre ?? 'Comprobante adjunto'}
+                    </span>
+                    <Button
+                      type="button"
+                      variant="secondary"
+                      size="sm"
+                      disabled={descargarComprobante.isPending}
+                      onClick={() => descargarComprobante.mutate(pago.id)}
+                    >
+                      <Download aria-hidden="true" className="size-4" />
+                      {descargarComprobante.isPending ? 'Descargando…' : 'Ver comprobante'}
+                    </Button>
+                  </div>
+                ) : null}
               </CardContent>
             </Card>
           </Seccion>
@@ -559,18 +606,46 @@ export function PagoDetallePage() {
                     {pago.recibo.codigo}
                   </Link>
                   <EstadoInsignia dominio="recibo" estado={pago.recibo.estado} />
-                  <Button asChild variant="secondary" size="sm">
-                    <Link viewTransition to={`/recibos/${pago.recibo.id}`}>
-                      <Receipt aria-hidden="true" />
-                      Ver recibo
-                    </Link>
-                  </Button>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <Button
+                      type="button"
+                      variant="secondary"
+                      size="sm"
+                      disabled={reenviarCorreo.isPending}
+                      onClick={() => {
+                        if (pago.recibo) {
+                          reenviarCorreo.mutate(pago.recibo.id);
+                        }
+                      }}
+                    >
+                      <Send aria-hidden="true" className="size-4" />
+                      {reenviarCorreo.isPending ? 'Reenviando…' : 'Reenviar correo'}
+                    </Button>
+                    <Button asChild variant="secondary" size="sm">
+                      <Link viewTransition to={`/recibos/${pago.recibo.id}`}>
+                        <Receipt aria-hidden="true" />
+                        Ver recibo
+                      </Link>
+                    </Button>
+                  </div>
                 </CardContent>
               </Card>
             </Seccion>
           ) : null}
         </div>
       </div>
+
+      <Dialog open={editando} onOpenChange={setEditando}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Editar pago</DialogTitle>
+            <DialogDescription>
+              Solo los pagos por validar pueden corregirse. Los cambios no modifican la póliza.
+            </DialogDescription>
+          </DialogHeader>
+          {editando ? <FormularioPago pago={pago} alGuardar={() => setEditando(false)} /> : null}
+        </DialogContent>
+      </Dialog>
 
       {decision === 'validar' ? (
         <ValidarPagoDialog

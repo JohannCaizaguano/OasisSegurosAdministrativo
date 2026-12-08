@@ -1,0 +1,10 @@
+[Unit]
+Description=Temporizador semanal (domingos 04:00) para verificación de respaldos restic
+
+[Timer]
+OnCalendar=Sun *-*-* 04:00:00
+Persistent=true
+RandomizedDelaySec=10m
+
+[Install]
+WantedBy=timers.target

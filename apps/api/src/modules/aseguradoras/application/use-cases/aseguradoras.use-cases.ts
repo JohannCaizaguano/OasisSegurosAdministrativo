@@ -6,7 +6,12 @@ import type {
   DatosCrearAseguradora,
   FiltrosAseguradoras,
   PaginaAseguradoras,
+  ResumenCarteraAseguradora,
 } from '../ports/aseguradoras.repository.port';
+
+export interface DetalleAseguradora extends ResumenCarteraAseguradora {
+  aseguradora: Aseguradora;
+}
 
 export class CrearAseguradoraUseCase {
   constructor(private readonly aseguradoras: AseguradorasRepositoryPort) {}
@@ -33,12 +38,25 @@ export class ListarAseguradorasUseCase {
 export class ObtenerAseguradoraUseCase {
   constructor(private readonly aseguradoras: AseguradorasRepositoryPort) {}
 
-  async ejecutar(id: string): Promise<Aseguradora> {
+  async ejecutar(id: string): Promise<DetalleAseguradora> {
     const aseguradora = await this.aseguradoras.buscarPorId(id);
     if (!aseguradora) {
       throw new NoEncontradoError('Aseguradora', id);
     }
-    return aseguradora;
+    const resumen = await this.aseguradoras.resumenCartera(id);
+    return { aseguradora, ...resumen };
+  }
+}
+
+export class CambiarEstadoAseguradoraUseCase {
+  constructor(private readonly aseguradoras: AseguradorasRepositoryPort) {}
+
+  async ejecutar(id: string, activo: boolean): Promise<Aseguradora> {
+    const existente = await this.aseguradoras.buscarPorId(id);
+    if (!existente) {
+      throw new NoEncontradoError('Aseguradora', id);
+    }
+    return this.aseguradoras.cambiarEstado(id, activo);
   }
 }
 

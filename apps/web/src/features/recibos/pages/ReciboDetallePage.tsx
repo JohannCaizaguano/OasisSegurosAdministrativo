@@ -1,5 +1,5 @@
 import type { ReciboDetalle } from '@oasis/shared';
-import { Ban, ChevronDown, Printer, Receipt, RotateCcw } from 'lucide-react';
+import { Ban, ChevronDown, Download, Printer, Receipt, RotateCcw, Send } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { Link, useParams } from 'react-router-dom';
 
@@ -28,7 +28,14 @@ import { formatearFecha } from '@/lib/format';
 import { AnularReciboDialog } from '../components/AnularReciboDialog';
 import { LineaTiempoAnclaje } from '../components/LineaTiempoAnclaje';
 import { TarjetaVerificacion } from '../components/TarjetaVerificacion';
-import { useQuienAnulo, useReintentarRecibo, useRecibo, useUltimoReintento } from '../hooks';
+import {
+  useDescargarReciboPdf,
+  useQuienAnulo,
+  useReenviarCorreoRecibo,
+  useReintentarRecibo,
+  useRecibo,
+  useUltimoReintento,
+} from '../hooks';
 
 const RECIBOS = { a: '/recibos', texto: 'Recibos' };
 
@@ -147,6 +154,8 @@ export function ReciboDetallePage() {
   const { id } = useParams<{ id: string }>();
   const consulta = useRecibo(id);
   const recibo = consulta.data;
+  const reenviarCorreo = useReenviarCorreoRecibo();
+  const descargarPdf = useDescargarReciboPdf(false);
 
   if (consulta.isLoading) {
     return (
@@ -188,6 +197,24 @@ export function ReciboDetallePage() {
           <BotonVolver a="/recibos" />
         </div>
         <AnularReciboDialog recibo={recibo} />
+        <Button
+          type="button"
+          variant="secondary"
+          disabled={reenviarCorreo.isPending}
+          onClick={() => reenviarCorreo.mutate(recibo.id)}
+        >
+          <Send aria-hidden="true" />
+          {reenviarCorreo.isPending ? 'Reenviando…' : 'Reenviar correo'}
+        </Button>
+        <Button
+          type="button"
+          variant="secondary"
+          disabled={descargarPdf.isPending}
+          onClick={() => descargarPdf.mutate({ id: recibo.id, codigo: recibo.codigo })}
+        >
+          <Download aria-hidden="true" />
+          {descargarPdf.isPending ? 'Descargando…' : 'Descargar PDF'}
+        </Button>
         <Button asChild variant="secondary">
           <Link viewTransition to={`/recibos/${recibo.id}/imprimir`}>
             <Printer aria-hidden="true" /> Imprimir

@@ -7,6 +7,12 @@ import { readFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
+import { PrismaPg } from '@prisma/adapter-pg';
+import { Queue } from 'bullmq';
+import Redis from 'ioredis';
+
+import { PrismaClient } from '../dist/generated/prisma/client.js';
+
 const aqui = dirname(fileURLToPath(import.meta.url));
 const raizRepo = resolve(aqui, '../../..');
 const rutaApi = resolve(raizRepo, 'apps/api');
@@ -128,7 +134,103 @@ async function rpcResponde() {
   }
 }
 
+function leerEnvApi() {
+  return readFileSync(resolve(rutaApi, '.env'), 'utf8');
+}
+
+function valorDeEnv(env, clave, porDefecto) {
+  return (
+    new RegExp(`^${clave}=(.*)$`, 'm')
+      .exec(env)?.[1]
+      ?.trim()
+      .replace(/^["']|["']$/g, '') || porDefecto
+  );
+}
+
+/**
+ * El API de las pruebas encola anclajes y correos que este worker procesaría al arrancar,
+ * saturando la concurrencia 1. Se limpian con el worker aún detenido.
+ */
+async function limpiarColas() {
+  const env = leerEnvApi();
+  const redis = new Redis({
+    host: valorDeEnv(env, 'REDIS_HOST', '127.0.0.1'),
+    port: Number(valorDeEnv(env, 'REDIS_PORT', '6379')),
+    password: valorDeEnv(env, 'REDIS_PASSWORD'),
+    lazyConnect: true,
+    maxRetriesPerRequest: 1,
+  });
+  try {
+    await redis.connect();
+    for (const cola of ['anclaje-recibos', 'notificaciones']) {
+      const claves = await redis.keys(`bull:${cola}:*`);
+      if (claves.length > 0) {
+        await redis.del(...claves);
+      }
+    }
+    console.log('[e2e] Colas de anclaje y notificaciones limpias.');
+  } finally {
+    redis.disconnect();
+  }
+}
+
+/**
+ * Las corridas del API dejan recibos PENDIENTE_ANCLAJE que nadie ancla. Se encolan al arrancar
+ * con prioridad baja: los jobs de la suite (prioridad normal) pasan delante y el atraso se
+ * drena en segundo plano con el único worker, que evita las colisiones de nonce.
+ */
+async function encolarAtraso() {
+  const env = leerEnvApi();
+  const conexion = {
+    host: valorDeEnv(env, 'REDIS_HOST', '127.0.0.1'),
+    port: Number(valorDeEnv(env, 'REDIS_PORT', '6379')),
+    password: valorDeEnv(env, 'REDIS_PASSWORD'),
+  };
+  const prisma = new PrismaClient({
+    adapter: new PrismaPg({ connectionString: valorDeEnv(env, 'DATABASE_URL') }),
+  });
+  try {
+    // Un ENVIADO de una corrida anterior puede apuntar a una tx de un nodo ya reiniciado:
+    // sin limpiar el txHash, el barrido lo reencola y espera 120 s un recibo inexistente.
+    const huerfanos = await prisma.recibo.updateMany({
+      where: { estado: 'ENVIADO', enviadoEn: { lt: new Date(Date.now() - 60_000) } },
+      data: {
+        estado: 'PENDIENTE_ANCLAJE',
+        txHash: null,
+        enviadoEn: null,
+        intentos: 0,
+        ultimoError: null,
+      },
+    });
+    if (huerfanos.count > 0) {
+      console.log(`[e2e] ${huerfanos.count} anclajes ENVIADO huérfanos vueltos a PENDIENTE.`);
+    }
+    const pendientes = await prisma.recibo.findMany({
+      where: { estado: 'PENDIENTE_ANCLAJE' },
+      select: { id: true },
+    });
+    if (pendientes.length === 0) {
+      return;
+    }
+    console.log(
+      `[e2e] Encolando ${pendientes.length} anclajes de corridas previas (prioridad baja)…`,
+    );
+    const cola = new Queue('anclaje-recibos', { connection: conexion });
+    try {
+      for (const { id } of pendientes) {
+        await cola.add('anclar-recibo', { reciboId: id }, { jobId: id, priority: 1_000 });
+      }
+    } finally {
+      await cola.close();
+    }
+  } finally {
+    await prisma.$disconnect();
+  }
+}
+
 async function principal() {
+  await limpiarColas();
+
   // Con `pnpm dev:infra` el nodo ya corre en el contenedor y `pnpm dev:chain` ya escribió el .env:
   // se reutilizan (redesplegar cambiaría la dirección del contrato de los recibos ya anclados).
   if (await rpcResponde()) {
@@ -137,6 +239,8 @@ async function principal() {
   } else {
     await levantarCadena();
   }
+
+  await encolarAtraso();
 
   console.log('[e2e] Iniciando API y worker…');
   lanzar('node', ['dist/main.js'], { cwd: rutaApi });

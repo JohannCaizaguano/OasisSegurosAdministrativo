@@ -1,4 +1,9 @@
-import type { CuentaDeCliente } from '@oasis/shared';
+import type {
+  ActualizarMiContactoClienteInput,
+  CrearNotaClienteInput,
+  CuentaDeCliente,
+  NotaCliente,
+} from '@oasis/shared';
 import { normalizarIdentificacion, validarIdentificacion } from '@oasis/shared';
 
 import {
@@ -149,5 +154,80 @@ export class CambiarActivoClienteUseCase {
       await this.sesiones.cerrarTodas(usuarioId);
     }
     return cliente;
+  }
+}
+
+export class ListarNotasClienteUseCase {
+  constructor(private readonly clientes: ClientesRepositoryPort) {}
+
+  async ejecutar(clienteId: string): Promise<NotaCliente[]> {
+    const cliente = await this.clientes.buscarPorId(clienteId);
+    if (!cliente) {
+      throw new NoEncontradoError('Cliente', clienteId);
+    }
+    return this.clientes.listarNotas(clienteId);
+  }
+}
+
+export class CrearNotaClienteUseCase {
+  constructor(private readonly clientes: ClientesRepositoryPort) {}
+
+  async ejecutar(
+    clienteId: string,
+    creadoPorId: string,
+    datos: CrearNotaClienteInput,
+  ): Promise<NotaCliente> {
+    const cliente = await this.clientes.buscarPorId(clienteId);
+    if (!cliente) {
+      throw new NoEncontradoError('Cliente', clienteId);
+    }
+    return this.clientes.crearNota({
+      clienteId,
+      creadoPorId,
+      contenido: datos.contenido.trim(),
+    });
+  }
+}
+
+export class ObtenerMiPerfilClienteUseCase {
+  constructor(private readonly clientes: ClientesRepositoryPort) {}
+
+  async ejecutar(clienteId: string | null): Promise<Cliente> {
+    if (!clienteId) {
+      throw new NoEncontradoError('Cliente', 'sin-cliente');
+    }
+    const cliente = await this.clientes.buscarPorId(clienteId);
+    if (!cliente) {
+      throw new NoEncontradoError('Cliente', clienteId);
+    }
+    return cliente;
+  }
+}
+
+export class ActualizarMiContactoClienteUseCase {
+  constructor(private readonly clientes: ClientesRepositoryPort) {}
+
+  async ejecutar(
+    clienteId: string | null,
+    datos: ActualizarMiContactoClienteInput,
+  ): Promise<Cliente> {
+    if (!clienteId) {
+      throw new NoEncontradoError('Cliente', 'sin-cliente');
+    }
+    const existente = await this.clientes.buscarPorId(clienteId);
+    if (!existente) {
+      throw new NoEncontradoError('Cliente', clienteId);
+    }
+    const direccion =
+      datos.direccion === undefined
+        ? undefined
+        : datos.direccion?.trim()
+          ? datos.direccion.trim()
+          : null;
+    return this.clientes.actualizar(clienteId, {
+      email: datos.email.trim().toLowerCase(),
+      telefono: datos.telefono.trim(),
+      ...(direccion !== undefined ? { direccion } : {}),
+    });
   }
 }

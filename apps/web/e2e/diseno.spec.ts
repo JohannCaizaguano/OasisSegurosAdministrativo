@@ -245,7 +245,57 @@ const PANTALLAS: Pantalla[] = [
     lista: titulo('Mis recibos'),
   },
   { nombre: 'portal: cuenta', ruta: '/portal/cuenta', rol: 'CLIENTE', lista: titulo('Mi cuenta') },
+  {
+    nombre: 'portal: mis pagos',
+    ruta: '/portal/pagos',
+    rol: 'CLIENTE',
+    lista: titulo('Mis pagos'),
+  },
+  {
+    nombre: 'portal: detalle del pago',
+    ruta: rutaPortalPago,
+    rol: 'CLIENTE',
+    lista: titulo(/^Pago del /),
+  },
+  {
+    nombre: 'portal: solicitudes de datos',
+    ruta: '/portal/solicitudes',
+    rol: 'CLIENTE',
+    lista: titulo('Solicitudes de datos'),
+  },
+  {
+    nombre: 'admin con el estado del sistema',
+    ruta: '/admin?pestana=sistema',
+    rol: 'ADMIN',
+    lista: (page) =>
+      page.getByRole('link', { name: /^Sistema/ }).and(page.locator('[aria-current]')),
+  },
 ];
+
+/** Un pago REGISTRADO de una póliza propia del cliente del seed, para abrir su detalle (D19). */
+async function rutaPortalPago(request: APIRequestContext, ip: string): Promise<string> {
+  const delCliente = await cabecerasDeSesion(request, ip, CUENTAS.CLIENTE);
+  const polizas = await request.get('/api/v1/mis-polizas?page=1&pageSize=1', {
+    headers: delCliente,
+  });
+  const clienteId = ((await polizas.json()) as { data: Array<{ clienteId: string }> }).data[0]
+    .clienteId;
+
+  const headers = await cabecerasDeSesion(request, ip, CUENTAS.OPERADOR);
+  const { id: polizaId } = await crearPolizaPropia(request, headers, { clienteId });
+  const pago = await request.post('/api/v1/pagos', {
+    headers,
+    data: {
+      polizaId,
+      monto: '10.00',
+      fechaPago: hoyEnGuayaquil(),
+      metodo: 'TRANSFERENCIA',
+      referencia: `E2E-DISENO-${randomUUID()}`,
+    },
+  });
+  expect(pago.ok(), await pago.text()).toBeTruthy();
+  return `/portal/pagos/${((await pago.json()) as { id: string }).id}`;
+}
 
 /** Póliza propia con cobertura y condiciones para el detalle (HU-51). */
 async function rutaDetallePoliza(request: APIRequestContext, ip: string): Promise<string> {

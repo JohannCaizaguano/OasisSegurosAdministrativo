@@ -206,6 +206,64 @@ describe('FormularioPoliza — cobertura y condiciones (HU-51)', () => {
   });
 });
 
+describe('FormularioPoliza — bien asegurado, beneficiarios y deducible (HU-69)', () => {
+  it('envía bien asegurado, beneficiarios y deducible al registrar y aplica sus límites', async () => {
+    crear.mockResolvedValue(POLIZA);
+    montar();
+    await llenarPolizaValida();
+
+    const bien = screen.getByLabelText('Bien o persona asegurada');
+    const beneficiarios = screen.getByLabelText('Beneficiarios');
+    const deducible = screen.getByLabelText('Deducible');
+    expect(bien).toHaveAttribute('maxLength', '300');
+    expect(beneficiarios).toHaveAttribute('maxLength', '300');
+    expect(deducible).toHaveAttribute('maxLength', '150');
+
+    fireEvent.change(bien, { target: { value: 'Vehículo placa PBA-1234' } });
+    fireEvent.change(beneficiarios, { target: { value: 'María Pérez (100 %)' } });
+    fireEvent.change(deducible, { target: { value: '10 % mínimo $200' } });
+    fireEvent.click(screen.getByTestId('boton-guardar-poliza'));
+
+    await waitFor(() =>
+      expect(crear).toHaveBeenCalledWith(
+        expect.objectContaining({
+          bienAsegurado: 'Vehículo placa PBA-1234',
+          beneficiarios: 'María Pérez (100 %)',
+          deducible: '10 % mínimo $200',
+        }),
+      ),
+    );
+  });
+
+  it('al editar precarga los campos y permite limpiarlos a null', async () => {
+    actualizar.mockResolvedValue(POLIZA);
+    montar({
+      ...POLIZA,
+      bienAsegurado: 'Casa en Cumbayá',
+      beneficiarios: 'Ana Pérez',
+      deducible: '$300',
+    });
+
+    expect(screen.getByLabelText('Bien o persona asegurada')).toHaveValue('Casa en Cumbayá');
+    expect(screen.getByLabelText('Beneficiarios')).toHaveValue('Ana Pérez');
+    expect(screen.getByLabelText('Deducible')).toHaveValue('$300');
+
+    fireEvent.change(screen.getByLabelText('Deducible'), { target: { value: '' } });
+    fireEvent.click(screen.getByTestId('boton-guardar-poliza'));
+
+    await waitFor(() =>
+      expect(actualizar).toHaveBeenCalledWith(
+        POLIZA.id,
+        expect.objectContaining({
+          bienAsegurado: 'Casa en Cumbayá',
+          beneficiarios: 'Ana Pérez',
+          deducible: null,
+        }),
+      ),
+    );
+  });
+});
+
 describe('FormularioPoliza', () => {
   it('valida prima y fechas con el esquema compartido', async () => {
     montar();

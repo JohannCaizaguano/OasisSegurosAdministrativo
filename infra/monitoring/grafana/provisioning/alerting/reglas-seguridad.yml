@@ -1,0 +1,127 @@
+apiVersion: 1
+
+groups:
+  - orgId: 1
+    name: seguridad-oasis
+    folder: Oasis Seguros
+    interval: 1m
+    rules:
+      - uid: oasis-login-fallido-alto
+        title: Exceso de intentos de inicio de sesión fallidos
+        condition: C
+        data:
+          - refId: A
+            relativeTimeRange:
+              from: 600
+              to: 0
+            datasourceUid: prometheus
+            model:
+              expr: rate(oasis_eventos_seguridad_total{tipo="LOGIN_FALLIDO"}[5m]) * 300
+              instant: true
+              intervalMs: 1000
+              maxDataPoints: 43200
+              refId: A
+          - refId: B
+            relativeTimeRange:
+              from: 600
+              to: 0
+            datasourceUid: __expr__
+            model:
+              expression: A
+              reducer: last
+              refId: B
+              settings:
+                mode: dropNN
+              type: reduce
+          - refId: C
+            relativeTimeRange:
+              from: 600
+              to: 0
+            datasourceUid: __expr__
+            model:
+              conditions:
+                - evaluator:
+                    params:
+                      - 20
+                    type: gt
+                  operator:
+                    type: and
+                  query:
+                    params:
+                      - C
+                  reducer:
+                    params: []
+                    type: last
+                  type: query
+              expression: B
+              refId: C
+              type: threshold
+        noDataState: OK
+        execErrState: Alerting
+        for: 5m
+        annotations:
+          summary: Más de 20 inicios de sesión fallidos en 5 minutos
+          description: La tasa de eventos LOGIN_FALLIDO superó los 20 eventos en 5 minutos de forma sostenida durante 5 minutos.
+        labels:
+          severidad: alta
+          area: seguridad
+
+      - uid: oasis-prohibido-limite-alto
+        title: Exceso de rechazos por permisos o límite de tasa
+        condition: C
+        data:
+          - refId: A
+            relativeTimeRange:
+              from: 600
+              to: 0
+            datasourceUid: prometheus
+            model:
+              expr: sum(rate(oasis_eventos_seguridad_total{tipo=~"PROHIBIDO|LIMITE"}[5m])) * 300
+              instant: true
+              intervalMs: 1000
+              maxDataPoints: 43200
+              refId: A
+          - refId: B
+            relativeTimeRange:
+              from: 600
+              to: 0
+            datasourceUid: __expr__
+            model:
+              expression: A
+              reducer: last
+              refId: B
+              settings:
+                mode: dropNN
+              type: reduce
+          - refId: C
+            relativeTimeRange:
+              from: 600
+              to: 0
+            datasourceUid: __expr__
+            model:
+              conditions:
+                - evaluator:
+                    params:
+                      - 50
+                    type: gt
+                  operator:
+                    type: and
+                  query:
+                    params:
+                      - C
+                  reducer:
+                    params: []
+                    type: last
+                  type: query
+              expression: B
+              refId: C
+              type: threshold
+        noDataState: OK
+        execErrState: Alerting
+        for: 5m
+        annotations:
+          summary: Más de 50 eventos PROHIBIDO o LIMITE en 5 minutos
+          description: La suma de eventos PROHIBIDO y LIMITE superó los 50 eventos en 5 minutos de forma sostenida durante 5 minutos.
+        labels:
+          severidad: alta
+          area: seguridad

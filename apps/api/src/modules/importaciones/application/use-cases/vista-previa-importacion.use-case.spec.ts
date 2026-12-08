@@ -54,6 +54,8 @@ function crearDobles(hojaLeida: HojaLeida, refs: ReferenciasImportacion = refere
     insertarClientes: jest.fn(),
     insertarPolizas: jest.fn(),
     crearImportacion: jest.fn(),
+    listar: jest.fn(),
+    buscarErrores: jest.fn(),
   };
   return {
     lector,

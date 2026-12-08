@@ -1,6 +1,7 @@
 import type { Aseguradora, RespuestaPaginada } from '@oasis/shared';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { MemoryRouter } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { ApiError } from '@/lib/api-client';
@@ -57,7 +58,9 @@ function montar(rol: 'ADMIN' | 'OPERADOR') {
   const cliente = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   return render(
     <QueryClientProvider client={cliente}>
-      <AseguradorasPage />
+      <MemoryRouter>
+        <AseguradorasPage />
+      </MemoryRouter>
     </QueryClientProvider>,
   );
 }

@@ -1,11 +1,14 @@
 import type {
   ErrorImportacion,
+  ImportacionResumen,
   ResumenImportacion,
+  RespuestaPaginada,
   TipoImportacion,
   VistaPreviaImportacion,
 } from '@oasis/shared';
 
 import { api, apiBlob, apiFetch } from '@/lib/api-client';
+import { construirQuery } from '@/lib/utils';
 
 export type FormatoPlantilla = 'xlsx' | 'csv';
 
@@ -30,4 +33,10 @@ export const importacionesApi = {
   /** D11: la plantilla la genera el API; el cliente no la construye. */
   plantilla: ({ tipo, formato }: { tipo: TipoImportacion; formato: FormatoPlantilla }) =>
     apiBlob(`/importaciones/plantillas/${tipo}?formato=${formato}`),
+  /** HU-80: el historial de importaciones del personal, de la más reciente a la más antigua. */
+  listar: (pagina: number) =>
+    api.get<RespuestaPaginada<ImportacionResumen>>(
+      `/importaciones${construirQuery({ page: pagina, pageSize: 8 })}`,
+    ),
+  erroresCsv: (id: string) => apiBlob(`/importaciones/${id}/errores.csv`),
 };

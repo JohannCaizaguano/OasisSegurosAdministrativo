@@ -110,7 +110,9 @@ describe('AppLayout — cabecera del personal', () => {
     montar('ADMIN');
 
     expect(cabecera()).toBeInTheDocument();
-    expect(screen.getByRole('combobox', { name: 'Buscar cliente' })).toBeInTheDocument();
+    expect(
+      screen.getByRole('combobox', { name: 'Buscar cliente, póliza o recibo' }),
+    ).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Avisos' })).toBeInTheDocument();
     expect(cabecera()).not.toContainElement(screen.getByTestId('menu-usuario'));
     expect(riel().getByTestId('menu-usuario')).toBeInTheDocument();
@@ -139,7 +141,9 @@ describe('AppLayout — cabecera del personal', () => {
     montar('CLIENTE');
 
     expect(cabecera()).not.toBeInTheDocument();
-    expect(screen.queryByRole('combobox', { name: 'Buscar cliente' })).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole('combobox', { name: 'Buscar cliente, póliza o recibo' }),
+    ).not.toBeInTheDocument();
     expect(screen.queryByTestId('menu-avisos')).not.toBeInTheDocument();
   });
 });
@@ -164,7 +168,16 @@ describe('AppLayout — menú por rol', () => {
       riel()
         .getAllByRole('link')
         .map((enlace) => enlace.textContent),
-    ).toEqual(['Inicio', 'Clientes', 'Pólizas', 'Pagos', 'Cartera', 'Solicitudes', 'Recibos']);
+    ).toEqual([
+      'Inicio',
+      'Clientes',
+      'Pólizas',
+      'Pagos',
+      'Cartera',
+      'Solicitudes',
+      'Recibos',
+      'Reportes',
+    ]);
   });
 
   it('el nombre del usuario sale de la sesión', () => {
@@ -196,7 +209,7 @@ describe('AppLayout — recorrido del teclado', () => {
     ).filter((elemento) => elemento.tabIndex >= 0 && !elemento.hasAttribute('disabled'));
 
     expect(tabulables[0]).toHaveTextContent('Saltar al contenido');
-    expect(tabulables.slice(1, 8).map((elemento) => elemento.textContent)).toEqual([
+    expect(tabulables.slice(1, 9).map((elemento) => elemento.textContent)).toEqual([
       'Inicio',
       'Clientes',
       'Pólizas',
@@ -204,11 +217,14 @@ describe('AppLayout — recorrido del teclado', () => {
       'Cartera',
       'Solicitudes',
       'Recibos',
+      'Reportes',
     ]);
-    expect(tabulables[8]).toBe(screen.getByTestId('menu-usuario'));
-    expect(tabulables[9]).toBe(screen.getByRole('button', { name: 'Contraer menú' }));
-    expect(tabulables[10]).toBe(screen.getByRole('combobox', { name: 'Buscar cliente' }));
-    expect(tabulables[11]).toBe(screen.getByTestId('menu-avisos'));
+    expect(tabulables[9]).toBe(screen.getByTestId('menu-usuario'));
+    expect(tabulables[10]).toBe(screen.getByRole('button', { name: 'Contraer menú' }));
+    expect(tabulables[11]).toBe(
+      screen.getByRole('combobox', { name: 'Buscar cliente, póliza o recibo' }),
+    );
+    expect(tabulables[12]).toBe(screen.getByTestId('menu-avisos'));
   });
 
   it('un ítem enfocado con el teclado lleva a su página', () => {
@@ -235,7 +251,7 @@ describe('AppLayout — portal del cliente', () => {
       barraCliente()
         .getAllByRole('link')
         .map((enlace) => enlace.textContent),
-    ).toEqual(['Inicio', 'Pólizas', 'Recibos', 'Cuenta']);
+    ).toEqual(['Inicio', 'Pólizas', 'Pagos', 'Recibos', 'Cuenta']);
   });
 
   it('cada pestaña lleva a su página del portal', () => {
@@ -245,6 +261,10 @@ describe('AppLayout — portal del cliente', () => {
     expect(barraCliente().getByRole('link', { name: 'Pólizas' })).toHaveAttribute(
       'href',
       '/portal/polizas',
+    );
+    expect(barraCliente().getByRole('link', { name: 'Pagos' })).toHaveAttribute(
+      'href',
+      '/portal/pagos',
     );
     expect(barraCliente().getByRole('link', { name: 'Recibos' })).toHaveAttribute(
       'href',

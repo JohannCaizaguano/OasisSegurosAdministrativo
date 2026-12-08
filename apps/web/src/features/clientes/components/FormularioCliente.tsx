@@ -40,8 +40,11 @@ interface DatosFormulario {
   nombres?: string;
   apellidos?: string;
   razonSocial?: string;
+  representanteLegal?: string;
   email: string;
   telefono?: string;
+  direccion?: string;
+  contactoAlterno?: string;
 }
 
 interface FormularioClienteProps {
@@ -64,10 +67,20 @@ export function FormularioCliente({ cliente, alGuardar }: FormularioClienteProps
           nombres: cliente.nombres,
           apellidos: cliente.apellidos,
           razonSocial: cliente.razonSocial,
+          representanteLegal: cliente.representanteLegal ?? '',
           email: cliente.email,
           telefono: cliente.telefono ?? '',
+          direccion: cliente.direccion ?? '',
+          contactoAlterno: cliente.contactoAlterno ?? '',
         }
-      : { tipoIdentificacion: 'CEDULA', identificacion: '', email: '' },
+      : {
+          tipoIdentificacion: 'CEDULA',
+          identificacion: '',
+          email: '',
+          direccion: '',
+          contactoAlterno: '',
+          representanteLegal: '',
+        },
     // Evita que los campos de la rama anterior viajen en el cuerpo al cambiar
     // de tipo de identificación.
     shouldUnregister: true,
@@ -111,6 +124,9 @@ export function FormularioCliente({ cliente, alGuardar }: FormularioClienteProps
   }
 
   const telefono = useWatch({ control: formulario.control, name: 'telefono' });
+  const direccion = useWatch({ control: formulario.control, name: 'direccion' });
+  const contactoAlterno = useWatch({ control: formulario.control, name: 'contactoAlterno' });
+  const representanteLegal = useWatch({ control: formulario.control, name: 'representanteLegal' });
   const claseCampo = 'pr-11 focus-visible:pr-[43px]';
 
   return (
@@ -180,22 +196,40 @@ export function FormularioCliente({ cliente, alGuardar }: FormularioClienteProps
           )}
         </Campo>
         {tipo === 'RUC' ? (
-          <Campo
-            id="razonSocial"
-            label="Razón social"
-            error={errores.razonSocial?.message}
-            ayuda="Como consta en el RUC."
-            valido={esValido('razonSocial')}
-          >
-            {(atributos) => (
-              <Input
-                {...atributos}
-                autoComplete="organization"
-                className={claseCampo}
-                {...formulario.register('razonSocial')}
-              />
-            )}
-          </Campo>
+          <div className="grid gap-4">
+            <Campo
+              id="razonSocial"
+              label="Razón social"
+              error={errores.razonSocial?.message}
+              ayuda="Como consta en el RUC."
+              valido={esValido('razonSocial')}
+            >
+              {(atributos) => (
+                <Input
+                  {...atributos}
+                  autoComplete="organization"
+                  className={claseCampo}
+                  {...formulario.register('razonSocial')}
+                />
+              )}
+            </Campo>
+            <Campo
+              id="representanteLegal"
+              label="Representante legal"
+              error={errores.representanteLegal?.message}
+              ayuda="Opcional. Nombre del representante legal, hasta 150 caracteres."
+              valido={representanteLegal ? esValido('representanteLegal') : undefined}
+            >
+              {(atributos) => (
+                <Input
+                  {...atributos}
+                  maxLength={150}
+                  className={claseCampo}
+                  {...formulario.register('representanteLegal')}
+                />
+              )}
+            </Campo>
+          </div>
         ) : (
           <div className="grid gap-4 sm:grid-cols-2">
             <Campo
@@ -270,6 +304,39 @@ export function FormularioCliente({ cliente, alGuardar }: FormularioClienteProps
               autoComplete="tel"
               className={claseCampo}
               {...formulario.register('telefono')}
+            />
+          )}
+        </Campo>
+        <Campo
+          id="direccion"
+          label="Dirección"
+          error={errores.direccion?.message}
+          ayuda="Opcional. Hasta 250 caracteres."
+          valido={direccion ? esValido('direccion') : undefined}
+        >
+          {(atributos) => (
+            <Input
+              {...atributos}
+              maxLength={250}
+              autoComplete="street-address"
+              className={claseCampo}
+              {...formulario.register('direccion')}
+            />
+          )}
+        </Campo>
+        <Campo
+          id="contactoAlterno"
+          label="Contacto alterno"
+          error={errores.contactoAlterno?.message}
+          ayuda="Opcional. Persona o teléfono de respaldo, hasta 150 caracteres."
+          valido={contactoAlterno ? esValido('contactoAlterno') : undefined}
+        >
+          {(atributos) => (
+            <Input
+              {...atributos}
+              maxLength={150}
+              className={claseCampo}
+              {...formulario.register('contactoAlterno')}
             />
           )}
         </Campo>

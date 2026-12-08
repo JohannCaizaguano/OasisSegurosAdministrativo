@@ -4,14 +4,22 @@ import type { Correo } from '../correo';
 import { boton, layout, parrafo, tablaDatos } from './layout';
 
 /** HU-05 (D1): la cuenta del cliente y su contraseña temporal, que solo se ve en este correo. */
-export function cuentaCreada(datos: DatosPlantilla<'cuenta-creada'>, appPublicUrl: string): Correo {
+export function cuentaCreada(
+  datos: DatosPlantilla<'cuenta-creada'> & { cargo?: string | null },
+  appPublicUrl: string,
+): Correo {
+  const cargo = datos.cargo?.trim();
+  const saludo = cargo
+    ? `Hola ${datos.nombre} (${cargo}): su cuenta de Oasis Seguros ya está activa.`
+    : `Hola ${datos.nombre}: su cuenta de cliente ya está activa.`;
+
   return {
     asunto: 'Su cuenta de Oasis Seguros está lista',
     html: layout({
       appPublicUrl,
       titulo: 'Bienvenido a Oasis Seguros',
       cuerpo: [
-        parrafo(`Hola ${datos.nombre}: su cuenta de cliente ya está activa.`),
+        parrafo(saludo),
         tablaDatos([
           ['Correo', datos.email],
           ['Contraseña temporal', datos.contrasenaTemporal],
@@ -25,7 +33,7 @@ export function cuentaCreada(datos: DatosPlantilla<'cuenta-creada'>, appPublicUr
     texto: [
       'Bienvenido a Oasis Seguros',
       '',
-      `Hola ${datos.nombre}: su cuenta de cliente ya está activa.`,
+      saludo,
       `Correo: ${datos.email}`,
       `Contraseña temporal: ${datos.contrasenaTemporal}`,
       '',

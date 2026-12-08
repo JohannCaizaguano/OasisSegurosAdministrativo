@@ -1,11 +1,20 @@
 import {
   aCentavos,
   aMonto,
+  ORDENES_CARTERA,
   VISTAS_CARTERA,
   type FilaCartera,
+  type OrdenCartera,
   type VistaCartera,
 } from '@oasis/shared';
-import { CalendarClock, CalendarRange, CalendarX, Plus } from 'lucide-react';
+import {
+  CalendarClock,
+  CalendarRange,
+  CalendarX,
+  Download,
+  MessageSquare,
+  Plus,
+} from 'lucide-react';
 import { useState, type CSSProperties } from 'react';
 import { Link } from 'react-router-dom';
 
@@ -40,11 +49,20 @@ import { useFiltrosEnUrl } from '@/lib/use-filtros-url';
 import { cn } from '@/lib/utils';
 
 import { urgenciaAtraso } from '../atraso';
-import { useCartera } from '../hooks';
+import { GestionCobranzaDialog } from '../components/GestionCobranzaDialog';
+import { useCartera, useExportarCarteraCsv } from '../hooks';
 
-type ClaveFiltro = 'vista' | 'clienteId' | 'aseguradoraId' | 'desde' | 'hasta';
+type ClaveFiltro =
+  'vista' | 'clienteId' | 'aseguradoraId' | 'desde' | 'hasta' | 'orden' | 'pageSize';
 
-const PAGE_SIZE = 8;
+const PAGE_SIZE_DEFECTO = 8;
+const OPCIONES_PAGE_SIZE = [8, 10, 20, 50] as const;
+const ETIQUETAS_ORDEN: Record<OrdenCartera, string> = {
+  vencimientoAsc: 'Vencimiento (más próximo)',
+  vencimientoDesc: 'Vencimiento (más lejano)',
+  montoDesc: 'Mayor monto pendiente',
+  atrasoDesc: 'Mayor atraso',
+};
 const TODAS = 'TODAS';
 const FILTROS = ['clienteId', 'aseguradoraId', 'desde', 'hasta'] as const;
 const ERROR_RANGO = 'La fecha «hasta» no puede ser anterior a «desde»';
@@ -142,14 +160,21 @@ export function CarteraPage() {
   const rangoInvalido = !!desde && !!hasta && desde > hasta;
   const aseguradoraId = filtros.leer('aseguradoraId');
   const clienteId = filtros.leer('clienteId');
+  const parametroOrden = filtros.leer('orden');
+  const orden: OrdenCartera | undefined = ORDENES_CARTERA.find((o) => o === parametroOrden);
+  const parametroPageSize = Number(filtros.leer('pageSize'));
+  const pageSize = OPCIONES_PAGE_SIZE.find((n) => n === parametroPageSize) ?? PAGE_SIZE_DEFECTO;
   const [pagina, setPagina] = useState(1);
   const [generacion, setGeneracion] = useState(0);
+  const [seguimientoDe, setSeguimientoDe] = useState<FilaCartera | null>(null);
 
   const aseguradoras = useCatalogoAseguradoras();
+  const exportarCsv = useExportarCarteraCsv();
   const consulta = useCartera({
     page: pagina,
-    pageSize: PAGE_SIZE,
+    pageSize,
     vista,
+    orden,
     clienteId,
     aseguradoraId,
     desde,
@@ -237,19 +262,31 @@ export function CarteraPage() {
       </span>,
       <DiasAtraso dias={fila.diasAtraso} />,
       <EstadoCuota fila={fila} />,
-      <Button asChild size="sm" variant="quiet" className="group/registrar">
-        <Link
-          viewTransition
-          to={`/pagos?nuevo=1&polizaId=${fila.poliza.id}`}
-          aria-label={`Registrar pago de la cuota ${fila.numero} de ${fila.cliente.nombre}`}
+      <div className="flex items-center justify-end gap-1.5 whitespace-nowrap">
+        <Button
+          type="button"
+          size="sm"
+          variant="secondary"
+          aria-label={`Seguimiento de cobranza cuota ${fila.numero} de ${fila.cliente.nombre}`}
+          onClick={() => setSeguimientoDe(fila)}
         >
-          <Plus
-            aria-hidden="true"
-            className="transition-transform duration-150 group-hover/registrar:rotate-90 [tr:hover_&]:rotate-90"
-          />
-          Registrar pago
-        </Link>
-      </Button>,
+          <MessageSquare aria-hidden="true" />
+          Seguimiento
+        </Button>
+        <Button asChild size="sm" variant="quiet" className="group/registrar">
+          <Link
+            viewTransition
+            to={`/pagos?nuevo=1&polizaId=${fila.poliza.id}`}
+            aria-label={`Registrar pago de la cuota ${fila.numero} de ${fila.cliente.nombre}`}
+          >
+            <Plus
+              aria-hidden="true"
+              className="transition-transform duration-150 group-hover/registrar:rotate-90 [tr:hover_&]:rotate-90"
+            />
+            Registrar pago
+          </Link>
+        </Button>
+      </div>,
     ],
   }));
 
@@ -283,7 +320,26 @@ export function CarteraPage() {
             </span>
           ) : undefined
         }
-      />
+      >
+        <Button
+          type="button"
+          variant="secondary"
+          disabled={exportarCsv.isPending}
+          onClick={() =>
+            exportarCsv.mutate({
+              vista,
+              orden,
+              clienteId,
+              aseguradoraId,
+              desde,
+              hasta: rangoInvalido ? undefined : hasta,
+            })
+          }
+        >
+          <Download aria-hidden="true" />
+          {exportarCsv.isPending ? 'Exportando…' : 'Exportar CSV'}
+        </Button>
+      </Encabezado>
 
       <FranjaCifras
         nombre="Vista de la cartera"
@@ -389,6 +445,42 @@ export function CarteraPage() {
                 )}
               </Campo>
             </div>
+            <div className="grid w-full gap-2 sm:w-52">
+              <Label htmlFor="filtro-orden-cartera">Ordenar por</Label>
+              <Select
+                value={orden ?? 'vencimientoAsc'}
+                onValueChange={(valor) => filtrar({ orden: valor as OrdenCartera })}
+              >
+                <SelectTrigger id="filtro-orden-cartera">
+                  <SelectValue placeholder="Orden" />
+                </SelectTrigger>
+                <SelectContent>
+                  {ORDENES_CARTERA.map((opcion) => (
+                    <SelectItem key={opcion} value={opcion}>
+                      {ETIQUETAS_ORDEN[opcion]}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+            <div className="grid w-full gap-2 sm:w-36">
+              <Label htmlFor="filtro-filas-cartera">Filas por página</Label>
+              <Select
+                value={String(pageSize)}
+                onValueChange={(valor) => filtrar({ pageSize: valor })}
+              >
+                <SelectTrigger id="filtro-filas-cartera">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  {OPCIONES_PAGE_SIZE.map((cantidad) => (
+                    <SelectItem key={cantidad} value={String(cantidad)}>
+                      {cantidad} filas
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
           </BarraFiltros>
         </CardHeader>
         <CardContent>
@@ -422,12 +514,21 @@ export function CarteraPage() {
       {meta && meta.totalPages > 1 && (
         <Paginacion
           pagina={meta.page}
-          pageSize={PAGE_SIZE}
+          pageSize={pageSize}
           total={meta.total}
           cargando={consulta.isFetching}
           alCambiar={setPagina}
         />
       )}
+
+      {seguimientoDe ? (
+        <GestionCobranzaDialog
+          key={seguimientoDe.cuotaId}
+          fila={seguimientoDe}
+          abierto
+          alCambiarAbierto={(abierto) => !abierto && setSeguimientoDe(null)}
+        />
+      ) : null}
     </div>
   );
 }

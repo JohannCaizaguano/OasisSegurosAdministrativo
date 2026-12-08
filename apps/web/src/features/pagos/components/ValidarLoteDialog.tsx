@@ -66,7 +66,8 @@ export function ValidarLoteDialog({
 
   return (
     <Dialog open={abierto} onOpenChange={cerrar}>
-      <DialogContent className="max-w-xl gap-5">
+      {/* Con el resultado visible, el pie «Cerrar» es la única acción de cierre (el aspa sobra). */}
+      <DialogContent className="max-w-xl gap-5" mostrarCerrar={!resultado}>
         <DialogHeader>
           <DialogTitle>Validar pagos en lote</DialogTitle>
           <DialogDescription>

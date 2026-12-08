@@ -1,0 +1,58 @@
+# Override local de `compose.prod.yaml` para validar el endurecimiento (HT-05)
+# con Caddy `tls internal` en `localhost` y nodo Hardhat local, sin tocar `.env.prod`.
+# Uso: infra/scripts/prod-local.sh
+
+services:
+  hardhat-node:
+    image: node:24-bookworm-slim@sha256:f3690d9da7fcdea20facb2f14f08cbd0f6e442164d8b4bae44f11e850597b48f
+    working_dir: /workspace
+    volumes:
+      - ./:/workspace
+      # Volúmenes propios para `node_modules` igual que `compose.dev.yaml`, evitando
+      # pisar shims del host y permitiendo `pnpm install` tras `down -v`.
+      - hardhat_local_root_modules:/workspace/node_modules
+      - hardhat_local_api_modules:/workspace/apps/api/node_modules
+      - hardhat_local_web_modules:/workspace/apps/web/node_modules
+      - hardhat_local_shared_modules:/workspace/packages/shared/node_modules
+      - hardhat_local_contracts_modules:/workspace/packages/contracts/node_modules
+    networks: [internal, edge]
+    command: >
+      sh -c "corepack enable &&
+             if [ ! -d /workspace/packages/contracts/node_modules/.bin ]; then
+               pnpm install --frozen-lockfile;
+             fi &&
+             pnpm --filter @oasis/contracts exec hardhat node --hostname 0.0.0.0"
+
+  migrate:
+    env_file: !override [.env.prod.local]
+
+  api:
+    env_file: !override [.env.prod.local]
+    environment:
+      CHAIN_ID: '31337'
+      RPC_URL: http://hardhat-node:8545
+
+  worker:
+    env_file: !override [.env.prod.local, .env.worker.prod.local]
+    environment:
+      CHAIN_ID: '31337'
+      RPC_URL: http://hardhat-node:8545
+
+  web:
+    env_file: !override [.env.prod.local]
+    volumes:
+      - ./infra/caddy/Caddyfile.local:/etc/caddy/Caddyfile:ro
+
+networks:
+  internal:
+    name: oasis_prod_local_internal
+    internal: true
+  edge:
+    name: oasis_prod_local_edge
+
+volumes:
+  hardhat_local_root_modules:
+  hardhat_local_api_modules:
+  hardhat_local_web_modules:
+  hardhat_local_shared_modules:
+  hardhat_local_contracts_modules:

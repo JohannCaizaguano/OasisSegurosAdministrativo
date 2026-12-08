@@ -9,6 +9,7 @@ import { Usuario } from '../../domain/usuario';
 import type { GeneradorContrasenaPort } from '../ports/generador-contrasena.port';
 import type { UsuariosRepositoryPort } from '../ports/usuarios.repository.port';
 import {
+  CorregirCorreoClienteUseCase,
   DesactivarCuentaClienteUseCase,
   ListarCuentasClienteUseCase,
   ReactivarCuentaClienteUseCase,
@@ -66,6 +67,8 @@ function crearSesionesMock(): jest.Mocked<AlmacenSesionesPort> {
     cerrar: jest.fn(),
     cerrarDemas: jest.fn(),
     cerrarTodas: jest.fn().mockResolvedValue(undefined),
+    listar: jest.fn(),
+    existe: jest.fn(),
   };
 }
 
@@ -259,5 +262,72 @@ describe('ReactivarCuentaClienteUseCase', () => {
     const useCase = new ReactivarCuentaClienteUseCase(repo);
 
     await expect(useCase.ejecutar('u-cli-404')).rejects.toBeInstanceOf(NoEncontradoError);
+  });
+});
+
+describe('CorregirCorreoClienteUseCase', () => {
+  it('valida unicidad, actualiza el correo de la cuenta cliente y cierra sesiones', async () => {
+    const repo = crearRepoMock();
+    repo.buscarCuentaClientePorId.mockResolvedValue(CUENTA_ITEM);
+    repo.existeCorreo.mockResolvedValue(false);
+    const actualizado = Usuario.reconstituir({
+      id: USUARIO_CLIENTE.id,
+      email: 'nuevo.cliente@oasis.com',
+      nombre: USUARIO_CLIENTE.nombre,
+      rol: 'CLIENTE',
+      activo: true,
+      clienteId: 'cli-1',
+      createdAt: USUARIO_CLIENTE.createdAt,
+      updatedAt: USUARIO_CLIENTE.updatedAt,
+    });
+    repo.actualizar.mockResolvedValue(actualizado);
+    const sesiones = crearSesionesMock();
+
+    const useCase = new CorregirCorreoClienteUseCase(repo, sesiones);
+    const resultado = await useCase.ejecutar('u-cli-1', 'nuevo.cliente@oasis.com');
+
+    expect(repo.existeCorreo).toHaveBeenCalledWith('nuevo.cliente@oasis.com');
+    expect(repo.actualizar).toHaveBeenCalledWith('u-cli-1', { email: 'nuevo.cliente@oasis.com' });
+    expect(sesiones.cerrarTodas).toHaveBeenCalledWith('u-cli-1');
+    expect(resultado.email).toBe('nuevo.cliente@oasis.com');
+  });
+
+  it('rechaza con 409 EMAIL_DUPLICADO si el correo ya existe', async () => {
+    const repo = crearRepoMock();
+    repo.buscarCuentaClientePorId.mockResolvedValue(CUENTA_ITEM);
+    repo.existeCorreo.mockResolvedValue(true);
+    const sesiones = crearSesionesMock();
+
+    const useCase = new CorregirCorreoClienteUseCase(repo, sesiones);
+
+    await expect(useCase.ejecutar('u-cli-1', 'ocupado@oasis.com')).rejects.toMatchObject({
+      codigo: 'CONFLICTO',
+      detalles: { campo: 'email', motivo: 'EMAIL_DUPLICADO' },
+    });
+    expect(repo.actualizar).not.toHaveBeenCalled();
+    expect(sesiones.cerrarTodas).not.toHaveBeenCalled();
+  });
+
+  it('lanza 404 si la cuenta cliente no existe', async () => {
+    const repo = crearRepoMock();
+    repo.buscarCuentaClientePorId.mockResolvedValue(null);
+    const useCase = new CorregirCorreoClienteUseCase(repo, crearSesionesMock());
+
+    await expect(useCase.ejecutar('u-cli-404', 'nuevo@oasis.com')).rejects.toBeInstanceOf(
+      NoEncontradoError,
+    );
+  });
+
+  it('si el correo no cambia no cierra sesiones', async () => {
+    const repo = crearRepoMock();
+    repo.buscarCuentaClientePorId.mockResolvedValue(CUENTA_ITEM);
+    repo.actualizar.mockResolvedValue(USUARIO_CLIENTE);
+    const sesiones = crearSesionesMock();
+
+    const useCase = new CorregirCorreoClienteUseCase(repo, sesiones);
+    await useCase.ejecutar('u-cli-1', 'cliente@oasis.com');
+
+    expect(repo.existeCorreo).not.toHaveBeenCalled();
+    expect(sesiones.cerrarTodas).not.toHaveBeenCalled();
   });
 });

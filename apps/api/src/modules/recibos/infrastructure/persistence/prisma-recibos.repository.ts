@@ -1,5 +1,5 @@
 import type { MetodoPago } from '@oasis/shared';
-import { aCentavos, aMonto, fechaEnGuayaquil } from '@oasis/shared';
+import { aCentavos, aMonto, fechaEnGuayaquil, normalizarBusqueda } from '@oasis/shared';
 import { Injectable } from '@nestjs/common';
 
 import { PrismaService } from '../../../../infrastructure/prisma/prisma.service';
@@ -9,6 +9,7 @@ import type { Recibo } from '../../domain/recibo';
 import { reciboNoAnclado } from '../../domain/errores';
 import type {
   DatosAnulacionRecibo,
+  DatosCorreoRecibo,
   DatosReciboImprimible,
   FiltrosRecibos,
   FiltrosRecibosCliente,
@@ -117,6 +118,14 @@ function nombreCliente(cliente: {
   return cliente.razonSocial ?? [cliente.nombres, cliente.apellidos].filter(Boolean).join(' ');
 }
 
+/** `estados` gana a `estado`: un único estado viaja como `in` de un elemento. */
+function filtroEstado(filtros: FiltrosRecibos): Prisma.ReciboWhereInput {
+  if (filtros.estados && filtros.estados.length > 0) {
+    return { estado: { in: filtros.estados } };
+  }
+  return filtros.estado ? { estado: filtros.estado } : {};
+}
+
 @Injectable()
 export class PrismaRecibosRepository implements RecibosRepositoryPort {
   constructor(private readonly prisma: PrismaService) {}
@@ -132,9 +141,43 @@ export class PrismaRecibosRepository implements RecibosRepositoryPort {
   }
 
   async listar(filtros: FiltrosRecibos): Promise<PaginaRecibos> {
-    const where = {
-      estado: filtros.estado,
-      ...(filtros.clienteId ? { pago: { poliza: { clienteId: filtros.clienteId } } } : {}),
+    const pagoFiltro: Prisma.PagoWhereInput = {};
+    if (filtros.polizaId) {
+      pagoFiltro.polizaId = filtros.polizaId;
+    }
+    if (filtros.clienteId) {
+      pagoFiltro.poliza = { clienteId: filtros.clienteId };
+    }
+
+    const q = filtros.q?.trim();
+    const where: Prisma.ReciboWhereInput = {
+      ...filtroEstado(filtros),
+      ...(Object.keys(pagoFiltro).length > 0 ? { pago: pagoFiltro } : {}),
+      ...(filtros.desde || filtros.hasta
+        ? {
+            creadoEn: {
+              ...(filtros.desde ? { gte: new Date(`${filtros.desde}T00:00:00.000Z`) } : {}),
+              ...(filtros.hasta ? { lte: new Date(`${filtros.hasta}T23:59:59.999Z`) } : {}),
+            },
+          }
+        : {}),
+      ...(q
+        ? {
+            OR: [
+              { codigo: { contains: q, mode: 'insensitive' } },
+              { pago: { poliza: { numero: { contains: q, mode: 'insensitive' } } } },
+              {
+                pago: {
+                  poliza: {
+                    cliente: {
+                      busqueda: { contains: normalizarBusqueda(q), mode: 'insensitive' },
+                    },
+                  },
+                },
+              },
+            ],
+          }
+        : {}),
     };
 
     const [filas, total] = await this.prisma.$transaction([
@@ -206,6 +249,44 @@ export class PrismaRecibosRepository implements RecibosRepositoryPort {
         nombre: nombreCliente(pago.poliza.cliente),
         identificacion: pago.poliza.cliente.identificacion,
       },
+    };
+  }
+
+  async buscarDatosCorreo(id: string): Promise<DatosCorreoRecibo | null> {
+    const fila = await this.prisma.recibo.findUnique({
+      where: { id },
+      select: {
+        id: true,
+        codigo: true,
+        anonimizadoEn: true,
+        pago: {
+          select: {
+            estado: true,
+            monto: true,
+            fechaPago: true,
+            poliza: {
+              select: {
+                numero: true,
+                cliente: {
+                  select: { email: true, nombres: true, apellidos: true, razonSocial: true },
+                },
+              },
+            },
+          },
+        },
+      },
+    });
+    if (!fila) return null;
+    return {
+      id: fila.id,
+      codigo: fila.codigo,
+      anonimizadoEn: fila.anonimizadoEn?.toISOString() ?? null,
+      estadoPago: fila.pago.estado,
+      monto: fila.pago.monto.toFixed(2),
+      fechaPago: fila.pago.fechaPago.toISOString().slice(0, 10),
+      numeroPoliza: fila.pago.poliza.numero,
+      clienteNombre: nombreCliente(fila.pago.poliza.cliente),
+      clienteEmail: fila.pago.poliza.cliente.email,
     };
   }
 

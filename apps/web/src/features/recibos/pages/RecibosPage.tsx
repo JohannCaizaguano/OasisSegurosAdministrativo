@@ -6,6 +6,8 @@ import { Link, useNavigate } from 'react-router-dom';
 
 import { AvisoError, AvisoVacio, EsqueletoTabla } from '@/components/DataState';
 import { BarraFiltros } from '@/components/BarraFiltros';
+import { Campo } from '@/components/Campo';
+import { CampoBusqueda } from '@/components/CampoBusqueda';
 import { EstadoInsignia } from '@/components/EstadoInsignia';
 import { FranjaCifras } from '@/components/FranjaCifras';
 import { LeyendaEstados } from '@/components/LeyendaEstados';
@@ -16,7 +18,11 @@ import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import { SelectorCliente } from '@/features/clientes/components/SelectorCliente';
+import { SelectorPoliza } from '@/features/pagos/components/SelectorPoliza';
 import { acortarHash, formatearFecha } from '@/lib/format';
+import { useDebounce } from '@/lib/use-debounce';
+import { useFiltrosEnUrl } from '@/lib/use-filtros-url';
 
 import { useRecibos } from '../hooks';
 
@@ -88,19 +94,62 @@ function Verificador() {
 }
 
 export function RecibosPage() {
-  const [estado, setEstado] = useState<EstadoRecibo | typeof TODOS>(TODOS);
+  const filtrosUrl = useFiltrosEnUrl<'estado' | 'estados'>();
+  // HU-30 y HU-59: el estado del recibo vive en la URL; las cifras del inicio y del anclaje
+  // abren la lista ya filtrada y volver a Recibos desde el riel la deja limpia.
+  const estado: EstadoRecibo | typeof TODOS =
+    ESTADOS_RECIBO.find((valor) => valor === filtrosUrl.leer('estado')) ?? TODOS;
+  // I-4: «En proceso» suma ENVIADO y PENDIENTE_ANCLAJE en un solo parámetro `estados`.
+  const estadosUrl = filtrosUrl.leer('estados');
+  const estados: EstadoRecibo[] | undefined = estadosUrl
+    ? estadosUrl
+        .split(',')
+        .map((valor) => ESTADOS_RECIBO.find((candidato) => candidato === valor))
+        .filter((valor): valor is EstadoRecibo => valor !== undefined)
+    : undefined;
+  const estadosValidos = estados && estados.length > 0 ? estados : undefined;
+  const esEnProceso =
+    !!estadosValidos?.includes('ENVIADO') && !!estadosValidos?.includes('PENDIENTE_ANCLAJE');
+  const [busqueda, setBusqueda] = useState('');
+  const [clienteId, setClienteId] = useState<string | undefined>(undefined);
+  const [polizaId, setPolizaId] = useState<string | undefined>(undefined);
+  const [desde, setDesde] = useState('');
+  const [hasta, setHasta] = useState('');
+  const [generacion, setGeneracion] = useState(0);
   const [pagina, setPagina] = useState(1);
+
+  const q = useDebounce(busqueda.trim(), 250) || undefined;
+  const rangoInvalido = !!desde && !!hasta && desde > hasta;
+
+  const filtrosBase = {
+    q,
+    clienteId,
+    polizaId,
+    desde: desde || undefined,
+    hasta: rangoInvalido ? undefined : hasta || undefined,
+  };
 
   const consulta = useRecibos({
     page: pagina,
     pageSize: PAGE_SIZE,
     estado: estado === TODOS ? undefined : estado,
+    estados: estado === TODOS ? estadosValidos : undefined,
+    ...filtrosBase,
   });
   // Las cifras solo leen `meta.total`: no sondean, el sondeo es de la lista visible.
-  const anclados = useRecibos({ page: 1, pageSize: 1, estado: 'ANCLADO' }, false);
-  const enProceso = useRecibos({ page: 1, pageSize: 1, estado: 'PENDIENTE_ANCLAJE' }, false);
-  const fallidos = useRecibos({ page: 1, pageSize: 1, estado: 'FALLIDO' }, false);
-  const anulados = useRecibos({ page: 1, pageSize: 1, estado: 'ANULADO' }, false);
+  const anclados = useRecibos({ page: 1, pageSize: 1, estado: 'ANCLADO', ...filtrosBase }, false);
+  // I-4: la cifra y la lista comparten los mismos dos estados.
+  const enProceso = useRecibos(
+    {
+      page: 1,
+      pageSize: 1,
+      estados: ['ENVIADO', 'PENDIENTE_ANCLAJE'],
+      ...filtrosBase,
+    },
+    false,
+  );
+  const fallidos = useRecibos({ page: 1, pageSize: 1, estado: 'FALLIDO', ...filtrosBase }, false);
+  const anulados = useRecibos({ page: 1, pageSize: 1, estado: 'ANULADO', ...filtrosBase }, false);
 
   const recibos = consulta.data?.data ?? [];
   const meta = consulta.data?.meta;
@@ -151,9 +200,33 @@ export function RecibosPage() {
   }));
 
   function cambiarCifra(clave: string | null) {
-    setEstado(ESTADOS_RECIBO.find((valor) => valor === clave) ?? TODOS);
+    const esProceso = clave === 'PENDIENTE_ANCLAJE';
+    filtrosUrl.cambiar({
+      estado: esProceso ? undefined : ESTADOS_RECIBO.find((valor) => valor === clave),
+      estados: esProceso ? 'ENVIADO,PENDIENTE_ANCLAJE' : undefined,
+    });
     setPagina(1);
   }
+
+  function limpiarFiltros() {
+    filtrosUrl.cambiar({ estado: undefined, estados: undefined });
+    setBusqueda('');
+    setClienteId(undefined);
+    setPolizaId(undefined);
+    setDesde('');
+    setHasta('');
+    setPagina(1);
+    setGeneracion((valor) => valor + 1);
+  }
+
+  const filtrosActivos = [
+    estado !== TODOS || estadosValidos !== undefined,
+    clienteId,
+    polizaId,
+    desde,
+    hasta,
+  ].filter(Boolean).length;
+  const hayFiltros = filtrosActivos > 0 || busqueda.trim().length > 0;
 
   return (
     <div className="grid gap-5">
@@ -174,8 +247,7 @@ export function RecibosPage() {
             valor: anclados.data?.meta.total ?? 0,
             icono: ShieldCheck,
           },
-          // ponytail: `GET /recibos` filtra por un solo estado; ENVIADO comparte «En proceso» y
-          // aparece al quitar el filtro. La tarjeta con dos estados llega si el API la admite.
+          // I-4: «En proceso» es ENVIADO + PENDIENTE_ANCLAJE, y la cifra y la lista coinciden.
           {
             clave: 'PENDIENTE_ANCLAJE',
             etiqueta: 'En proceso',
@@ -204,7 +276,7 @@ export function RecibosPage() {
           (fallidos.data?.meta.total ?? 0) +
           (anulados.data?.meta.total ?? 0)
         }
-        activa={estado === TODOS ? null : estado}
+        activa={estado !== TODOS ? estado : esEnProceso ? 'PENDIENTE_ANCLAJE' : null}
         alCambiar={cambiarCifra}
       />
 
@@ -218,10 +290,86 @@ export function RecibosPage() {
                 {meta ? `${meta.total} recibos` : 'Recibos'}
               </p>
             }
-            activos={0}
-            hayFiltros={estado !== TODOS}
-            alLimpiar={() => cambiarCifra(null)}
-          />
+            buscador={
+              <CampoBusqueda
+                id="buscar-recibos"
+                aria-label="Buscar recibos"
+                value={busqueda}
+                placeholder="Buscar por código, póliza o cliente…"
+                onChange={(evento) => {
+                  setBusqueda(evento.target.value);
+                  setPagina(1);
+                }}
+              />
+            }
+            activos={filtrosActivos}
+            hayFiltros={hayFiltros}
+            resultados={meta?.total}
+            alLimpiar={limpiarFiltros}
+          >
+            <div className="w-full sm:w-44">
+              <Campo id="filtro-desde-recibos" label="Desde">
+                {(atributos) => (
+                  <Input
+                    {...atributos}
+                    type="date"
+                    value={desde}
+                    onChange={(evento) => {
+                      setDesde(evento.target.value);
+                      setPagina(1);
+                    }}
+                  />
+                )}
+              </Campo>
+            </div>
+            <div className="w-full sm:w-44">
+              <Campo
+                id="filtro-hasta-recibos"
+                label="Hasta"
+                error={
+                  rangoInvalido ? 'La fecha «hasta» no puede ser anterior a «desde»' : undefined
+                }
+              >
+                {(atributos) => (
+                  <Input
+                    {...atributos}
+                    type="date"
+                    value={hasta}
+                    min={desde || undefined}
+                    onChange={(evento) => {
+                      setHasta(evento.target.value);
+                      setPagina(1);
+                    }}
+                  />
+                )}
+              </Campo>
+            </div>
+            <div className="grid w-full gap-2 sm:w-60">
+              <Label htmlFor="filtro-poliza-recibos">Póliza</Label>
+              <SelectorPoliza
+                key={`recibo-poliza-${generacion}`}
+                id="filtro-poliza-recibos"
+                soloVigentes={false}
+                valorInicial={polizaId}
+                onChange={(id) => {
+                  setPolizaId(id);
+                  setPagina(1);
+                }}
+              />
+            </div>
+            <div className="grid w-full gap-2 sm:w-64">
+              <Label htmlFor="filtro-cliente-recibos">Cliente</Label>
+              <SelectorCliente
+                key={`recibo-cliente-${generacion}`}
+                id="filtro-cliente-recibos"
+                valorInicial={clienteId}
+                onChange={(id) => {
+                  setClienteId(id);
+                  setPagina(1);
+                }}
+              />
+            </div>
+          </BarraFiltros>
         </CardHeader>
         <CardContent>
           {consulta.isLoading ? (

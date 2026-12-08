@@ -92,8 +92,8 @@ describe('Gestión de cuentas de clientes HU-60 (e2e)', () => {
       '/api/v1/auth/cambiar-contrasena',
     )
       .send({
-        contrasenaActual: temporalInicial,
-        contrasenaNueva: PASSWORD_INICIAL,
+        actual: temporalInicial,
+        nueva: PASSWORD_INICIAL,
       })
       .expect(200);
     const politica = await como(
@@ -101,7 +101,7 @@ describe('Gestión de cuentas de clientes HU-60 (e2e)', () => {
       'post',
       '/api/v1/politica/aceptar',
     )
-      .send({ aceptada: true })
+      .send({ version: '1.0' })
       .expect(200);
     const tokenCliente = politica.body.accessToken as string;
 
@@ -146,8 +146,9 @@ describe('Gestión de cuentas de clientes HU-60 (e2e)', () => {
 
     // 4. Inicia sesión con la temporal nueva (debeCambiarContrasena: true) y luego el ADMIN la desactiva.
     const sesionTemporal = await login(email, nuevaTemporal);
-    expect(sesionTemporal.body.usuario.debeCambiarContrasena).toBe(true);
     const tokenConTemporal = sesionTemporal.body.accessToken as string;
+    const meTemporal = await como(tokenConTemporal, 'get', '/api/v1/auth/me').expect(200);
+    expect(meTemporal.body.debeCambiarContrasena).toBe(true);
 
     await como(tokenAdmin, 'post', `/api/v1/usuarios/clientes/${usuarioId}/desactivar`)
       .send({})

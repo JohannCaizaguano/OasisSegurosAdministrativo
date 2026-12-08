@@ -216,7 +216,7 @@ export function UsuariosPage({ incrustada = false }: { incrustada?: boolean }) {
         </>
       ),
       tituloTexto: usuario.nombre,
-      apoyo: usuario.email,
+      apoyo: usuario.cargo ? `${usuario.email} · ${usuario.cargo}` : usuario.email,
     },
     // En el teléfono la fila conserva identidad, estado y acción; la antigüedad va en palabras.
     resumen: <span>Alta {haceTiempo(usuario.createdAt)}</span>,
@@ -326,7 +326,7 @@ export function UsuariosPage({ incrustada = false }: { incrustada?: boolean }) {
             <DialogTitle>{usuarioEnEdicion ? 'Editar usuario' : 'Nuevo usuario'}</DialogTitle>
             <DialogDescription>
               {usuarioEnEdicion
-                ? 'El correo no se edita: identifica la cuenta y la bitácora.'
+                ? 'Actualice los datos de la cuenta del personal.'
                 : 'Se generará una contraseña temporal que se muestra una sola vez.'}
             </DialogDescription>
           </DialogHeader>

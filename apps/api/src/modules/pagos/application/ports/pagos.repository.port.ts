@@ -1,4 +1,12 @@
-import type { EstadoPago, EstadoPoliza, MetodoPago } from '@oasis/shared';
+import type {
+  ActualizarMetodoPagoInput,
+  ActualizarPagoInput,
+  CrearMetodoPagoInput,
+  EstadoPago,
+  EstadoPoliza,
+  MetodoPago,
+  MetodoPagoDetalle,
+} from '@oasis/shared';
 
 import type { DatosNuevoRecibo, Recibo } from '../../../recibos/domain/recibo';
 import type { Pago } from '../../domain/pago';
@@ -32,6 +40,10 @@ export interface DatosCrearPago {
   metodoPagoId: string;
   registradoPorId: string | null;
   referencia: string;
+  nota?: string | null;
+  comprobanteRuta?: string | null;
+  comprobanteNombre?: string | null;
+  comprobanteMime?: string | null;
 }
 
 /** Entrada de aplicación: el método llega como código del catálogo. */
@@ -67,10 +79,12 @@ export interface DetallePago {
 
 export interface PagosRepositoryPort {
   crear(datos: DatosCrearPago): Promise<Pago>;
+  actualizar(id: string, datos: ActualizarPagoInput): Promise<Pago>;
   listar(filtros: FiltrosPagos): Promise<PaginaPagos>;
-  buscarPorId(id: string): Promise<Pago | null>;
+  buscarPorId(id: string, clienteId?: string): Promise<Pago | null>;
   /** D19: con `clienteId`, el pago de otro cliente entra en el `where` y no se encuentra. */
   buscarDetalle(id: string, clienteId?: string): Promise<DetallePago | null>;
+  polizaPerteneceACliente(polizaId: string, clienteId: string): Promise<boolean>;
   /**
    * En UNA transacción: bloquea las cuotas de la póliza, exige RN-02 con ellas, aplica el pago
    * (HU-36), marca el pago VALIDADO y crea el Recibo PENDIENTE_ANCLAJE.
@@ -79,6 +93,15 @@ export interface PagosRepositoryPort {
   rechazar(id: string, rechazadoPorId: string, cuando: Date, motivo: string): Promise<Pago>;
   /** Resuelve un método de pago activo por su código (catálogo `MetodoPago`). */
   buscarMetodoPago(codigo: MetodoPago): Promise<MetodoPagoResumen | null>;
+  listarMetodosPago(incluirInactivos: boolean): Promise<MetodoPagoDetalle[]>;
+  buscarMetodoPagoPorId(id: string): Promise<MetodoPagoDetalle | null>;
+  buscarMetodoPagoPorCodigoONombre(
+    codigo?: string,
+    nombre?: string,
+    exceptoId?: string,
+  ): Promise<MetodoPagoDetalle | null>;
+  crearMetodoPago(datos: CrearMetodoPagoInput): Promise<MetodoPagoDetalle>;
+  actualizarMetodoPago(id: string, datos: ActualizarMetodoPagoInput): Promise<MetodoPagoDetalle>;
   /** D14/HU-66 (RN-01): estado y fechaFin (`YYYY-MM-DD`) de la póliza; `null` si no existe. */
   vigenciaPoliza(polizaId: string): Promise<{ estado: EstadoPoliza; fechaFin: string } | null>;
   /** D7: `primaTotal − Σ pagos VALIDADOS` como decimal de dos cifras; `null` si no existe. */

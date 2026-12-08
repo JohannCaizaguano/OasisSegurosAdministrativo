@@ -17,19 +17,26 @@ import { UsuariosModule } from '../usuarios/usuarios.module';
 import { CLIENTES_REPOSITORY } from './application/ports/clientes.repository.port';
 import {
   ActualizarClienteUseCase,
+  ActualizarMiContactoClienteUseCase,
   CambiarActivoClienteUseCase,
   CrearClienteUseCase,
+  CrearNotaClienteUseCase,
   ListarClientesUseCase,
+  ListarNotasClienteUseCase,
   ObtenerClienteUseCase,
+  ObtenerMiPerfilClienteUseCase,
 } from './application/use-cases/clientes.use-cases';
 import { CrearCuentaClienteUseCase } from './application/use-cases/crear-cuenta-cliente.use-case';
 import { PrismaClientesRepository } from './infrastructure/persistence/prisma-clientes.repository';
-import { ClientesController } from './presentation/http/clientes.controller';
+import {
+  ClientesController,
+  MiPerfilClienteController,
+} from './presentation/http/clientes.controller';
 
 @Module({
   // HU-05 reutiliza el generador de contraseñas de HU-04, el hash y la cola de correo (D1 y D14).
   imports: [AuthModule, UsuariosModule, NotificacionesModule],
-  controllers: [ClientesController],
+  controllers: [ClientesController, MiPerfilClienteController],
   providers: [
     { provide: CLIENTES_REPOSITORY, useClass: PrismaClientesRepository },
     {
@@ -80,6 +87,26 @@ import { ClientesController } from './presentation/http/clientes.controller';
         cola: ColaNotificacionesPort,
         logger: PinoLogger,
       ) => new CrearCuentaClienteUseCase(clientes, usuarios, generador, hasher, cola, logger),
+    },
+    {
+      provide: ListarNotasClienteUseCase,
+      inject: [CLIENTES_REPOSITORY],
+      useFactory: (repo: PrismaClientesRepository) => new ListarNotasClienteUseCase(repo),
+    },
+    {
+      provide: CrearNotaClienteUseCase,
+      inject: [CLIENTES_REPOSITORY],
+      useFactory: (repo: PrismaClientesRepository) => new CrearNotaClienteUseCase(repo),
+    },
+    {
+      provide: ObtenerMiPerfilClienteUseCase,
+      inject: [CLIENTES_REPOSITORY],
+      useFactory: (repo: PrismaClientesRepository) => new ObtenerMiPerfilClienteUseCase(repo),
+    },
+    {
+      provide: ActualizarMiContactoClienteUseCase,
+      inject: [CLIENTES_REPOSITORY],
+      useFactory: (repo: PrismaClientesRepository) => new ActualizarMiContactoClienteUseCase(repo),
     },
   ],
   exports: [CLIENTES_REPOSITORY],

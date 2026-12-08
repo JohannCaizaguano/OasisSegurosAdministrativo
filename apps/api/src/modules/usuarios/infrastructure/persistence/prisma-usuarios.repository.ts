@@ -29,6 +29,7 @@ interface FilaUsuario {
   id: string;
   email: string;
   nombre: string;
+  cargo?: string | null;
   rol: Rol;
   activo: boolean;
   clienteId: string | null;
@@ -192,8 +193,18 @@ export class PrismaUsuariosRepository implements UsuariosRepositoryPort {
   }
 
   async actualizar(id: string, datos: DatosActualizarUsuario): Promise<Usuario> {
-    const fila = await this.prisma.usuario.update({ where: { id }, data: datos });
-    return this.mapear(fila);
+    try {
+      const fila = await this.prisma.usuario.update({ where: { id }, data: datos });
+      return this.mapear(fila);
+    } catch (error: unknown) {
+      if (esConflictoUnico(error)) {
+        throw new ConflictoError('Ya existe un usuario con ese correo', {
+          campo: 'email',
+          motivo: 'EMAIL_DUPLICADO',
+        });
+      }
+      throw error;
+    }
   }
 
   async cambiarActivo(id: string, activo: boolean): Promise<Usuario> {
@@ -246,7 +257,17 @@ export class PrismaUsuariosRepository implements UsuariosRepositoryPort {
           return 'ultimo-admin';
         }
       }
-      await tx.usuario.update({ where: { id }, data: datos });
+      try {
+        await tx.usuario.update({ where: { id }, data: datos });
+      } catch (error: unknown) {
+        if (esConflictoUnico(error)) {
+          throw new ConflictoError('Ya existe un usuario con ese correo', {
+            campo: 'email',
+            motivo: 'EMAIL_DUPLICADO',
+          });
+        }
+        throw error;
+      }
       return 'ok';
     });
   }
@@ -256,6 +277,7 @@ export class PrismaUsuariosRepository implements UsuariosRepositoryPort {
       id: fila.id,
       email: fila.email,
       nombre: fila.nombre,
+      cargo: fila.cargo ?? null,
       rol: fila.rol,
       activo: fila.activo,
       clienteId: fila.clienteId,

@@ -5,6 +5,11 @@ import { PinoLogger } from 'nestjs-pino';
 import { COLA_ANCLAJE_RECIBOS } from '../../infrastructure/queue/queue.constants';
 import { TOKENS_TRANSVERSALES } from '../../shared-kernel/tokens';
 import type { ClockPort } from '../../shared-kernel/clock.port';
+import {
+  COLA_NOTIFICACIONES_PORT,
+  type ColaNotificacionesPort,
+} from '../notificaciones/application/ports/cola-notificaciones.port';
+import { NotificacionesModule } from '../notificaciones/notificaciones.module';
 import { NodeCriptoAdapter } from './infrastructure/crypto/node-cripto.adapter';
 import { ConfiguracionCadenaAdapter } from './infrastructure/blockchain/configuracion-cadena.adapter';
 import { ViemRegistroRecibosAdapter } from './infrastructure/blockchain/viem-registro-recibos.adapter';
@@ -26,11 +31,13 @@ import { AnularReciboEnCadenaUseCase } from './application/use-cases/anular-reci
 import { AnularReciboUseCase } from './application/use-cases/anular-recibo.use-case';
 import { EmitirReciboUseCase } from './application/use-cases/emitir-recibo.use-case';
 import { ObtenerReciboUseCase } from './application/use-cases/obtener-recibo.use-case';
+import { ListarRecibosUseCase } from './application/use-cases/listar-recibos.use-case';
 import {
   ListarRecibosDeClienteUseCase,
   ObtenerReciboDeClienteUseCase,
 } from './application/use-cases/recibos-del-cliente.use-cases';
 import { ReencolarPendientesUseCase } from './application/use-cases/reencolar-pendientes.use-case';
+import { ReenviarCorreoReciboUseCase } from './application/use-cases/reenviar-correo-recibo.use-case';
 import { ReintentarReciboUseCase } from './application/use-cases/reintentar-recibo.use-case';
 import { VerificarReciboUseCase } from './application/use-cases/verificar-recibo.use-case';
 import { SALDO_OPERADORA } from './application/ports/saldo-operadora.port';
@@ -53,6 +60,11 @@ const casosDeUso: Provider[] = [
     provide: ObtenerReciboUseCase,
     inject: [RECIBOS_REPOSITORY],
     useFactory: (repo: PrismaRecibosRepository) => new ObtenerReciboUseCase(repo),
+  },
+  {
+    provide: ListarRecibosUseCase,
+    inject: [RECIBOS_REPOSITORY],
+    useFactory: (repo: PrismaRecibosRepository) => new ListarRecibosUseCase(repo),
   },
   {
     provide: ListarRecibosDeClienteUseCase,
@@ -111,6 +123,12 @@ const casosDeUso: Provider[] = [
       new ReintentarReciboUseCase(repo, cola),
   },
   {
+    provide: ReenviarCorreoReciboUseCase,
+    inject: [RECIBOS_REPOSITORY, COLA_NOTIFICACIONES_PORT],
+    useFactory: (repo: PrismaRecibosRepository, colaNotificaciones: ColaNotificacionesPort) =>
+      new ReenviarCorreoReciboUseCase(repo, colaNotificaciones),
+  },
+  {
     provide: AnclarReciboUseCase,
     inject: [RECIBOS_REPOSITORY, REGISTRO_RECIBOS, CONFIG_CADENA, TOKENS_TRANSVERSALES.CLOCK],
     useFactory: (
@@ -143,7 +161,7 @@ const casosDeUso: Provider[] = [
 ];
 
 @Module({
-  imports: [BullModule.registerQueue({ name: COLA_ANCLAJE_RECIBOS })],
+  imports: [BullModule.registerQueue({ name: COLA_ANCLAJE_RECIBOS }), NotificacionesModule],
   controllers: [
     RecibosController,
     VerificacionController,

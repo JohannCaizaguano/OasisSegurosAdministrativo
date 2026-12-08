@@ -1,9 +1,10 @@
 import type { MiRecibo, ReciboImprimible } from '@oasis/shared';
 import { estadoReciboSchema, idUuidParamSchema, paginacionQuerySchema } from '@oasis/shared';
-import { Controller, Get } from '@nestjs/common';
+import { Controller, Get, StreamableFile } from '@nestjs/common';
 import { ApiOperation, ApiTags } from '@nestjs/swagger';
 
 import { Roles, UsuarioActual, type UsuarioAutenticado } from '../../../../common/auth/decorators';
+import { generarPdfRecibo } from '../../../../common/pdf/generador-pdf';
 import { ZodParam, ZodQuery } from '../../../../common/pipes/zod-validation.pipe';
 import { ObtenerReciboImprimibleUseCase } from '../../application/use-cases/obtener-recibo-imprimible.use-case';
 import {
@@ -65,5 +66,22 @@ export class MisRecibosController {
     @UsuarioActual() usuario: UsuarioAutenticado,
   ): Promise<ReciboImprimible> {
     return this.obtenerImprimible.ejecutar(params.id, { clienteId: usuario.clienteId });
+  }
+
+  @Get(':id/pdf')
+  @ApiOperation({ summary: 'Descarga en PDF un recibo propio (RN-07; ajeno → 404)' })
+  async pdf(
+    @ZodParam(idUuidParamSchema) params: { id: string },
+    @UsuarioActual() usuario: UsuarioAutenticado,
+  ): Promise<StreamableFile> {
+    const imprimible = await this.obtenerImprimible.ejecutar(params.id, {
+      clienteId: usuario.clienteId,
+    });
+    const buffer = await generarPdfRecibo(imprimible);
+    return new StreamableFile(buffer, {
+      type: 'application/pdf',
+      disposition: `inline; filename="recibo-${imprimible.codigo}.pdf"`,
+      length: buffer.length,
+    });
   }
 }

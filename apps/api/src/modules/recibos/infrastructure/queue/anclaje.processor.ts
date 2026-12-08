@@ -10,6 +10,10 @@ import {
 } from '../../../../infrastructure/queue/queue.constants';
 import { MetricsService } from '../../../../infrastructure/metrics/metrics.service';
 import {
+  AVISOS_PERSONAL,
+  type AvisosPersonalPort,
+} from '../../../notificaciones/application/ports/avisos-personal.port';
+import {
   CONFIG_CADENA,
   type ConfiguracionCadenaPort,
 } from '../../application/ports/configuracion-cadena.port';
@@ -32,6 +36,7 @@ export class AnclajeProcessor extends WorkerHost {
     @Inject(RECIBOS_REPOSITORY) private readonly recibos: RecibosRepositoryPort,
     @Inject(CONFIG_CADENA) private readonly cadena: ConfiguracionCadenaPort,
     private readonly metrics: MetricsService,
+    @Inject(AVISOS_PERSONAL) private readonly avisos: AvisosPersonalPort,
     private readonly logger: PinoLogger,
   ) {
     super();
@@ -99,6 +104,14 @@ export class AnclajeProcessor extends WorkerHost {
       recibo.marcarFallido(mensaje.slice(0, 500));
       await this.recibos.guardar(recibo);
       this.logger.error({ reciboId, err: error }, 'Anclaje fallido definitivamente');
+      await this.avisos.notificar({
+        tipo: 'recibo-fallido',
+        clave: reciboId,
+        asunto: 'Un recibo quedó con anclaje fallido',
+        titulo: 'No se pudo anclar un recibo',
+        mensaje: `El recibo ${recibo.codigo} agotó sus ${intentosMaximos} intentos: ${mensaje}`,
+        enlace: `/recibos/${reciboId}`,
+      });
     }
   }
 }

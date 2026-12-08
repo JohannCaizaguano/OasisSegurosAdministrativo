@@ -1,5 +1,6 @@
-import type { CrearPagoInput } from '@oasis/shared';
+import type { ActualizarPagoInput, CrearPagoInput, Pago } from '@oasis/shared';
 import {
+  actualizarPagoSchema,
   crearPagoSchema,
   ETIQUETAS_METODO_PAGO,
   fechaEnGuayaquil,
@@ -22,11 +23,12 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select';
+import { Textarea } from '@/components/ui/textarea';
 import { ApiError } from '@/lib/api-client';
 import { useCuotas, usePoliza } from '@/features/polizas/hooks';
 import { formatearMoneda } from '@/lib/format';
 
-import { useCrearPago, useVistaPrevia } from '../hooks';
+import { useActualizarPago, useCrearPago, useMetodosPagoActivos, useVistaPrevia } from '../hooks';
 import { ICONOS_METODO } from '../metodos';
 import { montoSugerido } from '../vista-previa';
 import { SelectorPoliza } from './SelectorPoliza';
@@ -88,9 +90,229 @@ function mensajeDe(error: ApiError, detalle: DetalleError): string {
     : error.message;
 }
 
-/** HU-16: registra un pago REGISTRADO; validar y rechazar se hacen después, desde la fila. */
+const CAMPOS_EDICION: ReadonlyArray<keyof ActualizarPagoInput> = [
+  'monto',
+  'fechaPago',
+  'metodoPagoId',
+  'referencia',
+  'nota',
+];
+
+function FormularioEditarPago({ pago, alGuardar }: { pago: Pago; alGuardar: () => void }) {
+  const metodos = useMetodosPagoActivos(true);
+  const metodoInicial = metodos.data?.find((item) => item.codigo === pago.metodo)?.id;
+  const formulario = useForm<ActualizarPagoInput>({
+    resolver: zodResolver(actualizarPagoSchema),
+    mode: 'onTouched',
+    defaultValues: {
+      monto: pago.monto,
+      fechaPago: pago.fechaPago.slice(0, 10),
+      metodoPagoId: metodoInicial,
+      referencia: pago.referencia ?? '',
+      nota: pago.nota ?? '',
+    },
+  });
+  const actualizar = useActualizarPago();
+  const errores = formulario.formState.errors;
+  const { field: campoMetodo } = useController({
+    control: formulario.control,
+    name: 'metodoPagoId',
+  });
+  const monto = useWatch({ control: formulario.control, name: 'monto' }) ?? pago.monto;
+  const vista = useVistaPrevia(pago.polizaId, monto);
+  const polizaElegida = usePoliza(pago.polizaId);
+  const saldo = polizaElegida.data?.saldo;
+  const { setValue, getValues } = formulario;
+
+  useEffect(() => {
+    if (metodoInicial && !getValues('metodoPagoId')) {
+      setValue('metodoPagoId', metodoInicial);
+    }
+  }, [metodoInicial, getValues, setValue]);
+
+  const errorSaldo =
+    vista?.tipo === 'supera-saldo'
+      ? `Supera el saldo pendiente (${formatearMoneda(vista.pendiente)}).`
+      : undefined;
+
+  function manejarError(error: unknown) {
+    if (error instanceof ApiError) {
+      const detalle = (error.details ?? {}) as DetalleError;
+      const campo = CAMPOS_EDICION.find((nombre) => nombre === detalle.campo);
+      if (campo) {
+        formulario.setError(campo, { message: mensajeDe(error, detalle) }, { shouldFocus: true });
+        return;
+      }
+    }
+    toast.error(error instanceof ApiError ? error.message : 'No fue posible actualizar el pago');
+  }
+
+  return (
+    <form
+      noValidate
+      className="grid gap-6"
+      onSubmit={formulario.handleSubmit((datos) => {
+        if (errorSaldo) {
+          formulario.setFocus('monto');
+          return;
+        }
+        const payload: ActualizarPagoInput = {
+          monto: datos.monto,
+          fechaPago: datos.fechaPago,
+          referencia: datos.referencia,
+          nota: datos.nota?.trim() ? datos.nota.trim() : null,
+          ...(datos.metodoPagoId ? { metodoPagoId: datos.metodoPagoId } : {}),
+        };
+        actualizar.mutate(
+          { id: pago.id, datos: payload },
+          { onSuccess: alGuardar, onError: manejarError },
+        );
+      })}
+    >
+      <Bloque icono={Wallet} titulo="Qué se paga">
+        <div className="grid gap-1 rounded-md bg-background px-3.5 py-2.5">
+          <span className="text-caption text-muted-foreground">Póliza</span>
+          <span className="cifra text-label font-semibold">
+            {pago.numeroPoliza ?? polizaElegida.data?.numero ?? '—'}
+          </span>
+        </div>
+
+        {saldo !== undefined ? (
+          <p
+            data-testid="saldo-pendiente"
+            className="flex flex-wrap items-baseline gap-2 text-label"
+          >
+            Saldo pendiente:{' '}
+            <span className="cifra text-title font-bold">{formatearMoneda(saldo)}</span>
+          </p>
+        ) : null}
+
+        <div className="grid gap-4 sm:grid-cols-2">
+          <Campo
+            id="pago-monto"
+            ayuda={
+              saldo !== undefined
+                ? `No puede superar ${formatearMoneda(saldo)}.`
+                : 'En dólares, con punto decimal.'
+            }
+            label="Monto"
+            error={errores.monto?.message ?? errorSaldo}
+          >
+            {(atributos) => (
+              <Input
+                {...atributos}
+                inputMode="decimal"
+                placeholder="0.00"
+                className="cifra"
+                {...formulario.register('monto')}
+              />
+            )}
+          </Campo>
+          <Campo
+            id="pago-fecha"
+            ayuda="El día en que se hizo el pago; no puede ser posterior a hoy."
+            label="Fecha de pago"
+            error={errores.fechaPago?.message}
+          >
+            {(atributos) => (
+              <Input
+                {...atributos}
+                type="date"
+                max={fechaEnGuayaquil(new Date())}
+                {...formulario.register('fechaPago')}
+              />
+            )}
+          </Campo>
+        </div>
+
+        {vista?.tipo === 'aplicacion' ? (
+          <div className="grid gap-3 rounded-lg bg-background p-3.5">
+            <AvisoVistaPrevia vista={vista} condicional />
+            <LineaVistaPrevia pasos={vista.pasos} />
+          </div>
+        ) : null}
+      </Bloque>
+
+      <Bloque icono={CalendarCheck} titulo="Cómo se pagó">
+        <Campo id="pago-metodo" label="Método" error={errores.metodoPagoId?.message}>
+          {(atributos) => (
+            <Select value={campoMetodo.value ?? ''} onValueChange={campoMetodo.onChange}>
+              <SelectTrigger {...atributos}>
+                <SelectValue placeholder={ETIQUETAS_METODO_PAGO[pago.metodo]} />
+              </SelectTrigger>
+              <SelectContent>
+                {(metodos.data ?? []).map((metodo) => (
+                  <SelectItem key={metodo.id} value={metodo.id}>
+                    {metodo.nombre}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          )}
+        </Campo>
+
+        <Campo
+          id="pago-referencia"
+          ayuda="Número del comprobante o del débito. No se repite en la misma póliza."
+          label="Referencia"
+          error={errores.referencia?.message}
+        >
+          {(atributos) => (
+            <Input
+              {...atributos}
+              maxLength={100}
+              placeholder="Número de comprobante o de débito"
+              className="font-mono placeholder:font-sans"
+              {...formulario.register('referencia')}
+            />
+          )}
+        </Campo>
+
+        <Campo
+          id="pago-nota"
+          ayuda="Nota interna opcional (máximo 300 caracteres)."
+          label="Nota interna (opcional)"
+          error={errores.nota?.message}
+        >
+          {(atributos) => (
+            <Textarea
+              {...atributos}
+              maxLength={300}
+              rows={2}
+              placeholder="Observación sobre la corrección"
+              {...formulario.register('nota')}
+            />
+          )}
+        </Campo>
+      </Bloque>
+
+      <DialogFooter>
+        <Button type="submit" disabled={actualizar.isPending} data-testid="boton-guardar-pago">
+          {actualizar.isPending ? 'Guardando…' : 'Guardar cambios'}
+        </Button>
+      </DialogFooter>
+    </form>
+  );
+}
+
+/** HU-16 y HU-72: registra un pago o corrige uno que aún está REGISTRADO. */
 /** `polizaId` preselecciona la póliza: llega del detalle de póliza o del filtro de Pagos. */
 export function FormularioPago({
+  alGuardar,
+  polizaId: polizaInicial,
+  pago,
+}: {
+  alGuardar: () => void;
+  polizaId?: string;
+  pago?: Pago;
+}) {
+  if (pago) {
+    return <FormularioEditarPago pago={pago} alGuardar={alGuardar} />;
+  }
+  return <FormularioCrearPago alGuardar={alGuardar} polizaId={polizaInicial} />;
+}
+
+function FormularioCrearPago({
   alGuardar,
   polizaId: polizaInicial,
 }: {

@@ -26,7 +26,16 @@ function porValidar(total: number) {
   });
 }
 
-const ORDEN_BASE = ['Inicio', 'Clientes', 'Pólizas', 'Pagos', 'Cartera', 'Solicitudes', 'Recibos'];
+const ORDEN_BASE = [
+  'Inicio',
+  'Clientes',
+  'Pólizas',
+  'Pagos',
+  'Cartera',
+  'Solicitudes',
+  'Recibos',
+  'Reportes',
+];
 
 /** jsdom no tiene medios: cada prueba dice si la pantalla es ancha (≥ 1280 px). */
 function pantalla({ ancha }: { ancha: boolean }) {

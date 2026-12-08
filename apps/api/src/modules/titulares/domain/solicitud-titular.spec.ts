@@ -46,6 +46,22 @@ describe('SolicitudTitular (D12)', () => {
     expect(solicitud.porVencer(new Date(solicitud.venceEn))).toBe(false);
   });
 
+  it('guarda el detalle del cliente separado de la nota del personal', () => {
+    const solicitud = nueva({ detalleCliente: 'Quiero una copia de mis datos' });
+
+    expect(solicitud.detalleCliente).toBe('Quiero una copia de mis datos');
+    expect(solicitud.nota).toBeNull();
+  });
+
+  it('resolver conserva el detalle del cliente y escribe la nota', () => {
+    const solicitud = nueva({ detalleCliente: 'Quiero una copia de mis datos' });
+
+    solicitud.resolver('Se entregó el archivo', 'usuario-1', RECIBIDA);
+
+    expect(solicitud.detalleCliente).toBe('Quiero una copia de mis datos');
+    expect(solicitud.nota).toBe('Se entregó el archivo');
+  });
+
   it('se resuelve una sola vez y guarda la nota, el autor y la fecha', () => {
     const solicitud = nueva();
     const cuando = new Date('2026-11-18T10:00:00.000Z');

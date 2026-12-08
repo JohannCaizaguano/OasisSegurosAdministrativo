@@ -1,4 +1,11 @@
-import { ChevronDown, ChevronsUpDown, CircleUserRound, KeyRound, LogOut } from 'lucide-react';
+import {
+  ChevronDown,
+  ChevronsUpDown,
+  CircleUserRound,
+  ClipboardList,
+  KeyRound,
+  LogOut,
+} from 'lucide-react';
 import type { CSSProperties, ComponentProps } from 'react';
 import { Link } from 'react-router-dom';
 
@@ -24,10 +31,12 @@ const AVATAR = {
 function useCuenta() {
   const usuario = useAuthStore((estado) => estado.usuario);
   const nombre = usuario?.nombre ?? 'Usuario';
+  const cargo = usuario?.cargo?.trim() || null;
   return {
     nombre,
     email: usuario?.email ?? '',
     rol: usuario ? ROL_EN_PALABRAS[usuario.rol] : '',
+    cargo,
     iniciales: iniciales(nombre),
     esCliente: usuario?.rol === 'CLIENTE',
   };
@@ -38,7 +47,7 @@ const ICONO_ITEM =
 
 /** Lo que abre cualquier disparador de la cuenta: cabecera con avatar, contraseña y salida. */
 function ContenidoCuenta(props: ComponentProps<typeof DropdownMenuContent>) {
-  const { nombre, email, rol, iniciales: letras, esCliente } = useCuenta();
+  const { nombre, email, rol, cargo, iniciales: letras, esCliente } = useCuenta();
   const logout = useLogout();
 
   return (
@@ -56,6 +65,7 @@ function ContenidoCuenta(props: ComponentProps<typeof DropdownMenuContent>) {
         <div className="min-w-0">
           <p className="truncate text-cuerpo leading-tight font-semibold">{nombre}</p>
           <p className="truncate text-caption text-muted-foreground">{email}</p>
+          {cargo ? <p className="truncate text-caption text-muted-foreground">{cargo}</p> : null}
           <p className="mt-1 inline-flex rounded-full bg-secondary px-2 py-px text-mini font-semibold text-muted-foreground">
             {rol}
           </p>
@@ -94,10 +104,24 @@ function ContenidoCuenta(props: ComponentProps<typeof DropdownMenuContent>) {
           Cambiar contraseña
         </Link>
       </DropdownMenuItem>
+      {esCliente ? (
+        <DropdownMenuItem
+          asChild
+          className="group animate-fila escalonado gap-3"
+          style={{ '--i': 3 } as CSSProperties}
+        >
+          <Link viewTransition to="/portal/solicitudes" data-testid="enlace-mis-solicitudes">
+            <span className={cn(ICONO_ITEM, 'group-focus:bg-card group-focus:text-foreground')}>
+              <ClipboardList aria-hidden="true" className="size-[18px]" />
+            </span>
+            Mis solicitudes
+          </Link>
+        </DropdownMenuItem>
+      ) : null}
       <DropdownMenuItem
         data-testid="boton-logout"
         className="group animate-fila escalonado gap-3 text-destructive focus:bg-estado-error-fondo"
-        style={{ '--i': 3 } as CSSProperties}
+        style={{ '--i': 4 } as CSSProperties}
         onSelect={() => {
           // `useLogout` limpia el estado; el guard de ruta redirige solo.
           logout.mutate(null);
@@ -114,7 +138,8 @@ function ContenidoCuenta(props: ComponentProps<typeof DropdownMenuContent>) {
 
 /** Avatar con el menú de la cuenta; `superficie` dice si vive sobre la noche o sobre el lienzo. */
 export function MenuUsuario({ superficie = 'noche' }: { superficie?: 'noche' | 'claro' }) {
-  const { nombre, rol, iniciales: letras } = useCuenta();
+  const { nombre, rol, cargo, iniciales: letras } = useCuenta();
+  const subtitulo = cargo ? `${rol} · ${cargo}` : rol;
 
   return (
     <DropdownMenu>
@@ -141,11 +166,11 @@ export function MenuUsuario({ superficie = 'noche' }: { superficie?: 'noche' | '
           <span className="block truncate text-label leading-tight font-semibold">{nombre}</span>
           <span
             className={cn(
-              'block text-caption leading-tight',
+              'block truncate text-caption leading-tight',
               superficie === 'noche' ? 'text-sidebar-muted' : 'text-muted-foreground',
             )}
           >
-            {rol}
+            {subtitulo}
           </span>
         </span>
         <ChevronDown
@@ -167,7 +192,8 @@ export function MenuUsuario({ superficie = 'noche' }: { superficie?: 'noche' | '
  * avatar con el riel contraído. Abre el mismo menú que el avatar de la cabecera del teléfono.
  */
 export function TarjetaUsuario({ contraido }: { contraido: boolean }) {
-  const { nombre, rol, iniciales: letras } = useCuenta();
+  const { nombre, rol, cargo, iniciales: letras } = useCuenta();
+  const subtitulo = cargo ? `${rol} · ${cargo}` : rol;
 
   return (
     <DropdownMenu>
@@ -199,7 +225,7 @@ export function TarjetaUsuario({ contraido }: { contraido: boolean }) {
                 {nombre}
               </span>
               <span className="block truncate text-caption leading-tight text-sidebar-muted">
-                {rol}
+                {subtitulo}
               </span>
             </span>
             <ChevronsUpDown

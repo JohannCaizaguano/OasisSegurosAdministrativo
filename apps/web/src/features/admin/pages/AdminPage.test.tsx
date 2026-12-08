@@ -18,6 +18,12 @@ vi.mock('@/features/auditoria/pages/BitacoraPage', () => ({
 vi.mock('@/features/aseguradoras/pages/AseguradorasPage', () => ({
   AseguradorasPage: () => <p>Catálogo de aseguradoras</p>,
 }));
+vi.mock('@/features/catalogos/CatalogosTab', () => ({
+  CatalogosTab: () => <p>Catálogos del sistema</p>,
+}));
+vi.mock('@/features/sistema/SistemaTab', () => ({
+  SistemaTab: () => <p>Salud del sistema</p>,
+}));
 vi.mock('@/features/dashboard/components/SaludAnclaje', () => ({
   SaludAnclaje: () => <p>Salud del anclaje</p>,
 }));
@@ -97,16 +103,37 @@ describe('AdminPage', () => {
     expect(screen.queryByText('Registros de auditoría')).not.toBeInTheDocument();
   });
 
-  it('tiene cuatro pestañas y ninguna más: Usuarios, Bitácora, Aseguradoras y Anclaje', () => {
+  it('tiene seis pestañas: Usuarios, Bitácora, Aseguradoras, Catálogos, Anclaje y Sistema', () => {
     montar();
 
-    expect(navAdmin().getAllByRole('link')).toHaveLength(4);
-    for (const texto of ['Usuarios', 'Bitácora', 'Aseguradoras', 'Anclaje']) {
+    expect(navAdmin().getAllByRole('link')).toHaveLength(6);
+    for (const texto of [
+      'Usuarios',
+      'Bitácora',
+      'Aseguradoras',
+      'Catálogos',
+      'Anclaje',
+      'Sistema',
+    ]) {
       expect(navAdmin().getByRole('link', { name: new RegExp(`^${texto}`) })).toBeInTheDocument();
     }
-    for (const fuera of ['Sistema', 'Seguridad', 'Catálogos']) {
-      expect(navAdmin().queryByRole('link', { name: new RegExp(fuera) })).not.toBeInTheDocument();
-    }
+    expect(
+      navAdmin().queryByRole('link', { name: new RegExp('Seguridad') }),
+    ).not.toBeInTheDocument();
+  });
+
+  it('monta la pestaña Sistema desde la URL', async () => {
+    montar('/admin?pestana=sistema');
+
+    expect(pestana('Sistema')).toHaveAttribute('aria-current', 'page');
+    expect(await screen.findByText('Salud del sistema')).toBeInTheDocument();
+  });
+
+  it('monta la pestaña Catálogos desde la URL', async () => {
+    montar('/admin?pestana=catalogos');
+
+    expect(pestana('Catálogos')).toHaveAttribute('aria-current', 'page');
+    expect(await screen.findByText('Catálogos del sistema')).toBeInTheDocument();
   });
 
   it('resume el hub con cifras reales y cada pestaña lleva su contador', () => {

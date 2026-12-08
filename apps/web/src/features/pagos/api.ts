@@ -1,6 +1,8 @@
 import type {
+  ActualizarPagoInput,
   CrearPagoInput,
   EstadoPago,
+  MetodoPagoDetalle,
   Pago,
   PagoDetalle,
   RechazarPagoInput,
@@ -11,7 +13,7 @@ import type {
   ValidarPagosLoteRespuesta,
 } from '@oasis/shared';
 
-import { api } from '@/lib/api-client';
+import { api, apiBlob } from '@/lib/api-client';
 import { construirQuery } from '@/lib/utils';
 
 export interface FiltrosPagos {
@@ -25,8 +27,11 @@ export interface FiltrosPagos {
   q?: string;
 }
 
+export type FiltrosExportarPagos = Omit<FiltrosPagos, 'page' | 'pageSize'>;
+
 export const pagosApi = {
   crear: (datos: CrearPagoInput) => api.post<Pago>('/pagos', datos),
+  actualizar: (id: string, datos: ActualizarPagoInput) => api.patch<Pago>(`/pagos/${id}`, datos),
   listar: (filtros: FiltrosPagos) =>
     api.get<RespuestaPaginada<Pago>>(`/pagos${construirQuery({ ...filtros })}`),
   // El API exige `confirmado: true`: es la garantía de que hubo una
@@ -40,4 +45,8 @@ export const pagosApi = {
     api.post<ValidarPagosLoteRespuesta>('/pagos/validar-lote', entrada),
   rechazar: (id: string, entrada: RechazarPagoInput) =>
     api.patch<Pago>(`/pagos/${id}/rechazar`, entrada),
+  descargarComprobante: (id: string) => apiBlob(`/pagos/${id}/comprobante`),
+  exportarCsv: (filtros: FiltrosExportarPagos) =>
+    apiBlob(`/pagos/exportar${construirQuery({ ...filtros })}`),
+  listarMetodosActivos: () => api.get<MetodoPagoDetalle[]>('/metodos-pago'),
 };

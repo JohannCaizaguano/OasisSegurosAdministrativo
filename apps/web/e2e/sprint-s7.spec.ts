@@ -101,7 +101,7 @@ test('navega desde Inicio a pólizas por vencer en 30 días y alterna filtros de
   const headers = await cabecerasDeSesion(request, ip, OPERADOR);
   const hoy = hoyEnGuayaquil();
 
-  const { clienteId } = await crearPolizaPropia(request, headers);
+  const { clienteId, clienteNombre } = await crearPolizaPropia(request, headers);
   const aseguradoras = (await (
     await request.get('/api/v1/aseguradoras?page=1&pageSize=1', { headers })
   ).json()) as { data: Array<{ id: string }> };
@@ -144,15 +144,16 @@ test('navega desde Inicio a pólizas por vencer en 30 días y alterna filtros de
   await expect(page).toHaveURL(/\/polizas\?venceEnDias=30/);
   await esperarCarga(page);
 
-  await page.getByLabel('Buscar pólizas').fill(numero10);
+  // El buscador global ya no filtra la tabla: se acota al cliente propio con el filtro vigente.
+  const filtroCliente = page.getByRole('combobox', { name: 'Cliente', exact: true });
+  await filtroCliente.fill(clienteNombre!);
+  await page.getByRole('option', { name: new RegExp(clienteNombre!) }).click();
   await expect(page.locator('tbody tr', { hasText: numero10 })).toContainText('En 10 días');
 
-  await page.getByLabel('Buscar pólizas').fill('');
-  await page.getByLabel('Vencimiento').click();
+  await page.getByRole('combobox', { name: 'Vencimiento', exact: true }).click();
   await page.getByRole('option', { name: 'Por vencer en 60 días' }).click();
   await expect(page).toHaveURL(/venceEnDias=60/);
 
-  await page.getByLabel('Buscar pólizas').fill(numero45);
   await expect(page.locator('tbody tr', { hasText: numero45 })).toContainText('En 45 días');
 
   await page.getByLabel('Vence desde').fill(sumarDias(hoy, 40));
@@ -198,7 +199,7 @@ test('selecciona múltiples pagos y los valida en lote emitiendo recibos (HU-71)
   const barra = page.getByRole('region', { name: 'Acciones en lote' });
   await expect(barra).toBeVisible();
   await expect(barra).toContainText('2 pagos seleccionados');
-  await expect(barra).toContainText('$225.00');
+  await expect(barra).toContainText('$225,00');
 
   await barra.getByRole('button', { name: 'Validar seleccionados' }).click();
   const dialogo = page.getByRole('dialog', { name: 'Validar pagos en lote' });
@@ -256,7 +257,7 @@ test('el administrador gestiona cuentas de clientes desde /admin?pestana=usuario
   await page.getByRole('button', { name: 'Cuentas de clientes' }).click();
   await esperarCarga(page);
 
-  await page.getByLabel('Buscar').fill(email);
+  await page.getByRole('searchbox', { name: 'Buscar', exact: true }).fill(email);
   const fila = page.locator('tbody tr', { hasText: email });
   await expect(fila).toHaveCount(1);
 

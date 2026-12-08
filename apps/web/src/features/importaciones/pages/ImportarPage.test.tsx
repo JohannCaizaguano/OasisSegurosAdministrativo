@@ -1,6 +1,6 @@
 import type { FilaImportacion, ResumenImportacion, VistaPreviaImportacion } from '@oasis/shared';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -10,11 +10,18 @@ import { importacionesApi } from '../api';
 import { ImportarPage } from './ImportarPage';
 
 vi.mock('../api', () => ({
-  importacionesApi: { vistaPrevia: vi.fn(), confirmar: vi.fn(), plantilla: vi.fn() },
+  importacionesApi: {
+    vistaPrevia: vi.fn(),
+    confirmar: vi.fn(),
+    plantilla: vi.fn(),
+    listar: vi.fn(),
+    erroresCsv: vi.fn(),
+  },
 }));
 
 const vistaPrevia = vi.mocked(importacionesApi.vistaPrevia);
 const confirmar = vi.mocked(importacionesApi.confirmar);
+const listar = vi.mocked(importacionesApi.listar);
 
 const VISTA_ID = '11111111-1111-4111-8111-111111111111';
 
@@ -79,6 +86,10 @@ beforeEach(() => {
   vi.clearAllMocks();
   vistaPrevia.mockResolvedValue(PREVIA);
   confirmar.mockResolvedValue(RESUMEN);
+  listar.mockResolvedValue({
+    data: [],
+    meta: { page: 1, pageSize: 8, total: 0, totalPages: 0 },
+  });
 });
 
 afterEach(cleanup);
@@ -90,7 +101,9 @@ describe('ImportarPage', () => {
     expect(
       screen.getByRole('heading', { level: 2, name: '¿Qué desea importar?' }),
     ).toBeInTheDocument();
-    expect(screen.getAllByRole('heading', { level: 2 })).toHaveLength(1);
+    expect(
+      screen.getByRole('heading', { level: 2, name: 'Historial de importaciones' }),
+    ).toBeInTheDocument();
     expect(screen.getByRole('listitem', { current: 'step' })).toHaveTextContent('Tipo');
 
     const continuar = screen.getByRole('button', { name: 'Continuar' });
@@ -165,6 +178,24 @@ describe('ImportarPage', () => {
     expect(screen.getByRole('table', { name: 'Errores por fila' })).toHaveTextContent(
       'El correo no tiene forma de correo',
     );
+  });
+
+  it('al confirmar, el historial se vuelve a pedir para mostrar la importación (m6)', async () => {
+    montar();
+    await waitFor(() => expect(listar).toHaveBeenCalled());
+    const llamadasIniciales = listar.mock.calls.length;
+
+    elegirClientes();
+    elegirArchivo(archivoValido());
+    fireEvent.click(screen.getByRole('button', { name: 'Revisar archivo' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Importar 2 filas válidas' }));
+
+    await waitFor(() =>
+      expect(
+        screen.queryByRole('heading', { level: 2, name: 'Resumen de la importación' }),
+      ).toBeInTheDocument(),
+    );
+    await waitFor(() => expect(listar.mock.calls.length).toBeGreaterThan(llamadasIniciales));
   });
 
   it('muestra el error de la vista previa y permite reintentar', async () => {

@@ -29,6 +29,7 @@ export interface PaginaCuentasCliente {
 export interface DatosCrearUsuario {
   email: string;
   nombre: string;
+  cargo?: string | null;
   rol: RolPersonal;
   passwordHash: string;
   /** D2: la cuenta nace con una contraseña temporal pendiente de cambio. */
@@ -45,6 +46,8 @@ export interface DatosCuentaCliente {
 
 export interface DatosActualizarUsuario {
   nombre?: string;
+  email?: string;
+  cargo?: string | null;
   rol?: RolPersonal;
 }
 

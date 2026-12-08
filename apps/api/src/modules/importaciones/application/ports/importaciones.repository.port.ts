@@ -1,4 +1,5 @@
 import type { ErrorImportacion, ResumenImportacion, TipoImportacion } from '@oasis/shared';
+import type { ImportacionResumen } from '@oasis/shared';
 
 import type {
   ClienteAImportar,
@@ -35,4 +36,19 @@ export interface ImportacionesRepositoryPort {
   insertarClientes(filas: readonly ClienteAImportar[]): Promise<ResultadoInsercion>;
   insertarPolizas(filas: readonly PolizaAImportar[]): Promise<ResultadoInsercion>;
   crearImportacion(datos: DatosImportacionConfirmada): Promise<ResumenImportacion>;
+  /** HU-80: historial paginado, lo más reciente primero. */
+  listar(filtros: FiltrosImportaciones): Promise<{ items: ImportacionResumen[]; total: number }>;
+  /** HU-80: solo las filas que fallaron en la confirmación; `null` si no existe. */
+  buscarErrores(id: string): Promise<ImportacionConErrores | null>;
+}
+
+export interface FiltrosImportaciones {
+  tipo?: TipoImportacion;
+  pagina: number;
+  porPagina: number;
+}
+
+export interface ImportacionConErrores {
+  nombreArchivo: string;
+  errores: ErrorImportacion[];
 }

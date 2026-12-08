@@ -9,24 +9,30 @@ export const estadoPolizaSchema = z.enum(ESTADOS_POLIZA);
 export const FORMATO_NUMERO_POLIZA = /^POL-\d{4}-\d{5}$/;
 
 const MAX_TEXTO_POLIZA = 2000;
+const MAX_BIEN_ASEGURADO = 300;
+const MAX_BENEFICIARIOS = 300;
+const MAX_DEDUCIBLE = 150;
 
 const MENSAJE_COBERTURA = 'La cobertura no puede superar los 2 000 caracteres';
 const MENSAJE_CONDICIONES = 'Las condiciones no pueden superar los 2 000 caracteres';
+const MENSAJE_BIEN_ASEGURADO = 'El bien asegurado no puede superar los 300 caracteres';
+const MENSAJE_BENEFICIARIOS = 'Los beneficiarios no pueden superar los 300 caracteres';
+const MENSAJE_DEDUCIBLE = 'El deducible no puede superar los 150 caracteres';
 
-function textoRecortado(mensajeMaximo: string) {
-  return z.string().trim().max(MAX_TEXTO_POLIZA, mensajeMaximo);
+function textoRecortado(max: number, mensajeMaximo: string) {
+  return z.string().trim().max(max, mensajeMaximo);
 }
 
 /** D17 al crear: vacío tras recortar equivale a no enviarlo. */
-function textoAlCrear(mensajeMaximo: string) {
-  return textoRecortado(mensajeMaximo)
+function textoAlCrear(max: number, mensajeMaximo: string) {
+  return textoRecortado(max, mensajeMaximo)
     .transform((texto) => texto || undefined)
     .optional();
 }
 
 /** D17 al editar: vacío tras recortar es `null`, que borra el texto guardado. */
-function textoAlEditar(mensajeMaximo: string) {
-  return textoRecortado(mensajeMaximo)
+function textoAlEditar(max: number, mensajeMaximo: string) {
+  return textoRecortado(max, mensajeMaximo)
     .transform((texto) => texto || null)
     .nullable();
 }
@@ -37,8 +43,11 @@ const camposPoliza = {
   primaTotal: montoPositivoSchema,
   fechaInicio: z.iso.date(),
   fechaFin: z.iso.date(),
-  cobertura: textoAlCrear(MENSAJE_COBERTURA),
-  condiciones: textoAlCrear(MENSAJE_CONDICIONES),
+  cobertura: textoAlCrear(MAX_TEXTO_POLIZA, MENSAJE_COBERTURA),
+  condiciones: textoAlCrear(MAX_TEXTO_POLIZA, MENSAJE_CONDICIONES),
+  bienAsegurado: textoAlCrear(MAX_BIEN_ASEGURADO, MENSAJE_BIEN_ASEGURADO),
+  beneficiarios: textoAlCrear(MAX_BENEFICIARIOS, MENSAJE_BENEFICIARIOS),
+  deducible: textoAlCrear(MAX_DEDUCIBLE, MENSAJE_DEDUCIBLE),
 };
 
 /** D11: la fila de importación de pólizas reutiliza esta validación al reemplazar sus fechas. */
@@ -65,8 +74,11 @@ export type CrearPolizaInput = z.infer<typeof crearPolizaSchema>;
 export const actualizarPolizaSchema = z
   .strictObject({
     ...camposPoliza,
-    cobertura: textoAlEditar(MENSAJE_COBERTURA),
-    condiciones: textoAlEditar(MENSAJE_CONDICIONES),
+    cobertura: textoAlEditar(MAX_TEXTO_POLIZA, MENSAJE_COBERTURA),
+    condiciones: textoAlEditar(MAX_TEXTO_POLIZA, MENSAJE_CONDICIONES),
+    bienAsegurado: textoAlEditar(MAX_BIEN_ASEGURADO, MENSAJE_BIEN_ASEGURADO),
+    beneficiarios: textoAlEditar(MAX_BENEFICIARIOS, MENSAJE_BENEFICIARIOS),
+    deducible: textoAlEditar(MAX_DEDUCIBLE, MENSAJE_DEDUCIBLE),
   })
   .partial()
   .superRefine(validarFechas)
@@ -96,6 +108,9 @@ export const polizaSchema = z.object({
   saldo: montoDecimalSchema,
   cobertura: z.string().nullable(),
   condiciones: z.string().nullable(),
+  bienAsegurado: z.string().nullable().optional(),
+  beneficiarios: z.string().nullable().optional(),
+  deducible: z.string().nullable().optional(),
   estado: estadoPolizaSchema,
   clienteNombre: z.string().optional(),
   aseguradoraNombre: z.string().optional(),
@@ -141,6 +156,7 @@ export const listarPolizasQuerySchema = paginacionQuerySchema
   .extend({
     clienteId: z.uuid().optional(),
     aseguradoraId: z.uuid().optional(),
+    ramoId: z.uuid().optional(),
     estado: estadoPolizaSchema.optional(),
     q: z.string().trim().min(1).max(120).optional(),
     orden: z.enum(ORDENES_POLIZA).default('recientes'),
@@ -162,3 +178,25 @@ export const listarPolizasQuerySchema = paginacionQuerySchema
     }
   });
 export type ListarPolizasQuery = z.infer<typeof listarPolizasQuerySchema>;
+
+export const MAX_TAMANO_ARCHIVO_BYTES = 5 * 1024 * 1024;
+
+export const TIPOS_MIME_DOCUMENTO_POLIZA = ['application/pdf', 'image/jpeg', 'image/png'] as const;
+export type TipoMimeDocumentoPoliza = (typeof TIPOS_MIME_DOCUMENTO_POLIZA)[number];
+
+export const tipoMimeDocumentoPolizaSchema = z.enum(TIPOS_MIME_DOCUMENTO_POLIZA);
+
+export const documentoPolizaSchema = z.object({
+  id: z.uuid(),
+  polizaId: z.uuid(),
+  nombreOriginal: z.string().trim().min(1).max(255),
+  tipoMime: tipoMimeDocumentoPolizaSchema,
+  tamanoBytes: z
+    .number()
+    .int()
+    .positive('El tamaño del archivo debe ser mayor que cero')
+    .max(MAX_TAMANO_ARCHIVO_BYTES, 'El archivo no puede superar los 5 MB'),
+  activo: z.boolean(),
+  creadoEn: z.iso.datetime(),
+});
+export type DocumentoPoliza = z.infer<typeof documentoPolizaSchema>;

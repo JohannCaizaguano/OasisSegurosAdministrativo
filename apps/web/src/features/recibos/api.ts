@@ -4,11 +4,12 @@ import type {
   ReciboDetalle,
   ReciboImprimible,
   ReciboResumen,
+  ReenviarCorreoReciboRespuesta,
   RegistroBitacora,
   RespuestaPaginada,
 } from '@oasis/shared';
 
-import { api } from '@/lib/api-client';
+import { api, apiBlob } from '@/lib/api-client';
 import { construirQuery } from '@/lib/utils';
 
 export interface RegistroAccionRecibo {
@@ -16,18 +17,33 @@ export interface RegistroAccionRecibo {
   creadoEn: string;
 }
 
+export interface FiltrosRecibos {
+  page: number;
+  pageSize: number;
+  estado?: EstadoRecibo;
+  /** D19: «En proceso» son dos estados en una sola consulta (`ENVIADO,PENDIENTE_ANCLAJE`). */
+  estados?: EstadoRecibo[];
+  /** HU-10 (D7): los recibos de la ficha del cliente. */
+  clienteId?: string;
+  polizaId?: string;
+  desde?: string;
+  hasta?: string;
+  q?: string;
+}
+
 export const recibosApi = {
-  listar: (filtros: {
-    page: number;
-    pageSize: number;
-    estado?: EstadoRecibo;
-    /** HU-10 (D7): los recibos de la ficha del cliente. */
-    clienteId?: string;
-  }) => api.get<RespuestaPaginada<ReciboResumen>>(`/recibos${construirQuery({ ...filtros })}`),
+  listar: ({ estados, ...filtros }: FiltrosRecibos) =>
+    api.get<RespuestaPaginada<ReciboResumen>>(
+      `/recibos${construirQuery({ ...filtros, estados: estados?.join(',') })}`,
+    ),
   obtener: (id: string) => api.get<ReciboDetalle>(`/recibos/${id}`),
   imprimible: (id: string) => api.get<ReciboImprimible>(`/recibos/${id}/imprimible`),
   /** El API responde 404 si el recibo no es del cliente de la sesión. */
   miImprimible: (id: string) => api.get<ReciboImprimible>(`/mis-recibos/${id}/imprimible`),
+  descargarPdf: (id: string) => apiBlob(`/recibos/${id}/pdf`),
+  descargarMiPdf: (id: string) => apiBlob(`/mis-recibos/${id}/pdf`),
+  reenviarCorreo: (id: string) =>
+    api.post<ReenviarCorreoReciboRespuesta>(`/recibos/${id}/reenviar-correo`),
   reintentar: (id: string) => api.post<ReciboDetalle>(`/recibos/${id}/reintentar`),
   /** HU-27 (D17): solo el ADMIN anula y solo un recibo ANCLADO. */
   anular: (id: string, datos: AnularReciboInput) =>

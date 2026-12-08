@@ -76,6 +76,8 @@ function crearDobles(
     insertarClientes: jest.fn().mockResolvedValue({ insertadas: 3, errores: [] }),
     insertarPolizas: jest.fn().mockResolvedValue({ insertadas: 1, errores: [] }),
     crearImportacion: jest.fn().mockResolvedValue(RESUMEN),
+    listar: jest.fn(),
+    buscarErrores: jest.fn(),
   };
   return {
     almacen,

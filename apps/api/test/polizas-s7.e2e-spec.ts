@@ -274,7 +274,11 @@ describe('Pólizas Sprint 7: HU-65, HU-66 y HU-67 (e2e)', () => {
     });
     expect(filaBitacora).not.toBeNull();
     expect(filaBitacora?.usuarioId).toBeNull();
-    expect(filaBitacora?.detalle).toMatchObject({ origen: 'SISTEMA', estado: 'VENCIDA' });
+    expect(filaBitacora?.detalle).toMatchObject({
+      origen: 'SISTEMA',
+      estadoAnterior: 'VIGENTE',
+      estadoNuevo: 'VENCIDA',
+    });
 
     const bitacoraHttp = await como(tokenAdmin, 'get', '/api/v1/bitacora')
       .query({ entidad: 'Poliza', accion: 'CAMBIAR_ESTADO', pageSize: 50 })

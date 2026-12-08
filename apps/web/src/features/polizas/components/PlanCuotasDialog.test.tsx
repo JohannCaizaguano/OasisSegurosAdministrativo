@@ -8,11 +8,14 @@ import { ApiError } from '@/lib/api-client';
 import { polizasApi } from '../api';
 import { PlanCuotasDialog } from './PlanCuotasDialog';
 
-vi.mock('../api', () => ({ polizasApi: { cuotas: vi.fn(), definirCuotas: vi.fn() } }));
+vi.mock('../api', () => ({
+  polizasApi: { cuotas: vi.fn(), definirCuotas: vi.fn(), reprogramarCuotas: vi.fn() },
+}));
 vi.mock('sonner', () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
 
 const cuotas = vi.mocked(polizasApi.cuotas);
 const definirCuotas = vi.mocked(polizasApi.definirCuotas);
+const reprogramarCuotas = vi.mocked(polizasApi.reprogramarCuotas);
 
 const POLIZA = {
   id: '55555555-5555-4555-8555-555555555555',
@@ -130,12 +133,97 @@ describe('PlanCuotasDialog (HU-35)', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent(/ya tiene pagos validados/);
   });
 
-  it('con pagos validados es de solo lectura y explica por qué', async () => {
-    montar({ ...POLIZA, tienePagosValidados: true });
+  it('una póliza no vigente es de solo lectura y explica por qué', async () => {
+    montar({ ...POLIZA, estado: 'CANCELADA' });
 
     expect(await screen.findByText('31/01/2026')).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Cambiar plan' })).not.toBeInTheDocument();
-    expect(screen.getByText(/ya tiene pagos validados/)).toBeInTheDocument();
+    expect(
+      screen.queryByRole('button', { name: 'Reprogramar cuotas pendientes' }),
+    ).not.toBeInTheDocument();
+    expect(screen.getByText(/no está vigente/)).toBeInTheDocument();
+  });
+
+  it('con pagos validados y todas las cuotas pagadas es de solo lectura', async () => {
+    cuotas.mockResolvedValue([{ ...CUOTA_UNICA, valorPagado: '100.00', estado: 'PAGADA' }]);
+    montar({ ...POLIZA, tienePagosValidados: true });
+
+    expect(await screen.findByText('31/01/2026')).toBeInTheDocument();
+    expect(
+      screen.queryByRole('button', { name: 'Reprogramar cuotas pendientes' }),
+    ).not.toBeInTheDocument();
+    expect(screen.getByText(/Todas las cuotas ya están pagadas/)).toBeInTheDocument();
+  });
+});
+
+describe('PlanCuotasDialog — reprogramar cuotas pendientes (HU-78)', () => {
+  const CUOTAS_CON_PAGO: Cuota[] = [
+    {
+      id: 'c1',
+      numero: 1,
+      valor: '40.00',
+      valorPagado: '40.00',
+      fechaVencimiento: '2026-01-31',
+      estado: 'PAGADA',
+      aplicaciones: [],
+    },
+    {
+      id: 'c2',
+      numero: 2,
+      valor: '30.00',
+      valorPagado: '15.00',
+      fechaVencimiento: '2026-03-31',
+      estado: 'PARCIAL',
+      aplicaciones: [],
+    },
+    {
+      id: 'c3',
+      numero: 3,
+      valor: '30.00',
+      valorPagado: '0.00',
+      fechaVencimiento: '2026-05-31',
+      estado: 'PENDIENTE',
+      aplicaciones: [],
+    },
+  ];
+
+  it('conserva cuotas pagadas en solo lectura, exige valor >= valorPagado y suma = primaTotal, y llama a reprogramarCuotas', async () => {
+    cuotas.mockResolvedValue(CUOTAS_CON_PAGO);
+    reprogramarCuotas.mockResolvedValue(CUOTAS_CON_PAGO);
+    montar({ ...POLIZA, tienePagosValidados: true });
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Reprogramar cuotas pendientes' }));
+
+    // La cuota 1 (PAGADA) es solo lectura: no tiene input editable.
+    expect(screen.queryByLabelText('Valor de la cuota 1')).not.toBeInTheDocument();
+    expect(screen.getByText('Cuota 1')).toBeInTheDocument();
+
+    // Si la cuota 2 parcial baja por debajo de lo pagado ($15,00), bloquea el guardado.
+    fireEvent.change(screen.getByLabelText('Valor de la cuota 2'), { target: { value: '10.00' } });
+    fireEvent.change(screen.getByLabelText('Valor de la cuota 3'), { target: { value: '50.00' } });
+    expect(await screen.findByText(/no puede ser menor a lo ya pagado/i)).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Guardar reprogramación' })).toBeDisabled();
+
+    // Al ajustar a valores válidos que suman la prima ($40 + $25 + $35 = $100), permite guardar.
+    fireEvent.change(screen.getByLabelText('Valor de la cuota 2'), { target: { value: '25.00' } });
+    fireEvent.change(screen.getByLabelText('Valor de la cuota 3'), { target: { value: '35.00' } });
+    fireEvent.change(screen.getByLabelText('Vencimiento de la cuota 3'), {
+      target: { value: '2026-06-30' },
+    });
+
+    expect(screen.getByRole('status')).toHaveTextContent('Cuadra');
+    const guardar = screen.getByRole('button', { name: 'Guardar reprogramación' });
+    expect(guardar).toBeEnabled();
+    fireEvent.click(guardar);
+
+    await waitFor(() =>
+      expect(reprogramarCuotas).toHaveBeenCalledWith(POLIZA.id, {
+        cuotas: [
+          { numero: 2, valor: '25.00', fechaVencimiento: '2026-03-31' },
+          { numero: 3, valor: '35.00', fechaVencimiento: '2026-06-30' },
+        ],
+      }),
+    );
   });
 });
 

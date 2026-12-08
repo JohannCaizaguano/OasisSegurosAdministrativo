@@ -4,6 +4,8 @@ export const PLANTILLAS_CORREO = [
   'contrasena-restablecida',
   'pago-validado',
   'pago-rechazado',
+  'recordatorio-cuota',
+  'aviso-personal',
 ] as const;
 export type PlantillaCorreo = (typeof PLANTILLAS_CORREO)[number];
 
@@ -35,6 +37,20 @@ export interface DatosPlantillas {
     monto: string;
     fechaPago: string;
     motivo: string;
+  };
+  'recordatorio-cuota': {
+    nombre: string;
+    numeroPoliza: string;
+    numeroCuota: number;
+    montoPendiente: string;
+    fechaVencimiento: string;
+    enlacePortal: string;
+  };
+  'aviso-personal': {
+    asunto: string;
+    titulo: string;
+    mensaje: string;
+    enlace?: string;
   };
 }
 

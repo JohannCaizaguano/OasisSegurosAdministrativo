@@ -27,6 +27,9 @@ describe('anonimización del titular (D13)', () => {
       identificacion: 'ANON-9f8e7d6c',
       email: correoAnonimizado(CLIENTE),
       telefono: null,
+      direccion: null,
+      contactoAlterno: null,
+      representanteLegal: null,
       busqueda: null,
       activo: false,
     });

@@ -1,4 +1,4 @@
-import type { FilaCartera, VistaCartera } from '@oasis/shared';
+import type { FilaCartera, OrdenCartera, VistaCartera } from '@oasis/shared';
 import { aCentavos, aMonto, fechaEnGuayaquil } from '@oasis/shared';
 
 import type { ClockPort } from '../../../../shared-kernel/clock.port';
@@ -7,6 +7,7 @@ import type { PolizasRepositoryPort } from '../ports/polizas.repository.port';
 
 export interface ConsultaCartera {
   vista: VistaCartera;
+  orden?: OrdenCartera;
   clienteId?: string;
   aseguradoraId?: string;
   desde?: string;
@@ -32,6 +33,7 @@ export class ListarCarteraUseCase {
     const { items, total } = await this.polizas.listarCartera({
       vencimientoDesde: mayor(rango.desde, consulta.desde),
       vencimientoHasta: menor(rango.hasta, consulta.hasta),
+      orden: consulta.orden,
       clienteId: consulta.clienteId,
       aseguradoraId: consulta.aseguradoraId,
       pagina: consulta.pagina,

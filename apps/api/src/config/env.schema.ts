@@ -64,6 +64,7 @@ export const envSchema = z.object({
   EXPLORER_BASE_URL: z.url('EXPLORER_BASE_URL inválida').default('https://amoy.polygonscan.com'),
 
   DOMAIN: z.string().min(1).default('localhost'),
+  ARCHIVOS_DIR: z.string().min(1).default('./storage/archivos'),
 
   /**
    * Límites del rate limiter por IP/min. Configurables porque los valores por

@@ -28,9 +28,11 @@ export class CrearUsuarioUseCase {
     }
     const contrasenaTemporal = this.generador.generar();
     const passwordHash = await this.hasher.hashear(contrasenaTemporal);
+    const cargo = datos.cargo?.trim() ? datos.cargo.trim() : null;
     const usuario = await this.usuarios.crear({
       email,
       nombre: datos.nombre,
+      cargo,
       rol: datos.rol,
       passwordHash,
       // D2: la contraseña es temporal, así que el primer ingreso obliga a cambiarla.

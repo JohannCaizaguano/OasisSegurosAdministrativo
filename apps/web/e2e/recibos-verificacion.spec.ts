@@ -71,6 +71,8 @@ test('el operador ve «En proceso» pasar a «Verificable» sin recargar, y abre
   page,
   request,
 }) => {
+  // Concurrencia 1 en la cola y el otro worker ocupado: el anclaje compite con el resto.
+  test.slow();
   await page.setExtraHTTPHeaders({ 'X-Forwarded-For': '10.24.0.1' });
   const cabeceras = await cabecerasDeSesion(request, '10.24.1.1', OPERADOR);
   const clienteId = await clienteDelSeed(request, '10.24.1.2');
@@ -107,7 +109,7 @@ test('el operador ve «En proceso» pasar a «Verificable» sin recargar, y abre
   const estado = page.getByTestId('estado-recibo');
   await expect(estado).toHaveText('En proceso');
 
-  await expect(estado).toHaveAttribute('data-estado', 'ANCLADO', { timeout: 25_000 });
+  await expect(estado).toHaveAttribute('data-estado', 'ANCLADO', { timeout: 90_000 });
   await expect(estado).toHaveText('Verificable');
   expect(
     await page.evaluate(() => (window as Window & { sinRecargar?: boolean }).sinRecargar),
@@ -157,6 +159,8 @@ test('el CLIENTE abre el QR sin sesión, inicia sesión y ve «Auténtico»; un 
   page,
   request,
 }) => {
+  // Dos anclajes por API con la cola en concurrencia 1: la prueba necesita el margen completo.
+  test.slow();
   await page.setExtraHTTPHeaders({ 'X-Forwarded-For': '10.28.0.1' });
   const cabeceras = await cabecerasDeSesion(request, '10.28.1.1', OPERADOR);
   const clienteId = await clienteDelSeed(request, '10.28.1.2');

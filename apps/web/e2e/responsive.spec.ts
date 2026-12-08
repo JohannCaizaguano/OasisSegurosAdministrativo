@@ -91,6 +91,33 @@ for (const rol of Object.keys(CUENTAS) as Rol[]) {
   });
 }
 
+test('la barra inferior del portal muestra cinco pestañas sin desbordar a 360 y 390 px (HU-83)', async ({
+  page,
+}) => {
+  await page.setExtraHTTPHeaders({ 'X-Forwarded-For': '10.5.0.43' });
+  await page.setViewportSize({ width: 360, height: 740 });
+  await iniciarSesion(page, 'cliente@oasis.com', 'Cliente.Oasis1');
+
+  // La pestaña «Pagos» se sumó a las cuatro del portal: cinco destinos, sin desborde.
+  for (const ancho of [360, 390]) {
+    await page.setViewportSize({ width: ancho, height: 740 });
+    await page.goto('/portal');
+    await esperarCarga(page);
+
+    const barra = page.getByRole('navigation', { name: 'Secciones del portal' });
+    await expect(barra.getByRole('link')).toHaveCount(5);
+    for (const nombre of ['Inicio', 'Pólizas', 'Pagos', 'Recibos', 'Cuenta']) {
+      await expect(barra.getByRole('link', { name: nombre })).toBeVisible();
+    }
+    await expect
+      .poll(() => page.evaluate(() => document.documentElement.scrollWidth), {
+        message: `desborde horizontal en la barra del portal a ${ancho} px`,
+        timeout: 15_000,
+      })
+      .toBeLessThanOrEqual(ancho);
+  }
+});
+
 test('sin desborde a 360 px con los diálogos abiertos (HU-08 a HU-12)', async ({ page }) => {
   await page.setExtraHTTPHeaders({ 'X-Forwarded-For': '10.5.0.41' });
   await iniciarSesion(page, 'operador@oasis.com', 'Operador.Oasis1');

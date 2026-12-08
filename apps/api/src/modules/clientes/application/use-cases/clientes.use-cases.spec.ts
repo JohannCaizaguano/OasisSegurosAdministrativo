@@ -5,9 +5,13 @@ import { Cliente } from '../../domain/cliente';
 import type { ClientesRepositoryPort } from '../ports/clientes.repository.port';
 import {
   ActualizarClienteUseCase,
+  ActualizarMiContactoClienteUseCase,
   CrearClienteUseCase,
+  CrearNotaClienteUseCase,
   CambiarActivoClienteUseCase,
+  ListarNotasClienteUseCase,
   ObtenerClienteUseCase,
+  ObtenerMiPerfilClienteUseCase,
 } from './clientes.use-cases';
 
 const CLIENTE_ID = '33333333-3333-3333-3333-333333333333';
@@ -41,6 +45,8 @@ function crearDobles(
     buscarPorId: jest.fn().mockResolvedValue(cliente),
     actualizar: jest.fn().mockResolvedValue(cliente),
     existeIdentificacion: jest.fn().mockResolvedValue(false),
+    listarNotas: jest.fn().mockResolvedValue([]),
+    crearNota: jest.fn(),
   };
   const usuarios = {
     cambiarActivoDeCliente: jest.fn().mockResolvedValue(usuarioId),
@@ -303,5 +309,115 @@ describe('CambiarActivoClienteUseCase', () => {
     await cambiarActivo(deps).ejecutar(CLIENTE_ID, false);
 
     expect(deps.sesiones.cerrarTodas).not.toHaveBeenCalled();
+  });
+});
+
+describe('Notas del cliente (HU-82)', () => {
+  it('lista las notas del cliente cuando existe', async () => {
+    const deps = crearDobles();
+    const nota = {
+      id: '55555555-5555-5555-5555-555555555555',
+      clienteId: CLIENTE_ID,
+      autorId: USUARIO_ID,
+      autorNombre: 'Operador Oasis',
+      contenido: 'Prefiere contacto por la tarde',
+      creadoEn: '2026-12-07T10:00:00.000Z',
+    };
+    jest.mocked(deps.clientes.listarNotas).mockResolvedValue([nota]);
+
+    const resultado = await new ListarNotasClienteUseCase(deps.clientes).ejecutar(CLIENTE_ID);
+
+    expect(deps.clientes.listarNotas).toHaveBeenCalledWith(CLIENTE_ID);
+    expect(resultado).toEqual([nota]);
+  });
+
+  it('lanza 404 al listar notas de un cliente inexistente', async () => {
+    const deps = crearDobles(null);
+
+    await expect(
+      new ListarNotasClienteUseCase(deps.clientes).ejecutar(CLIENTE_ID),
+    ).rejects.toMatchObject({ codigo: 'NO_ENCONTRADO' });
+  });
+
+  it('crea una nota asociada al cliente y al autor', async () => {
+    const deps = crearDobles();
+    const nota = {
+      id: '55555555-5555-5555-5555-555555555555',
+      clienteId: CLIENTE_ID,
+      autorId: USUARIO_ID,
+      autorNombre: 'Operador Oasis',
+      contenido: 'Llamar el lunes',
+      creadoEn: '2026-12-07T10:00:00.000Z',
+    };
+    jest.mocked(deps.clientes.crearNota).mockResolvedValue(nota);
+
+    const resultado = await new CrearNotaClienteUseCase(deps.clientes).ejecutar(
+      CLIENTE_ID,
+      USUARIO_ID,
+      { contenido: 'Llamar el lunes' },
+    );
+
+    expect(deps.clientes.crearNota).toHaveBeenCalledWith({
+      clienteId: CLIENTE_ID,
+      creadoPorId: USUARIO_ID,
+      contenido: 'Llamar el lunes',
+    });
+    expect(resultado).toEqual(nota);
+  });
+
+  it('lanza 404 al crear nota para un cliente inexistente', async () => {
+    const deps = crearDobles(null);
+
+    await expect(
+      new CrearNotaClienteUseCase(deps.clientes).ejecutar(CLIENTE_ID, USUARIO_ID, {
+        contenido: 'Nota',
+      }),
+    ).rejects.toMatchObject({ codigo: 'NO_ENCONTRADO' });
+    expect(deps.clientes.crearNota).not.toHaveBeenCalled();
+  });
+});
+
+describe('Perfil de contacto del cliente en el portal (HU-47)', () => {
+  it('actualiza solo email, telefono y direccion del propio cliente (RN-07)', async () => {
+    const deps = crearDobles();
+    const caso = new ActualizarMiContactoClienteUseCase(deps.clientes);
+
+    await caso.ejecutar(CLIENTE_ID, {
+      email: 'nuevo@example.com',
+      telefono: '0998887766',
+      direccion: 'Av. Amazonas 123',
+    });
+
+    expect(deps.clientes.actualizar).toHaveBeenCalledWith(CLIENTE_ID, {
+      email: 'nuevo@example.com',
+      telefono: '0998887766',
+      direccion: 'Av. Amazonas 123',
+    });
+  });
+
+  it('lanza 404 si el usuario no tiene clienteId asociado', async () => {
+    const deps = crearDobles();
+    const caso = new ActualizarMiContactoClienteUseCase(deps.clientes);
+
+    await expect(
+      caso.ejecutar(null, {
+        email: 'nuevo@example.com',
+        telefono: '0998887766',
+      }),
+    ).rejects.toMatchObject({ codigo: 'NO_ENCONTRADO' });
+    expect(deps.clientes.actualizar).not.toHaveBeenCalled();
+  });
+
+  it('obtiene el perfil del propio cliente o lanza 404 si no existe', async () => {
+    const deps = crearDobles();
+    const caso = new ObtenerMiPerfilClienteUseCase(deps.clientes);
+
+    const cliente = await caso.ejecutar(CLIENTE_ID);
+    expect(cliente.id).toBe(CLIENTE_ID);
+
+    const depsSinCliente = crearDobles(null);
+    await expect(
+      new ObtenerMiPerfilClienteUseCase(depsSinCliente.clientes).ejecutar(CLIENTE_ID),
+    ).rejects.toMatchObject({ codigo: 'NO_ENCONTRADO' });
   });
 });

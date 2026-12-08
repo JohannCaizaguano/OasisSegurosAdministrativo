@@ -4,12 +4,14 @@ import type {
   ClienteDetalle,
   CrearClienteInput,
   CrearCuentaClienteInput,
+  CrearNotaClienteInput,
   CuentaClienteRespuesta,
   FiltroEstadoCliente,
+  NotaCliente,
   RespuestaPaginada,
 } from '@oasis/shared';
 
-import { api } from '@/lib/api-client';
+import { api, apiBlob } from '@/lib/api-client';
 import { construirQuery } from '@/lib/utils';
 
 export interface FiltrosClientes {
@@ -35,4 +37,9 @@ export const clientesApi = {
   // HU-05 (D1): la contraseña temporal vuelve una sola vez en la respuesta.
   crearCuenta: (id: string, datos: CrearCuentaClienteInput) =>
     api.post<CuentaClienteRespuesta>(`/clientes/${id}/cuenta`, datos),
+  listarNotas: (id: string) => api.get<NotaCliente[]>(`/clientes/${id}/notas`),
+  crearNota: (id: string, datos: CrearNotaClienteInput) =>
+    api.post<NotaCliente>(`/clientes/${id}/notas`, datos),
+  exportarCsv: (filtros: Omit<FiltrosClientes, 'page' | 'pageSize'> = {}) =>
+    apiBlob(`/clientes/exportar${construirQuery({ ...filtros })}`),
 };

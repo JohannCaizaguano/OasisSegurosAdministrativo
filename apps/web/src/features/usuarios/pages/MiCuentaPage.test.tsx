@@ -16,6 +16,10 @@ vi.mock('@/features/auth/api', () => ({
     me: vi.fn(),
     refrescar: vi.fn(),
     cambiarContrasena: vi.fn(),
+    actualizarMiPerfil: vi.fn(),
+    sesiones: vi.fn(),
+    cerrarSesionActiva: vi.fn(),
+    cerrarOtrasSesiones: vi.fn(),
   },
 }));
 
@@ -25,7 +29,7 @@ vi.mock('sonner', () => ({
 
 const cambiarContrasena = vi.mocked(authApi.cambiarContrasena);
 
-function montar() {
+function montar(cargo?: string | null) {
   useAuthStore.setState({
     accessToken: 'token',
     autenticado: true,
@@ -34,6 +38,7 @@ function montar() {
       email: 'operador@oasis.com',
       rol: 'OPERADOR',
       nombre: 'Ana Operadora',
+      cargo: cargo ?? null,
       clienteId: null,
     },
   });
@@ -58,6 +63,7 @@ function llenar(actual: string, nueva: string, confirmacion: string) {
 
 beforeEach(() => {
   vi.clearAllMocks();
+  vi.mocked(authApi.sesiones).mockResolvedValue([]);
 });
 
 afterEach(() => {
@@ -224,5 +230,55 @@ describe('MiCuentaPage · cambio de contraseña', () => {
       }),
     );
     await waitFor(() => expect(screen.getByLabelText('Nueva contraseña')).toHaveValue(''));
+  });
+});
+
+describe('MiCuentaPage · cargo, edición de perfil y sesiones (HU-55, HU-63, HU-64)', () => {
+  it('muestra el cargo en Datos de la cuenta solo cuando existe', () => {
+    montar('Ejecutiva Senior');
+    const datos = screen.getByTestId('datos-cuenta');
+    expect(within(datos).getByText('Cargo')).toBeInTheDocument();
+    expect(within(datos).getByText('Ejecutiva Senior')).toBeInTheDocument();
+    cleanup();
+
+    montar(null);
+    const datosSinCargo = screen.getByTestId('datos-cuenta');
+    expect(within(datosSinCargo).queryByText('Cargo')).not.toBeInTheDocument();
+  });
+
+  it('permite editar nombre y cargo propios contra PATCH /auth/mi-perfil y actualiza la sesión', async () => {
+    vi.mocked(authApi.actualizarMiPerfil).mockResolvedValue({
+      id: '11111111-1111-1111-1111-111111111111',
+      email: 'operador@oasis.com',
+      rol: 'OPERADOR',
+      nombre: 'Ana María Operadora',
+      cargo: 'Jefa de Operaciones',
+      clienteId: null,
+    });
+    montar('Asesora');
+
+    fireEvent.change(screen.getByLabelText('Nombre'), {
+      target: { value: 'Ana María Operadora' },
+    });
+    fireEvent.change(screen.getByLabelText('Cargo'), {
+      target: { value: 'Jefa de Operaciones' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Guardar datos' }));
+
+    await waitFor(() =>
+      expect(authApi.actualizarMiPerfil).toHaveBeenCalledWith({
+        nombre: 'Ana María Operadora',
+        cargo: 'Jefa de Operaciones',
+      }),
+    );
+    await waitFor(() =>
+      expect(useAuthStore.getState().usuario?.nombre).toBe('Ana María Operadora'),
+    );
+    expect(useAuthStore.getState().usuario?.cargo).toBe('Jefa de Operaciones');
+  });
+
+  it('integra la tarjeta de sesiones activas', async () => {
+    montar();
+    expect(await screen.findByRole('heading', { name: 'Sesiones activas' })).toBeInTheDocument();
   });
 });

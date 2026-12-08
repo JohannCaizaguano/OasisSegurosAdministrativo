@@ -4,6 +4,7 @@ export interface PropsAseguradora {
   id: string;
   nombre: string;
   ruc: string;
+  activo?: boolean;
   createdAt: string;
   updatedAt: string;
 }
@@ -23,6 +24,10 @@ export class Aseguradora extends Entity<PropsAseguradora> {
 
   get ruc(): string {
     return this.props.ruc;
+  }
+
+  get activo(): boolean {
+    return this.props.activo ?? true;
   }
 
   get createdAt(): string {

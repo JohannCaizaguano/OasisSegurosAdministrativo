@@ -59,6 +59,8 @@ describe('MisPagosController (HU-25, D7)', () => {
     const respuesta = await new MisPagosController(
       listar,
       {} as unknown as ObtenerPagoDeClienteUseCase,
+      {} as unknown as never,
+      {} as unknown as never,
     ).listar(USUARIO, {
       page: 1,
       pageSize: 20,
@@ -86,6 +88,8 @@ describe('MisPagosController: detalle del portal (D19)', () => {
       controller: new MisPagosController(
         {} as unknown as ListarPagosDeClienteUseCase,
         obtener as unknown as ObtenerPagoDeClienteUseCase,
+        {} as unknown as never,
+        {} as unknown as never,
       ),
       obtener,
     };

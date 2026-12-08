@@ -21,6 +21,8 @@ function crearAlmacen(vive: boolean): AlmacenSesionesPort {
     cerrar: jest.fn(),
     cerrarDemas: jest.fn(),
     cerrarTodas: jest.fn(),
+    listar: jest.fn(),
+    existe: jest.fn(),
   };
 }
 

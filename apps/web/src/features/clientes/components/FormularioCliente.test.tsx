@@ -232,3 +232,72 @@ describe('FormularioCliente — validación en vivo', () => {
     expect(correo).not.toHaveAttribute('aria-invalid');
   });
 });
+
+describe('FormularioCliente — dirección, contacto alterno y representante legal (HU-54 y HU-82)', () => {
+  it('envía dirección y contacto alterno opcionales al crear persona natural', async () => {
+    crear.mockResolvedValue({
+      ...CLIENTE,
+      direccion: 'Av. Shyris N34-120',
+      contactoAlterno: 'Carlos Pérez 0991112222',
+    });
+    montar();
+    llenarPersona('1710034065');
+    fireEvent.change(screen.getByLabelText('Dirección'), {
+      target: { value: 'Av. Shyris N34-120' },
+    });
+    fireEvent.change(screen.getByLabelText('Contacto alterno'), {
+      target: { value: 'Carlos Pérez 0991112222' },
+    });
+    fireEvent.click(screen.getByTestId('boton-guardar-cliente'));
+
+    await waitFor(() =>
+      expect(crear).toHaveBeenCalledWith(
+        expect.objectContaining({
+          direccion: 'Av. Shyris N34-120',
+          contactoAlterno: 'Carlos Pérez 0991112222',
+        }),
+      ),
+    );
+  });
+
+  it('muestra representante legal para RUC y lo envía al guardar', async () => {
+    crear.mockResolvedValue({
+      ...CLIENTE,
+      tipoIdentificacion: 'RUC',
+      identificacion: '1790016919001',
+      razonSocial: 'Importadora Andes S.A.',
+      representanteLegal: 'María López',
+    });
+    montar();
+
+    const tipo = screen.getByLabelText('Tipo de identificación');
+    fireEvent.pointerDown(tipo, { button: 0, ctrlKey: false });
+    fireEvent.click(tipo);
+    fireEvent.click(await screen.findByRole('option', { name: 'RUC' }));
+
+    expect(screen.getByLabelText('Representante legal')).toBeInTheDocument();
+    fireEvent.change(screen.getByLabelText('Identificación'), {
+      target: { value: '1790016919001' },
+    });
+    fireEvent.change(screen.getByLabelText('Razón social'), {
+      target: { value: 'Importadora Andes S.A.' },
+    });
+    fireEvent.change(screen.getByLabelText('Representante legal'), {
+      target: { value: 'María López' },
+    });
+    fireEvent.change(screen.getByLabelText('Correo electrónico'), {
+      target: { value: 'contacto@andes.ec' },
+    });
+    fireEvent.click(screen.getByTestId('boton-guardar-cliente'));
+
+    await waitFor(() =>
+      expect(crear).toHaveBeenCalledWith(
+        expect.objectContaining({
+          tipoIdentificacion: 'RUC',
+          razonSocial: 'Importadora Andes S.A.',
+          representanteLegal: 'María López',
+        }),
+      ),
+    );
+  });
+});

@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { ESTADOS_SOLICITUD_TITULAR, TIPOS_SOLICITUD_TITULAR } from '../constants/estados';
+import { paginacionQuerySchema, respuestaPaginadaSchema, vacioComoAusente } from './common.schema';
 
 export const tipoSolicitudTitularSchema = z.enum(TIPOS_SOLICITUD_TITULAR);
 export const estadoSolicitudTitularSchema = z.enum(ESTADOS_SOLICITUD_TITULAR);
@@ -32,8 +33,32 @@ export const solicitudTitularSchema = z.object({
   estado: estadoSolicitudTitularSchema,
   resueltaEn: z.iso.datetime().nullable(),
   resueltaPorId: z.uuid().nullable(),
+  /** Lo que escribió el cliente al pedirla; `nota` es la respuesta del personal. */
+  detalleCliente: z.string().nullable(),
   nota: z.string().nullable(),
   /** D12: faltan dos días o menos para el vencimiento y la solicitud sigue PENDIENTE. */
   porVencer: z.boolean(),
 });
 export type SolicitudTitular = z.infer<typeof solicitudTitularSchema>;
+
+export const listarSolicitudesTitularQuerySchema = paginacionQuerySchema.extend({
+  tipo: tipoSolicitudTitularSchema.optional(),
+  estado: estadoSolicitudTitularSchema.optional(),
+  q: z.preprocess(vacioComoAusente, z.string().trim().min(1).max(120).optional()),
+});
+export type ListarSolicitudesTitularQuery = z.infer<typeof listarSolicitudesTitularQuerySchema>;
+
+export const crearMiSolicitudClienteSchema = z.object({
+  tipo: tipoSolicitudTitularSchema,
+  detalle: z.preprocess(
+    vacioComoAusente,
+    z.string().trim().max(500, 'El detalle no puede superar los 500 caracteres').optional(),
+  ),
+});
+export type CrearMiSolicitudClienteInput = z.infer<typeof crearMiSolicitudClienteSchema>;
+
+export const listarSolicitudesTitularRespuestaSchema =
+  respuestaPaginadaSchema(solicitudTitularSchema);
+export type ListarSolicitudesTitularRespuesta = z.infer<
+  typeof listarSolicitudesTitularRespuestaSchema
+>;

@@ -1,4 +1,5 @@
 import type { EstadoPago, EstadoPoliza, MetodoPago, TipoIdentificacion } from '@oasis/shared';
+import type { EstadoSolicitudTitular, TipoSolicitudTitular } from '@oasis/shared';
 
 import type {
   DatosAnonimizadosCliente,
@@ -84,10 +85,20 @@ export interface ExportacionTitular {
   }[];
 }
 
+/** HU-81 y HU-84: filtros del listado; `clienteId` lo fija el portal (RN-07). */
+export interface FiltrosSolicitudes {
+  clienteId?: string;
+  tipo?: TipoSolicitudTitular;
+  estado?: EstadoSolicitudTitular;
+  q?: string;
+  pagina: number;
+  porPagina: number;
+}
+
 export interface SolicitudesTitularRepositoryPort {
   crear(solicitud: SolicitudTitular): Promise<SolicitudTitular>;
   /** D12: ordenadas por vencimiento, lo más urgente primero. */
-  listar(): Promise<SolicitudTitular[]>;
+  listar(filtros: FiltrosSolicitudes): Promise<{ items: SolicitudTitular[]; total: number }>;
   buscarPorId(id: string): Promise<SolicitudTitular | null>;
   buscarCliente(clienteId: string): Promise<ClienteDeSolicitud | null>;
   /** D12: marca RESUELTA con nota, autor y fecha; falla si ya no está PENDIENTE. */

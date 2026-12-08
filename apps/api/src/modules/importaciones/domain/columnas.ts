@@ -64,6 +64,13 @@ export const COLUMNAS_CLIENTES: readonly ColumnaImportacion[] = [
     obligatoria: false,
     alias: ['celular', 'teléfono'],
   },
+  {
+    campo: 'direccion',
+    encabezado: 'direccion',
+    ejemplo: 'Av. Amazonas N36-55',
+    obligatoria: false,
+    alias: ['dirección', 'domicilio'],
+  },
 ];
 
 /** D11/HU-65: plantilla de pólizas, en el orden de la hoja (el número se autogenera). */

@@ -1,12 +1,24 @@
 import type { Aseguradora } from '@oasis/shared';
-import { MoreHorizontal, Pencil, Plus } from 'lucide-react';
+import { MoreHorizontal, Pencil, Plus, Power, RotateCcw } from 'lucide-react';
 import { useDeferredValue, useState } from 'react';
+import { Link } from 'react-router-dom';
 
 import { CampoBusqueda } from '@/components/CampoBusqueda';
 import { AvisoError, AvisoVacio, EsqueletoTabla } from '@/components/DataState';
+import { EstadoInsignia } from '@/components/EstadoInsignia';
 import { ListaDatos, type ColumnaLista, type FilaLista } from '@/components/ListaDatos';
 import { Paginacion } from '@/components/Paginacion';
 import { Encabezado } from '@/components/layout/Encabezado';
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from '@/components/ui/alert-dialog';
 import { Button } from '@/components/ui/button';
 import {
   Dialog,
@@ -27,7 +39,7 @@ import { useAuthStore } from '@/lib/auth-store';
 import { formatearMoneda, formatearSoloFecha } from '@/lib/format';
 
 import { FormularioAseguradora } from '../components/FormularioAseguradora';
-import { useAseguradoras } from '../hooks';
+import { useAseguradoras, useDesactivarAseguradora, useReactivarAseguradora } from '../hooks';
 
 /** Monograma de la aseguradora: iniciales de las palabras con peso, sin «del» ni «S.A.». */
 function monograma(nombre: string): string {
@@ -56,13 +68,20 @@ interface Segmento {
 
 export function AseguradorasPage({ incrustada = false }: { incrustada?: boolean }) {
   const [q, setQ] = useState('');
+  const [incluirInactivas, setIncluirInactivas] = useState(false);
   const [pagina, setPagina] = useState(1);
   const [formularioAbierto, setFormularioAbierto] = useState(false);
   const [enEdicion, setEnEdicion] = useState<Aseguradora | null>(null);
+  const [confirmacion, setConfirmacion] = useState<{
+    aseguradora: Aseguradora;
+    accion: 'desactivar' | 'reactivar';
+  } | null>(null);
 
   // Diferir el término evita una consulta por pulsación sin agregar un debounce.
   const qDiferida = useDeferredValue(q);
-  const consulta = useAseguradoras(qDiferida, pagina);
+  const consulta = useAseguradoras(qDiferida, pagina, incluirInactivas);
+  const desactivar = useDesactivarAseguradora();
+  const reactivar = useReactivarAseguradora();
   // Las pólizas y la prima por aseguradora ya llegan en los indicadores del inicio (misma caché).
   const indicadores = useIndicadores();
   const actor = useAuthStore((estado) => estado.usuario);
@@ -98,7 +117,20 @@ export function AseguradorasPage({ incrustada = false }: { incrustada?: boolean 
       id: aseguradora.id,
       identidad: {
         avatar: { texto: monograma(aseguradora.nombre), forma: 'cuadrado' },
-        titulo: aseguradora.nombre,
+        titulo: (
+          <span className="inline-flex flex-wrap items-center gap-2">
+            <Link
+              viewTransition
+              to={`/aseguradoras/${aseguradora.id}`}
+              className="text-link underline underline-offset-3 transition-[text-decoration-thickness] hover:decoration-2"
+            >
+              {aseguradora.nombre}
+            </Link>
+            {aseguradora.activo === false ? (
+              <EstadoInsignia dominio="cliente" estado="DESACTIVADO" />
+            ) : null}
+          </span>
+        ),
         tituloTexto: aseguradora.nombre,
         apoyo: (
           <>
@@ -143,6 +175,21 @@ export function AseguradorasPage({ incrustada = false }: { incrustada?: boolean 
                 <Pencil aria-hidden="true" />
                 Editar
               </DropdownMenuItem>
+              {aseguradora.activo === false ? (
+                <DropdownMenuItem
+                  onSelect={() => setConfirmacion({ aseguradora, accion: 'reactivar' })}
+                >
+                  <RotateCcw aria-hidden="true" />
+                  Reactivar
+                </DropdownMenuItem>
+              ) : (
+                <DropdownMenuItem
+                  onSelect={() => setConfirmacion({ aseguradora, accion: 'desactivar' })}
+                >
+                  <Power aria-hidden="true" />
+                  Desactivar
+                </DropdownMenuItem>
+              )}
             </DropdownMenuContent>
           </DropdownMenu>
         ) : null,
@@ -184,6 +231,18 @@ export function AseguradorasPage({ incrustada = false }: { incrustada?: boolean 
               }}
             />
           </div>
+          <label className="inline-flex min-h-control cursor-pointer items-center gap-2 text-label font-medium">
+            <input
+              type="checkbox"
+              checked={incluirInactivas}
+              onChange={(evento) => {
+                setIncluirInactivas(evento.target.checked);
+                setPagina(1);
+              }}
+              className="size-4 shrink-0 accent-foreground"
+            />
+            Incluir inactivas
+          </label>
           {incrustada ? botonNueva : null}
         </div>
       </div>
@@ -251,6 +310,46 @@ export function AseguradorasPage({ incrustada = false }: { incrustada?: boolean 
           />
         </DialogContent>
       </Dialog>
+
+      <AlertDialog
+        open={confirmacion !== null}
+        onOpenChange={(abierto) => !abierto && setConfirmacion(null)}
+      >
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>
+              {confirmacion?.accion === 'desactivar'
+                ? `Desactivar ${confirmacion.aseguradora.nombre}`
+                : `Reactivar ${confirmacion?.aseguradora.nombre ?? ''}`}
+            </AlertDialogTitle>
+            <AlertDialogDescription>
+              {confirmacion?.accion === 'desactivar'
+                ? 'Las pólizas existentes se conservan intactas; la aseguradora dejará de aparecer al registrar nuevas pólizas.'
+                : 'La aseguradora volverá a estar disponible para nuevas pólizas.'}
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Cancelar</AlertDialogCancel>
+            <AlertDialogAction
+              disabled={desactivar.isPending || reactivar.isPending}
+              onClick={() => {
+                if (!confirmacion) return;
+                if (confirmacion.accion === 'desactivar') {
+                  desactivar.mutate(confirmacion.aseguradora.id, {
+                    onSettled: () => setConfirmacion(null),
+                  });
+                } else {
+                  reactivar.mutate(confirmacion.aseguradora.id, {
+                    onSettled: () => setConfirmacion(null),
+                  });
+                }
+              }}
+            >
+              {confirmacion?.accion === 'desactivar' ? 'Desactivar' : 'Reactivar'}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </div>
   );
 }

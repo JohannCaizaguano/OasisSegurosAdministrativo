@@ -1,6 +1,13 @@
-import type { CuentaClienteItem, EstadoCuenta } from '@oasis/shared';
-import { KeyRound, MoreHorizontal, Search, UserCheck, UserX } from 'lucide-react';
+import {
+  corregirCorreoSchema,
+  type CorregirCorreoInput,
+  type CuentaClienteItem,
+  type EstadoCuenta,
+} from '@oasis/shared';
+import { zodResolver } from '@hookform/resolvers/zod';
+import { KeyRound, Mail, MoreHorizontal, Search, UserCheck, UserX } from 'lucide-react';
 import { useState } from 'react';
+import { useForm } from 'react-hook-form';
 import { Link } from 'react-router-dom';
 import { toast } from 'sonner';
 
@@ -22,6 +29,14 @@ import {
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from '@/components/ui/dialog';
+import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
@@ -41,6 +56,7 @@ import { ApiError } from '@/lib/api-client';
 import { formatearSoloFecha } from '@/lib/format';
 
 import {
+  useCorregirCorreoCliente,
   useCuentasCliente,
   useDesactivarCuentaCliente,
   useReactivarCuentaCliente,
@@ -89,6 +105,105 @@ function estadoDe(cuenta: CuentaClienteItem): EstadoCuenta {
   return cuenta.debeCambiarContrasena ? 'PENDIENTE_PRIMER_INGRESO' : 'ACTIVA';
 }
 
+function DialogoCorregirCorreoCliente({
+  cuenta,
+  alCerrar,
+}: {
+  cuenta: CuentaClienteItem | null;
+  alCerrar: () => void;
+}) {
+  const corregir = useCorregirCorreoCliente();
+  const formulario = useForm<CorregirCorreoInput>({
+    resolver: zodResolver(corregirCorreoSchema),
+    values: { email: cuenta?.email ?? '' },
+  });
+  const errores = formulario.formState.errors;
+
+  return (
+    <Dialog
+      open={cuenta !== null}
+      onOpenChange={(abierto) => {
+        if (!abierto && !corregir.isPending) {
+          formulario.clearErrors();
+          alCerrar();
+        }
+      }}
+    >
+      <DialogContent>
+        <DialogHeader>
+          <DialogTitle>Corregir correo de cuenta</DialogTitle>
+          <DialogDescription>
+            {cuenta
+              ? `Cambiar el correo de acceso de ${cuenta.nombre} cerrará todas sus sesiones en el portal.`
+              : ''}
+          </DialogDescription>
+        </DialogHeader>
+        <form
+          className="grid gap-4"
+          noValidate
+          onSubmit={formulario.handleSubmit((datos) => {
+            if (!cuenta) {
+              return;
+            }
+            corregir.mutate(
+              { id: cuenta.id, datos },
+              {
+                onSuccess: () => alCerrar(),
+                onError: (error) => {
+                  const detalle =
+                    error instanceof ApiError
+                      ? (error.details as { campo?: string } | undefined)
+                      : undefined;
+                  if (detalle?.campo === 'email') {
+                    formulario.setError('email', {
+                      message: error instanceof Error ? error.message : 'Correo inválido',
+                    });
+                    return;
+                  }
+                  toast.error(
+                    error instanceof ApiError
+                      ? error.message
+                      : 'No fue posible actualizar el correo',
+                  );
+                },
+              },
+            );
+          })}
+        >
+          <div className="grid gap-2">
+            <Label htmlFor="corregir-correo-cliente">Nuevo correo electrónico</Label>
+            <Input
+              id="corregir-correo-cliente"
+              type="email"
+              autoComplete="off"
+              aria-invalid={errores.email ? true : undefined}
+              aria-describedby={errores.email ? 'corregir-correo-cliente-error' : undefined}
+              {...formulario.register('email')}
+            />
+            {errores.email && (
+              <p
+                id="corregir-correo-cliente-error"
+                role="alert"
+                className="text-caption font-medium text-destructive"
+              >
+                {errores.email.message}
+              </p>
+            )}
+          </div>
+          <DialogFooter>
+            <Button type="button" variant="quiet" disabled={corregir.isPending} onClick={alCerrar}>
+              Cancelar
+            </Button>
+            <Button type="submit" disabled={corregir.isPending}>
+              {corregir.isPending ? 'Guardando…' : 'Guardar correo'}
+            </Button>
+          </DialogFooter>
+        </form>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
 /**
  * HU-60: gestión de cuentas CLIENTE del portal (solo ADMIN).
  * No muestra «Último ingreso» (pertenece a HU-62 en S8).
@@ -97,6 +212,9 @@ export function CuentasClientesTab() {
   const [pagina, setPagina] = useState(1);
   const [busqueda, setBusqueda] = useState('');
   const [estadoFiltro, setEstadoFiltro] = useState<FiltroEstado>('TODAS');
+  const [cuentaCorreoEnEdicion, setCuentaCorreoEnEdicion] = useState<CuentaClienteItem | null>(
+    null,
+  );
   const [confirmacion, setConfirmacion] = useState<{
     cuenta: CuentaClienteItem;
     accion: AccionCuenta;
@@ -202,6 +320,10 @@ export function CuentasClientesTab() {
             </Button>
           </DropdownMenuTrigger>
           <DropdownMenuContent align="end">
+            <DropdownMenuItem onSelect={() => setCuentaCorreoEnEdicion(cuenta)}>
+              <Mail aria-hidden="true" />
+              Corregir correo
+            </DropdownMenuItem>
             <DropdownMenuItem onSelect={() => setConfirmacion({ cuenta, accion: 'restablecer' })}>
               <KeyRound aria-hidden="true" />
               Restablecer contraseña
@@ -362,6 +484,11 @@ export function CuentasClientesTab() {
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
+
+      <DialogoCorregirCorreoCliente
+        cuenta={cuentaCorreoEnEdicion}
+        alCerrar={() => setCuentaCorreoEnEdicion(null)}
+      />
 
       <DialogoContrasenaTemporal
         contrasena={resultadoContrasena?.contrasena ?? null}

@@ -11,15 +11,20 @@ import { SOLICITUDES_TITULAR_REPOSITORY } from './application/ports/solicitudes-
 import { AnonimizarClienteUseCase } from './application/use-cases/anonimizar-cliente.use-case';
 import { ExportarDatosTitularUseCase } from './application/use-cases/exportar-datos-titular.use-case';
 import { ListarSolicitudesUseCase } from './application/use-cases/listar-solicitudes.use-case';
+import {
+  ListarMisSolicitudesUseCase,
+  RegistrarMiSolicitudUseCase,
+} from './application/use-cases/mis-solicitudes.use-cases';
 import { RegistrarSolicitudUseCase } from './application/use-cases/registrar-solicitud.use-case';
 import { ResolverSolicitudUseCase } from './application/use-cases/resolver-solicitud.use-case';
 import { PrismaSolicitudesTitularRepository } from './infrastructure/persistence/prisma-solicitudes-titular.repository';
+import { MisSolicitudesController } from './presentation/http/mis-solicitudes.controller';
 import { SolicitudesTitularController } from './presentation/http/solicitudes-titular.controller';
 
 @Module({
   // D13: la eliminación reutiliza el cierre de sesiones de auth y la bitácora de HU-45.
   imports: [AuthModule, AuditoriaModule],
-  controllers: [SolicitudesTitularController],
+  controllers: [SolicitudesTitularController, MisSolicitudesController],
   providers: [
     { provide: SOLICITUDES_TITULAR_REPOSITORY, useClass: PrismaSolicitudesTitularRepository },
     {
@@ -47,6 +52,18 @@ import { SolicitudesTitularController } from './presentation/http/solicitudes-ti
       provide: ListarSolicitudesUseCase,
       inject: [SOLICITUDES_TITULAR_REPOSITORY],
       useFactory: (repo: PrismaSolicitudesTitularRepository) => new ListarSolicitudesUseCase(repo),
+    },
+    // HU-84: el portal del CLIENTE reutiliza los mismos casos de uso con su cliente (RN-07).
+    {
+      provide: RegistrarMiSolicitudUseCase,
+      inject: [RegistrarSolicitudUseCase],
+      useFactory: (registrar: RegistrarSolicitudUseCase) =>
+        new RegistrarMiSolicitudUseCase(registrar),
+    },
+    {
+      provide: ListarMisSolicitudesUseCase,
+      inject: [ListarSolicitudesUseCase],
+      useFactory: (listar: ListarSolicitudesUseCase) => new ListarMisSolicitudesUseCase(listar),
     },
     {
       provide: ResolverSolicitudUseCase,

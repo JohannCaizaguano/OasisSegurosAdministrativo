@@ -10,13 +10,17 @@ const ADMIN = '33333333-3333-3333-3333-333333333333';
 const AHORA = new Date('2026-11-20T10:00:00.000Z');
 const reloj: ClockPort = { ahora: () => AHORA };
 
-function solicitud(tipo: 'ACCESO' | 'RECTIFICACION' | 'ELIMINACION'): SolicitudTitular {
+function solicitud(
+  tipo: 'ACCESO' | 'RECTIFICACION' | 'ELIMINACION',
+  detalleCliente?: string,
+): SolicitudTitular {
   return SolicitudTitular.nueva({
     id: SOLICITUD,
     clienteId: CLIENTE,
     clienteNombre: 'Ana Pérez',
     tipo,
     recibidaEn: new Date('2026-11-16T15:00:00.000Z'),
+    detalleCliente,
   });
 }
 
@@ -54,6 +58,30 @@ describe('ResolverSolicitudUseCase (D12)', () => {
       nota: 'Se entregó el archivo',
     });
     expect(anonimizar.ejecutar).not.toHaveBeenCalled();
+  });
+
+  it('resolver conserva el detalle del cliente y escribe la nota', async () => {
+    const pendiente = solicitud('ACCESO', 'Quiero mi historial de pagos');
+    const resolver = jest.fn(
+      async (_id: string, datos: { resueltaPorId: string; resueltaEn: Date; nota: string }) => {
+        pendiente.resolver(datos.nota, datos.resueltaPorId, datos.resueltaEn);
+        return pendiente;
+      },
+    );
+    const repo = {
+      buscarPorId: jest.fn().mockResolvedValue(pendiente),
+      resolver,
+    } as unknown as SolicitudesTitularRepositoryPort;
+    const caso = new ResolverSolicitudUseCase(
+      repo,
+      { ejecutar: jest.fn() } as unknown as AnonimizarClienteUseCase,
+      reloj,
+    );
+
+    const resuelta = await caso.ejecutar(SOLICITUD, RESOLUCION);
+
+    expect(resuelta.detalleCliente).toBe('Quiero mi historial de pagos');
+    expect(resuelta.nota).toBe('Se entregó el archivo');
   });
 
   it('la rectificación se resuelve igual, con nota', async () => {

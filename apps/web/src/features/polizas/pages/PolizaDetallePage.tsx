@@ -28,6 +28,7 @@ import { formatearFecha, formatearMoneda, formatearSoloFecha } from '@/lib/forma
 import { useCifraAnimada } from '@/lib/use-cifra-animada';
 import { cn } from '@/lib/utils';
 
+import { DocumentosPolizaCard } from '../components/DocumentosPolizaCard';
 import { FormularioPoliza } from '../components/FormularioPoliza';
 import { PlanCuotasDialog } from '../components/PlanCuotasDialog';
 import { useCuotas, usePoliza } from '../hooks';
@@ -361,6 +362,14 @@ function TextoLargo({
 }
 
 function Datos({ poliza }: { poliza: Poliza }) {
+  const detalles = [
+    poliza.bienAsegurado
+      ? { etiqueta: 'Bien o persona asegurada', valor: poliza.bienAsegurado }
+      : null,
+    poliza.beneficiarios ? { etiqueta: 'Beneficiarios', valor: poliza.beneficiarios } : null,
+    poliza.deducible ? { etiqueta: 'Deducible', valor: poliza.deducible } : null,
+  ].filter((item): item is { etiqueta: string; valor: string } => item !== null);
+
   return (
     <Card className="min-w-0">
       <CardHeader className="flex-row flex-wrap items-baseline justify-between gap-2">
@@ -376,6 +385,16 @@ function Datos({ poliza }: { poliza: Poliza }) {
         </span>
       </CardHeader>
       <CardContent className="grid gap-4">
+        {detalles.length > 0 ? (
+          <dl className="grid gap-3 rounded-md bg-background p-3 sm:grid-cols-2">
+            {detalles.map(({ etiqueta, valor }) => (
+              <div key={etiqueta} className="grid min-w-0 gap-0.5">
+                <dt className="text-caption font-semibold text-muted-foreground">{etiqueta}</dt>
+                <dd className="text-label break-words">{valor}</dd>
+              </div>
+            ))}
+          </dl>
+        ) : null}
         <TextoLargo
           titulo="Cobertura"
           texto={poliza.cobertura}
@@ -473,6 +492,7 @@ export function PolizaDetallePage() {
         <div className="grid min-w-0 gap-4">
           <PagosRecientes polizaId={poliza.id} />
           <Datos poliza={poliza} />
+          <DocumentosPolizaCard polizaId={poliza.id} modo="personal" />
         </div>
       </div>
 

@@ -56,3 +56,43 @@ export const definirPlanCuotasSchema = z.object({
     }),
 });
 export type DefinirPlanCuotasInput = z.infer<typeof definirPlanCuotasSchema>;
+
+/**
+ * Reprogramación de cuotas pendientes o parciales: exige numeración consecutiva desde la primera
+ * cuota reprogramada y vencimientos crecientes. La suma contra `primaTotal` y `valor >= valorPagado`
+ * los valida el caso de uso del API.
+ */
+export const reprogramarCuotasSchema = z.object({
+  cuotas: z
+    .array(
+      z.object({
+        numero: z.number().int().positive(),
+        valor: montoPositivoSchema,
+        fechaVencimiento: z.iso.date(),
+      }),
+    )
+    .min(1, 'Debe incluir al menos una cuota a reprogramar')
+    .max(MAX_CUOTAS_PLAN, `El plan admite hasta ${MAX_CUOTAS_PLAN} cuotas`)
+    .superRefine((cuotas, ctx) => {
+      const inicio = cuotas[0]?.numero ?? 1;
+      cuotas.forEach((cuota, i) => {
+        const esperado = inicio + i;
+        if (cuota.numero !== esperado) {
+          ctx.addIssue({
+            code: 'custom',
+            path: [i, 'numero'],
+            message: `La cuota debe tener el número ${esperado}`,
+          });
+        }
+        const anterior = cuotas[i - 1];
+        if (anterior && cuota.fechaVencimiento <= anterior.fechaVencimiento) {
+          ctx.addIssue({
+            code: 'custom',
+            path: [i, 'fechaVencimiento'],
+            message: 'Cada vencimiento debe ser posterior al de la cuota anterior',
+          });
+        }
+      });
+    }),
+});
+export type ReprogramarCuotasInput = z.infer<typeof reprogramarCuotasSchema>;

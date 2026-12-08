@@ -14,6 +14,7 @@ import { USUARIOS_REPOSITORY } from './application/ports/usuarios.repository.por
 import type { GeneradorContrasenaPort } from './application/ports/generador-contrasena.port';
 import { CrearUsuarioUseCase } from './application/use-cases/crear-usuario.use-case';
 import {
+  CorregirCorreoClienteUseCase,
   DesactivarCuentaClienteUseCase,
   ListarCuentasClienteUseCase,
   ReactivarCuentaClienteUseCase,
@@ -109,6 +110,12 @@ import { UsuariosController } from './presentation/http/usuarios.controller';
       provide: ReactivarCuentaClienteUseCase,
       inject: [USUARIOS_REPOSITORY],
       useFactory: (repo: PrismaUsuariosRepository) => new ReactivarCuentaClienteUseCase(repo),
+    },
+    {
+      provide: CorregirCorreoClienteUseCase,
+      inject: [USUARIOS_REPOSITORY, ALMACEN_SESIONES],
+      useFactory: (repo: PrismaUsuariosRepository, sesiones: AlmacenSesionesPort) =>
+        new CorregirCorreoClienteUseCase(repo, sesiones),
     },
   ],
   // HU-05 reutiliza el generador de contraseñas y el repositorio de cuentas (D1).

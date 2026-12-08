@@ -32,6 +32,7 @@ import {
   useDescargarPlantilla,
   useVistaPreviaImportacion,
 } from '../hooks';
+import { HistorialImportaciones } from '../components/HistorialImportaciones';
 
 /** El API corta en 5 MB y solo lee .xlsx y .csv; se comprueba antes de subir nada. */
 const MAX_BYTES = 5 * 1024 * 1024;
@@ -464,6 +465,8 @@ export function ImportarPage() {
           )}
         </CardContent>
       </Card>
+
+      <HistorialImportaciones />
     </div>
   );
 }

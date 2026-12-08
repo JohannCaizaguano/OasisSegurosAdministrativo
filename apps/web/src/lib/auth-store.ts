@@ -15,6 +15,7 @@ interface EstadoAuth {
 
 interface AccionesAuth {
   establecerSesion: (respuesta: LoginResponse) => void;
+  actualizarUsuario: (parcial: Partial<UsuarioSesion>) => void;
   cerrarSesionLocal: (motivo?: MotivoCierre) => void;
 }
 
@@ -30,6 +31,8 @@ export const useAuthStore = create<EstadoAuth & AccionesAuth>((set) => ({
       autenticado: true,
       motivoCierre: null,
     }),
+  actualizarUsuario: (parcial) =>
+    set((estado) => (estado.usuario ? { usuario: { ...estado.usuario, ...parcial } } : estado)),
   cerrarSesionLocal: (motivo) =>
     set({ accessToken: null, usuario: null, autenticado: false, motivoCierre: motivo ?? null }),
 }));

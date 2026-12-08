@@ -16,6 +16,7 @@ export interface ClienteAImportar {
   razonSocial?: string;
   email: string;
   telefono?: string;
+  direccion?: string | null;
 }
 
 /** Fila de pólizas con el cliente, la aseguradora y el ramo ya resueltos. */

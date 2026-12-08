@@ -3,9 +3,13 @@ import type {
   CambiarEstadoPolizaInput,
   CrearPolizaInput,
   DefinirPlanCuotasInput,
+  ReprogramarCuotasInput,
 } from '@oasis/shared';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
+
+import { ApiError } from '@/lib/api-client';
+import { descargarBlob } from '@/lib/descarga';
 
 import { polizasApi, type FiltrosPolizas } from './api';
 
@@ -86,6 +90,21 @@ export function useCuotas(polizaId: string | undefined) {
   });
 }
 
+export function useExportarPolizasCsv() {
+  return useMutation({
+    mutationFn: (filtros: Omit<FiltrosPolizas, 'page' | 'pageSize'>) =>
+      polizasApi.exportarCsv(filtros),
+    onSuccess: ({ contenido, nombre }) => {
+      descargarBlob(contenido, nombre ?? 'polizas.csv');
+    },
+    onError: (error) => {
+      toast.error(
+        error instanceof ApiError ? error.message : 'No fue posible exportar las pólizas',
+      );
+    },
+  });
+}
+
 export function useDefinirCuotas() {
   const queryClient = useQueryClient();
   return useMutation({
@@ -94,6 +113,48 @@ export function useDefinirCuotas() {
     onSuccess: () => {
       toast.success('Plan de cuotas guardado');
       invalidarPolizas(queryClient);
+    },
+  });
+}
+
+export function useReprogramarCuotas() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, datos }: { id: string; datos: ReprogramarCuotasInput }) =>
+      polizasApi.reprogramarCuotas(id, datos),
+    onSuccess: () => {
+      toast.success('Cuotas reprogramadas');
+      invalidarPolizas(queryClient);
+    },
+  });
+}
+
+export function useDocumentosPoliza(polizaId: string | undefined, habilitada = true) {
+  return useQuery({
+    queryKey: ['polizas', polizaId, 'documentos'],
+    queryFn: () => polizasApi.documentos(polizaId as string),
+    enabled: !!polizaId && habilitada,
+  });
+}
+
+export function useSubirDocumentoPoliza(polizaId: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (archivo: File) => polizasApi.subirDocumento(polizaId, archivo),
+    onSuccess: () => {
+      toast.success('Documento adjuntado');
+      void queryClient.invalidateQueries({ queryKey: ['polizas', polizaId, 'documentos'] });
+    },
+  });
+}
+
+export function useDesactivarDocumentoPoliza(polizaId: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (docId: string) => polizasApi.desactivarDocumento(polizaId, docId),
+    onSuccess: () => {
+      toast.success('Documento desactivado');
+      void queryClient.invalidateQueries({ queryKey: ['polizas', polizaId, 'documentos'] });
     },
   });
 }

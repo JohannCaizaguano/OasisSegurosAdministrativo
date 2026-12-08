@@ -14,8 +14,7 @@ pérdida del servidor.
 ## Decisión
 
 - **Dos niveles.** `backup-db.sh` deja un volcado local de 7 días (restauración rápida) y
-  `backup-restic.sh` envía `pg_dump -Fc` y el volumen de comprobantes (ADR-025) a Backblaze B2 por
-  su API S3, cifrados por restic.
+  `backup-restic.sh` envía `pg_dump -Fc` a Backblaze B2 por su API S3, cifrado por restic.
 - **Retención y verificación:** `restic forget --keep-daily 30 --prune` diario y `restic check`
   semanal, con timers de systemd a las 03:00.
 - **Secretos** de restic y de B2 en `/etc/oasis/restic.env` (permisos 600), fuera del repositorio y

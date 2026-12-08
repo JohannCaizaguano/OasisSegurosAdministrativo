@@ -67,13 +67,17 @@ test('el operador importa clientes desde la plantilla y la búsqueda sin tildes 
 
   // Paso 3: el archivo con dos filas con error.
   await page.getByLabel('Archivo para importar').setInputFiles(rutaArchivo);
-  await expect(page.getByText('clientes-e2e.csv')).toBeVisible();
+  const zonaArchivo = page
+    .locator('label')
+    .filter({ has: page.getByLabel('Archivo para importar') });
+  await expect(zonaArchivo.getByText('clientes-e2e.csv')).toBeVisible();
   await page.getByRole('button', { name: 'Revisar archivo' }).click();
 
   // Paso 4: vista previa con las válidas y los errores por fila y columna (D9).
   await expect(page.getByRole('heading', { level: 2, name: 'Vista previa' })).toBeVisible();
   await expect(page.getByText('1 filas válidas de 3')).toBeVisible();
-  await expect(page.getByText('2 errores')).toBeVisible();
+  // El historial repite «2 errores»: el del asistente es el primero en el documento.
+  await expect(page.getByText('2 errores').first()).toBeVisible();
   const tablaErrores = page.getByRole('region', { name: 'Errores por fila' });
   await expect(tablaErrores).toBeVisible();
   await expect(tablaErrores.getByRole('row')).toHaveCount(3);
@@ -87,7 +91,8 @@ test('el operador importa clientes desde la plantilla y la búsqueda sin tildes 
   ).toBeVisible();
   await expect(page.getByTestId('resumen-importadas')).toHaveText('1');
   await expect(page.getByTestId('resumen-con-error')).toHaveText('2');
-  await expect(page.getByText('clientes-e2e.csv')).toBeVisible();
+  const resumenArchivo = page.locator('dl').filter({ hasText: 'Archivo' });
+  await expect(resumenArchivo.getByText('clientes-e2e.csv')).toBeVisible();
 
   // La búsqueda normalizada encuentra al importado sin tildes y sin distinguir mayúsculas (D8).
   await page.getByRole('link', { name: 'Ver clientes' }).click();

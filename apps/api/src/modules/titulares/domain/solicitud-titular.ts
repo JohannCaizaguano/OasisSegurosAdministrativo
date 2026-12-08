@@ -22,6 +22,9 @@ export interface PropsSolicitudTitular {
   venceEn: string;
   resueltaEn: string | null;
   resueltaPorId: string | null;
+  /** Lo que escribió el cliente al pedirla; se conserva tras la resolución. */
+  detalleCliente: string | null;
+  /** Respuesta del personal al resolverla. */
   nota: string | null;
 }
 
@@ -31,6 +34,8 @@ export interface DatosNuevaSolicitud {
   clienteNombre: string;
   tipo: TipoSolicitudTitular;
   recibidaEn: Date;
+  /** HU-84: lo que el cliente describe al pedirla desde el portal. */
+  detalleCliente?: string;
 }
 
 /**
@@ -56,6 +61,7 @@ export class SolicitudTitular extends Entity<PropsSolicitudTitular> {
       ).toISOString(),
       resueltaEn: null,
       resueltaPorId: null,
+      detalleCliente: datos.detalleCliente ?? null,
       nota: null,
     });
   }
@@ -94,6 +100,10 @@ export class SolicitudTitular extends Entity<PropsSolicitudTitular> {
 
   get resueltaPorId(): string | null {
     return this.props.resueltaPorId;
+  }
+
+  get detalleCliente(): string | null {
+    return this.props.detalleCliente;
   }
 
   get nota(): string | null {

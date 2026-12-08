@@ -9,14 +9,27 @@ export type RolPersonal = (typeof ROLES_PERSONAL)[number];
 
 export const rolPersonalSchema = z.enum(ROLES_PERSONAL);
 
+const emailNormalizadoSchema = z
+  .string()
+  .trim()
+  .toLowerCase()
+  .pipe(z.email('Correo electrónico inválido'));
+
+const cargoSchema = z
+  .string()
+  .trim()
+  .max(60, 'El cargo no puede superar los 60 caracteres')
+  .nullable()
+  .optional();
+
 export const crearUsuarioSchema = z.object({
-  email: z.string().trim().toLowerCase().pipe(z.email('Correo electrónico inválido')),
+  email: emailNormalizadoSchema,
   nombre: z.string().trim().min(2, 'El nombre debe tener al menos 2 caracteres').max(120),
   rol: rolPersonalSchema,
+  cargo: cargoSchema,
 });
 export type CrearUsuarioInput = z.infer<typeof crearUsuarioSchema>;
 
-/** D7: el correo no se edita y las cuentas CLIENTE no se gestionan aquí. */
 export const actualizarUsuarioSchema = z
   .object({
     nombre: z
@@ -25,19 +38,27 @@ export const actualizarUsuarioSchema = z
       .min(2, 'El nombre debe tener al menos 2 caracteres')
       .max(120)
       .optional(),
+    email: emailNormalizadoSchema.optional(),
     rol: rolPersonalSchema.optional(),
+    cargo: cargoSchema,
   })
   .strict()
-  .refine((value) => Object.keys(value).length > 0, {
+  .refine((value) => Object.values(value).some((campo) => campo !== undefined), {
     message: 'Debe enviar al menos un campo a actualizar',
   });
 export type ActualizarUsuarioInput = z.infer<typeof actualizarUsuarioSchema>;
+
+export const corregirCorreoSchema = z.object({
+  email: emailNormalizadoSchema,
+});
+export type CorregirCorreoInput = z.infer<typeof corregirCorreoSchema>;
 
 export const usuarioSchema = z.object({
   id: z.uuid(),
   email: z.email(),
   nombre: z.string().min(1),
   rol: rolSchema,
+  cargo: cargoSchema,
   activo: z.boolean(),
   createdAt: z.iso.datetime(),
   updatedAt: z.iso.datetime(),

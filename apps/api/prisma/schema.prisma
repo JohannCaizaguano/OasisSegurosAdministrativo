@@ -123,6 +123,7 @@ model Usuario {
   email                 String               @unique(map: "uq_usuario_email")
   passwordHash          String               @map("password_hash")
   nombre                String
+  cargo                 String?
   rol                   Rol
   activo                Boolean              @default(true)
   clienteId             String?              @unique(map: "uq_usuario_cliente") @map("cliente_id") @db.Uuid
@@ -141,6 +142,9 @@ model Usuario {
   solicitudesResueltas  SolicitudTitular[]   @relation("SolicitudResueltaPor")
   importaciones         Importacion[]
   recibosAnulados       Recibo[]             @relation("ReciboAnuladoPor")
+  documentosPoliza      DocumentoPoliza[]    @relation("DocumentoPolizaCreadoPor")
+  notasCliente          NotaCliente[]        @relation("NotaClienteCreadoPor")
+  gestionesCobranza     GestionCobranza[]    @relation("GestionCobranzaCreadoPor")
   createdAt             DateTime             @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt             DateTime             @updatedAt @map("updated_at") @db.Timestamptz(3)
 
@@ -214,17 +218,34 @@ model Cliente {
   razonSocial        String?            @map("razon_social")
   email              String
   telefono           String?
+  direccion          String?
+  contactoAlterno    String?            @map("contacto_alterno")
+  representanteLegal String?            @map("representante_legal")
   busqueda           String?
   activo             Boolean            @default(true)
   usuario            Usuario?
   polizas            Poliza[]
   solicitudesTitular SolicitudTitular[]
+  notas              NotaCliente[]
   createdAt          DateTime           @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt          DateTime           @updatedAt @map("updated_at") @db.Timestamptz(3)
 
   @@index([email], map: "idx_cliente_email")
   @@index([tipoIdentificacion], map: "idx_cliente_tipo_identificacion")
   @@map("cliente")
+}
+
+model NotaCliente {
+  id          String   @id(map: "pk_nota_cliente") @default(uuid()) @db.Uuid
+  clienteId   String   @map("cliente_id") @db.Uuid
+  contenido   String
+  creadoPorId String   @map("creado_por_id") @db.Uuid
+  creadoEn    DateTime @default(now()) @map("creado_en") @db.Timestamptz(3)
+  cliente     Cliente  @relation(fields: [clienteId], references: [id], onDelete: Restrict, map: "fk_nota_cliente_cliente")
+  creadoPor   Usuario  @relation("NotaClienteCreadoPor", fields: [creadoPorId], references: [id], onDelete: Restrict, map: "fk_nota_cliente_creado_por")
+
+  @@index([clienteId], map: "idx_nota_cliente_cliente_id")
+  @@map("nota_cliente")
 }
 
 model Aseguradora {
@@ -282,13 +303,17 @@ model Poliza {
   // HU-51 (D17): textos libres de hasta 2 000 caracteres, validados en `@oasis/shared`.
   cobertura     String?
   condiciones   String?
-  cliente       Cliente      @relation(fields: [clienteId], references: [id], onDelete: Restrict, map: "fk_poliza_cliente")
-  aseguradora   Aseguradora  @relation(fields: [aseguradoraId], references: [id], onDelete: Restrict, map: "fk_poliza_aseguradora")
-  ramo          Ramo         @relation(fields: [ramoId], references: [id], onDelete: Restrict, map: "fk_poliza_ramo")
+  bienAsegurado String?           @map("bien_asegurado")
+  beneficiarios String?
+  deducible     String?
+  cliente       Cliente           @relation(fields: [clienteId], references: [id], onDelete: Restrict, map: "fk_poliza_cliente")
+  aseguradora   Aseguradora       @relation(fields: [aseguradoraId], references: [id], onDelete: Restrict, map: "fk_poliza_aseguradora")
+  ramo          Ramo              @relation(fields: [ramoId], references: [id], onDelete: Restrict, map: "fk_poliza_ramo")
   cuotas        Cuota[]
   pagos         Pago[]
-  createdAt     DateTime     @default(now()) @map("created_at") @db.Timestamptz(3)
-  updatedAt     DateTime     @updatedAt @map("updated_at") @db.Timestamptz(3)
+  documentos    DocumentoPoliza[]
+  createdAt     DateTime          @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt     DateTime          @updatedAt @map("updated_at") @db.Timestamptz(3)
 
   @@index([clienteId], map: "idx_poliza_cliente_id")
   @@index([aseguradoraId], map: "idx_poliza_aseguradora_id")
@@ -296,6 +321,24 @@ model Poliza {
   @@index([estado], map: "idx_poliza_estado")
   @@index([fechaFin], map: "idx_poliza_fecha_fin")
   @@map("poliza")
+}
+
+/// CHECK ck_documento_poliza_tamano: 0 < tamano_bytes <= 5242880 (5 MB).
+model DocumentoPoliza {
+  id             String   @id(map: "pk_documento_poliza") @default(uuid()) @db.Uuid
+  polizaId       String   @map("poliza_id") @db.Uuid
+  nombreOriginal String   @map("nombre_original")
+  tipoMime       String   @map("tipo_mime")
+  tamanoBytes    Int      @map("tamano_bytes")
+  rutaAlmacen    String   @map("ruta_almacen")
+  activo         Boolean  @default(true)
+  creadoPorId    String   @map("creado_por_id") @db.Uuid
+  creadoEn       DateTime @default(now()) @map("creado_en") @db.Timestamptz(3)
+  poliza         Poliza   @relation(fields: [polizaId], references: [id], onDelete: Restrict, map: "fk_documento_poliza_poliza")
+  creadoPor      Usuario  @relation("DocumentoPolizaCreadoPor", fields: [creadoPorId], references: [id], onDelete: Restrict, map: "fk_documento_poliza_creado_por")
+
+  @@index([polizaId], map: "idx_documento_poliza_poliza_id")
+  @@map("documento_poliza")
 }
 
 /// Correlativo anual para numeración automática `POL-AAAA-NNNNN` (HU-65).
@@ -322,9 +365,10 @@ model Cuota {
   valorPagado      Decimal          @default(0) @map("valor_pagado") @db.Decimal(12, 2)
   fechaVencimiento DateTime         @map("fecha_vencimiento") @db.Date
   estado           EstadoCuota      @default(PENDIENTE)
-  poliza           Poliza           @relation(fields: [polizaId], references: [id], onDelete: Restrict, map: "fk_cuota_poliza")
+  poliza           Poliza            @relation(fields: [polizaId], references: [id], onDelete: Restrict, map: "fk_cuota_poliza")
   aplicaciones     AplicacionPago[]
-  createdAt        DateTime         @default(now()) @map("created_at") @db.Timestamptz(3)
+  gestiones        GestionCobranza[]
+  createdAt        DateTime          @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt        DateTime         @updatedAt @map("updated_at") @db.Timestamptz(3)
 
   @@unique([polizaId, numero], map: "uq_cuota_poliza_numero")
@@ -333,6 +377,21 @@ model Cuota {
   @@index([polizaId], map: "idx_cuota_poliza_id")
   @@index([estado, fechaVencimiento], map: "idx_cuota_estado_fecha_vencimiento")
   @@map("cuota")
+}
+
+model GestionCobranza {
+  id               String    @id(map: "pk_gestion_cobranza") @default(uuid()) @db.Uuid
+  cuotaId          String    @map("cuota_id") @db.Uuid
+  contactado       Boolean   @default(true)
+  nota             String
+  promesaPagoFecha DateTime? @map("promesa_pago_fecha") @db.Date
+  creadoPorId      String    @map("creado_por_id") @db.Uuid
+  creadoEn         DateTime  @default(now()) @map("creado_en") @db.Timestamptz(3)
+  cuota            Cuota     @relation(fields: [cuotaId], references: [id], onDelete: Restrict, map: "fk_gestion_cobranza_cuota")
+  creadoPor        Usuario   @relation("GestionCobranzaCreadoPor", fields: [creadoPorId], references: [id], onDelete: Restrict, map: "fk_gestion_cobranza_creado_por")
+
+  @@index([cuotaId], map: "idx_gestion_cobranza_cuota_id")
+  @@map("gestion_cobranza")
 }
 
 /// Las relaciones Valida y Rechaza son exclusivas (§4.1.10): un pago se valida
@@ -347,9 +406,11 @@ model Pago {
   monto           Decimal          @db.Decimal(12, 2)
   fechaPago       DateTime         @map("fecha_pago") @db.Date
   metodoPagoId    String           @map("metodo_pago_id") @db.Uuid
-  referencia      String?
-  comprobanteRuta String?          @map("comprobante_ruta")
-  estado          EstadoPago       @default(REGISTRADO)
+  referencia        String?
+  comprobanteRuta   String?          @map("comprobante_ruta")
+  comprobanteNombre String?          @map("comprobante_nombre")
+  comprobanteMime   String?          @map("comprobante_mime")
+  estado            EstadoPago       @default(REGISTRADO)
   registradoPorId String?          @map("registrado_por_id") @db.Uuid
   validadoPorId   String?          @map("validado_por_id") @db.Uuid
   validadoEn      DateTime?        @map("validado_en") @db.Timestamptz(3)
@@ -483,6 +544,7 @@ model SolicitudTitular {
   venceEn       DateTime               @map("vence_en") @db.Timestamptz(3)
   resueltaEn    DateTime?              @map("resuelta_en") @db.Timestamptz(3)
   resueltaPorId String?                @map("resuelta_por_id") @db.Uuid
+  detalleCliente String?               @map("detalle_cliente")
   nota          String?
   cliente       Cliente                @relation(fields: [clienteId], references: [id], onDelete: Restrict, map: "fk_solicitud_titular_cliente")
   resueltaPor   Usuario?               @relation("SolicitudResueltaPor", fields: [resueltaPorId], references: [id], onDelete: Restrict, map: "fk_solicitud_titular_resuelta_por")

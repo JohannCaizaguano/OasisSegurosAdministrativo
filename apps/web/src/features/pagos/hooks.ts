@@ -1,4 +1,5 @@
 import type {
+  ActualizarPagoInput,
   CrearPagoInput,
   RechazarPagoInput,
   ValidarPagoInput,
@@ -11,8 +12,9 @@ import { toast } from 'sonner';
 
 import { useCuotas } from '@/features/polizas/hooks';
 import { ApiError } from '@/lib/api-client';
+import { descargarBlob } from '@/lib/descarga';
 
-import { pagosApi, type FiltrosPagos } from './api';
+import { pagosApi, type FiltrosExportarPagos, type FiltrosPagos } from './api';
 import { vistaPreviaAplicacion, type VistaPrevia } from './vista-previa';
 
 export function usePagos(filtros: FiltrosPagos) {
@@ -121,6 +123,54 @@ export function useRechazarPago() {
     },
     onError: (error) => {
       toast.error(error instanceof ApiError ? error.message : 'No fue posible rechazar el pago');
+    },
+  });
+}
+
+export function useActualizarPago() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, datos }: { id: string; datos: ActualizarPagoInput }) =>
+      pagosApi.actualizar(id, datos),
+    onSuccess: (pago) => {
+      toast.success(pago.referencia ? `Pago ${pago.referencia} actualizado` : 'Pago actualizado');
+      void queryClient.invalidateQueries({ queryKey: ['pagos'] });
+      void queryClient.invalidateQueries({ queryKey: ['indicadores'] });
+    },
+  });
+}
+
+export function useMetodosPagoActivos(habilitado = true) {
+  return useQuery({
+    queryKey: ['metodos-pago', 'activos'],
+    queryFn: () => pagosApi.listarMetodosActivos(),
+    enabled: habilitado,
+    staleTime: 5 * 60_000,
+  });
+}
+
+export function useDescargarComprobantePago() {
+  return useMutation({
+    mutationFn: (id: string) => pagosApi.descargarComprobante(id),
+    onSuccess: ({ contenido, nombre }, id) => {
+      descargarBlob(contenido, nombre ?? `comprobante-${id.slice(0, 8)}.pdf`);
+    },
+    onError: (error) => {
+      toast.error(
+        error instanceof ApiError ? error.message : 'No fue posible abrir el comprobante',
+      );
+    },
+  });
+}
+
+export function useExportarPagosCsv() {
+  return useMutation({
+    mutationFn: (filtros: FiltrosExportarPagos) => pagosApi.exportarCsv(filtros),
+    onSuccess: ({ contenido, nombre }) => {
+      descargarBlob(contenido, nombre ?? 'pagos.csv');
+    },
+    onError: (error) => {
+      toast.error(error instanceof ApiError ? error.message : 'No fue posible exportar los pagos');
     },
   });
 }

@@ -246,22 +246,43 @@ jobs:
           file: apps/api/Dockerfile
           target: runtime
           push: false
+          load: true
           tags: oasis-api:ci
           cache-from: type=gha
           cache-to: type=gha,mode=max
+      - name: Grype (oasis-api)
+        uses: anchore/scan-action@11983a512817154c80a9db660c1a184be7513ed6 # v7.4.3
+        with:
+          image: oasis-api:ci
+          severity-cutoff: critical
+          fail-build: true
       - uses: docker/build-push-action@10e90e3645eae34f1e60eeb005ba3a3d33f178e8 # v6.19.2
         with:
           context: .
           file: apps/api/Dockerfile
           target: migrator
           push: false
+          load: true
           tags: oasis-api-migrator:ci
           cache-from: type=gha
+      - name: Grype (oasis-api-migrator)
+        uses: anchore/scan-action@11983a512817154c80a9db660c1a184be7513ed6 # v7.4.3
+        with:
+          image: oasis-api-migrator:ci
+          severity-cutoff: critical
+          fail-build: true
       - uses: docker/build-push-action@10e90e3645eae34f1e60eeb005ba3a3d33f178e8 # v6.19.2
         with:
           context: .
           file: apps/web/Dockerfile
           target: runtime
           push: false
+          load: true
           tags: oasis-web:ci
           cache-from: type=gha
+      - name: Grype (oasis-web)
+        uses: anchore/scan-action@11983a512817154c80a9db660c1a184be7513ed6 # v7.4.3
+        with:
+          image: oasis-web:ci
+          severity-cutoff: critical
+          fail-build: true

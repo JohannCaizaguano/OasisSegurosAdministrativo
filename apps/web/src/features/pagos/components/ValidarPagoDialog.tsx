@@ -1,7 +1,7 @@
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useForm, type Resolver } from 'react-hook-form';
 import { useId } from 'react';
-import { CircleCheck, CircleX, LoaderCircle, type LucideIcon } from 'lucide-react';
+import { CircleCheck, CircleX, Download, LoaderCircle, type LucideIcon } from 'lucide-react';
 import type { Pago } from '@oasis/shared';
 import { aCentavos, aMonto, validarPagoSchema } from '@oasis/shared';
 
@@ -20,7 +20,7 @@ import { usePoliza } from '@/features/polizas/hooks';
 import { formatearMoneda } from '@/lib/format';
 import { cn } from '@/lib/utils';
 
-import { useVistaPrevia } from '../hooks';
+import { useDescargarComprobantePago, useVistaPrevia } from '../hooks';
 import { HojaPago } from './HojaPago';
 import { AvisoVistaPrevia } from './VistaPreviaCuotas';
 
@@ -73,6 +73,7 @@ export function ValidarPagoDialog({
     defaultValues: { confirmado: false, nota: '' },
   });
   const vista = useVistaPrevia(pago.polizaId, pago.monto);
+  const descargarComprobante = useDescargarComprobantePago();
   const superaSaldo = vista?.tipo === 'supera-saldo';
   const poliza = usePoliza(pago.polizaId);
   const estadoPoliza = poliza.data?.estado;
@@ -100,6 +101,17 @@ export function ValidarPagoDialog({
         <div className="grid gap-5 md:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] md:gap-6">
           <div className="grid content-start gap-4">
             <HojaPago pago={pago} />
+            {pago.tieneComprobante ? (
+              <Button
+                type="button"
+                variant="secondary"
+                disabled={descargarComprobante.isPending}
+                onClick={() => descargarComprobante.mutate(pago.id)}
+              >
+                <Download aria-hidden="true" className="size-4" />
+                {descargarComprobante.isPending ? 'Descargando comprobante…' : 'Ver comprobante'}
+              </Button>
+            ) : null}
             <section aria-labelledby={`${baseId}-comprobaciones`} className="grid gap-2">
               <h3 id={`${baseId}-comprobaciones`} className="text-label font-semibold">
                 Comprobaciones

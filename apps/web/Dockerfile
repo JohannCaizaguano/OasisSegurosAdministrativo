@@ -1,6 +1,6 @@
 # syntax=docker/dockerfile:1
 # Etapa 1: compilar la SPA con Vite.
-FROM node:24-bookworm-slim AS build
+FROM node:24-bookworm-slim@sha256:f3690d9da7fcdea20facb2f14f08cbd0f6e442164d8b4bae44f11e850597b48f AS build
 ENV PNPM_HOME="/pnpm" \
     PATH="/pnpm:$PATH" \
     HUSKY=0
@@ -24,7 +24,13 @@ RUN --mount=type=cache,id=pnpm-store,target=/root/.local/share/pnpm/store \
 RUN pnpm --filter @oasis/shared build && pnpm --filter @oasis/web build
 
 # Etapa 2: Caddy sirve la SPA y hace de reverse proxy del API.
-FROM caddy:2-alpine AS runtime
-COPY --from=build /repo/apps/web/dist /srv
-COPY apps/web/Caddyfile /etc/caddy/Caddyfile
+# Corre sin root (`oasis`, UID 10001); en compose requiere `NET_BIND_SERVICE`
+# para enlazar los puertos 80 y 443 con filesystem en solo lectura (HT-05).
+FROM caddy:2-alpine@sha256:003a97808e781aa9f7e75cc2f43d34d461099031faf5e20faefb9f61126836f0 AS runtime
+RUN adduser -D -u 10001 oasis \
+ && mkdir -p /data /config /srv \
+ && chown -R oasis:oasis /data /config /srv /etc/caddy
+COPY --from=build --chown=oasis:oasis /repo/apps/web/dist /srv
+COPY --chown=oasis:oasis apps/web/Caddyfile /etc/caddy/Caddyfile
+USER oasis
 EXPOSE 80 443

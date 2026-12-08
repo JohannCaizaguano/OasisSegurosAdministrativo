@@ -130,7 +130,7 @@ export function CifrasPanel({
         titulo="Pólizas vigentes"
         valor={polizas.vigentes}
         formato={entero}
-        enlace="/polizas"
+        enlace="/polizas?estado=VIGENTE"
         Icono={FileCheck2}
         indice={indiceInicial}
         ficha={<Ficha>En {plural(ramos, 'ramo', 'ramos')}</Ficha>}
@@ -152,7 +152,7 @@ export function CifrasPanel({
         titulo="Prima vigente"
         valor={Number(polizas.primaVigente)}
         formato={formatearMoneda}
-        enlace="/polizas"
+        enlace="/polizas?estado=VIGENTE"
         Icono={Wallet}
         indice={indiceInicial + 2}
         ficha={<Ficha>Con {plural(aseguradoras, 'aseguradora', 'aseguradoras')}</Ficha>}

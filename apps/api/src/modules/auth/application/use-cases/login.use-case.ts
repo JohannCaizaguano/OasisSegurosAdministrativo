@@ -1,6 +1,6 @@
 import { NoAutorizadoError } from '../../../../shared-kernel/domain-error';
 import type { UsuarioCredenciales } from '../../domain/usuario-credenciales';
-import type { AlmacenSesionesPort } from '../ports/almacen-sesiones.port';
+import type { AlmacenSesionesPort, MetadatosSesionEntrada } from '../ports/almacen-sesiones.port';
 import type { EmisorTokensPort, TokensEmitidos } from '../ports/emisor-tokens.port';
 import type { HasherPort } from '../ports/hasher.port';
 import type { UsuarioAuthRepositoryPort } from '../ports/usuario-auth.repository.port';
@@ -19,7 +19,11 @@ export class LoginUseCase {
     private readonly sesiones: AlmacenSesionesPort,
   ) {}
 
-  async ejecutar(email: string, password: string): Promise<ResultadoLogin> {
+  async ejecutar(
+    email: string,
+    password: string,
+    metadatos?: MetadatosSesionEntrada,
+  ): Promise<ResultadoLogin> {
     const usuario = await this.usuarios.buscarPorEmail(email.toLowerCase().trim());
 
     // Mismo error para usuario inexistente y contraseña incorrecta:
@@ -35,7 +39,11 @@ export class LoginUseCase {
 
     const tokens = await this.emisor.emitir(payloadAcceso(usuario));
 
-    await this.sesiones.abrir(usuario.id, tokens.familia.sid, tokens.refreshJti);
+    if (metadatos) {
+      await this.sesiones.abrir(usuario.id, tokens.familia.sid, tokens.refreshJti, metadatos);
+    } else {
+      await this.sesiones.abrir(usuario.id, tokens.familia.sid, tokens.refreshJti);
+    }
 
     return { usuario, tokens };
   }

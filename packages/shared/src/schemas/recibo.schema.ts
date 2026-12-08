@@ -5,6 +5,7 @@ import {
   hex32Schema,
   montoDecimalSchema,
   paginacionQuerySchema,
+  validarRangoFechas,
 } from './common.schema';
 
 export const estadoReciboSchema = z.enum(ESTADOS_RECIBO);
@@ -72,12 +73,35 @@ export const reciboImprimibleSchema = z.strictObject({
 });
 export type ReciboImprimible = z.infer<typeof reciboImprimibleSchema>;
 
-export const listarRecibosQuerySchema = paginacionQuerySchema.extend({
-  estado: estadoReciboSchema.optional(),
-  /** HU-10 (D7): los recibos de la ficha del cliente. */
-  clienteId: z.uuid().optional(),
-});
+/** `?estados=ENVIADO,PENDIENTE_ANCLAJE`: varios estados en un solo parámetro, sin huecos. */
+const estadosReciboQuerySchema = z.preprocess((valor) => {
+  if (typeof valor !== 'string') return valor;
+  if (valor.trim() === '') return undefined;
+  return valor
+    .split(',')
+    .map((estado) => estado.trim())
+    .filter((estado) => estado.length > 0);
+}, z.array(estadoReciboSchema).min(1, 'Indique al menos un estado de recibo').optional());
+
+export const listarRecibosQuerySchema = paginacionQuerySchema
+  .extend({
+    estado: estadoReciboSchema.optional(),
+    /** Vista «En proceso» (D19): PENDIENTE_ANCLAJE + ENVIADO en una sola consulta. */
+    estados: estadosReciboQuerySchema,
+    /** HU-10 (D7): los recibos de la ficha del cliente. */
+    clienteId: z.uuid().optional(),
+    polizaId: z.uuid().optional(),
+    desde: z.iso.date().optional(),
+    hasta: z.iso.date().optional(),
+    q: z.string().trim().min(1).max(120).optional(),
+  })
+  .superRefine(validarRangoFechas);
 export type ListarRecibosQuery = z.infer<typeof listarRecibosQuerySchema>;
+
+export const reenviarCorreoReciboRespuestaSchema = z.object({
+  correoEnviado: z.boolean(),
+});
+export type ReenviarCorreoReciboRespuesta = z.infer<typeof reenviarCorreoReciboRespuestaSchema>;
 
 /**
  * D19: el recibo en el portal del cliente. Estricto para que la sal, el payload y el motivo de la

@@ -11,6 +11,7 @@ import {
   KeyRound,
   LogIn,
   Pencil,
+  Play,
   Plus,
   RotateCw,
   Trash2,
@@ -45,6 +46,7 @@ export const ACCIONES: Record<AccionAuditoria, PresentacionAccion> = {
   REACTIVAR: { texto: 'Reactivación', icono: UserCheck, tono: 'exito' },
   RESOLVER: { texto: 'Resolución', icono: CheckCheck, tono: 'exito' },
   ANONIMIZAR: { texto: 'Anonimización', icono: UserX, tono: 'error' },
+  EJECUTAR: { texto: 'Ejecución', icono: Play, tono: 'proceso' },
   RESTABLECER: {
     texto: 'Restablecimiento de contraseña',
     icono: KeyRound,

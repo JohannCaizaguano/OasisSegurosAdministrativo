@@ -54,10 +54,12 @@ export function useSaldoOperadora() {
   });
 }
 
-export function useIndicadores() {
+export function useIndicadores(rango?: { desde?: string; hasta?: string }) {
+  // Sin rango, todos los consumidores comparten la misma clave de caché.
+  const clave = rango && (rango.desde || rango.hasta) ? rango : undefined;
   return useQuery({
-    queryKey: ['indicadores'],
-    queryFn: () => dashboardApi.indicadores(),
+    queryKey: ['indicadores', clave ?? null],
+    queryFn: () => dashboardApi.indicadores(clave),
   });
 }
 

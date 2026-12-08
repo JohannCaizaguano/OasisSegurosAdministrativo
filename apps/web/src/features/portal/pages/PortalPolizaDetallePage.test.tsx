@@ -9,7 +9,7 @@ import { portalApi } from '../api';
 import { polizaPortalDetalle } from '../test-datos';
 import { PortalPolizaDetallePage } from './PortalPolizaDetallePage';
 
-vi.mock('../api', () => ({ portalApi: { poliza: vi.fn() } }));
+vi.mock('../api', () => ({ portalApi: { poliza: vi.fn(), documentosPoliza: vi.fn() } }));
 
 const ID = '11111111-1111-4111-8111-111111111111';
 
@@ -29,6 +29,7 @@ function montar() {
 
 beforeEach(() => {
   vi.mocked(portalApi.poliza).mockResolvedValue(polizaPortalDetalle());
+  vi.mocked(portalApi.documentosPoliza).mockResolvedValue([]);
 });
 
 afterEach(() => {
@@ -48,6 +49,21 @@ describe('PortalPolizaDetallePage', () => {
     expect(screen.getByRole('list', { name: 'Cuotas de la póliza POL-0001' })).toBeInTheDocument();
     expect(screen.getByText('Cuota 2')).toBeInTheDocument();
     expect(screen.getByText(/Venció la cuota 2 el 15\/11\/2026/)).toBeInTheDocument();
+  });
+
+  it('muestra bien asegurado, beneficiarios y deducible cuando existen (HU-69)', async () => {
+    vi.mocked(portalApi.poliza).mockResolvedValue(
+      polizaPortalDetalle({
+        bienAsegurado: 'Titular: Ana Pérez',
+        beneficiarios: 'Carlos Pérez',
+        deducible: '$150 por evento',
+      }),
+    );
+    montar();
+
+    expect(await screen.findByText('Titular: Ana Pérez')).toBeInTheDocument();
+    expect(screen.getByText('Carlos Pérez')).toBeInTheDocument();
+    expect(screen.getByText('$150 por evento')).toBeInTheDocument();
   });
 
   it('un 404 del API muestra «No encontrado» sin datos de la póliza', async () => {

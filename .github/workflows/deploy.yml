@@ -33,7 +33,57 @@ jobs:
           password: ${{ secrets.GITHUB_TOKEN }}
       - id: version
         run: echo "tag=${GITHUB_REF_NAME#v}" >> "$GITHUB_OUTPUT"
-      - uses: docker/build-push-action@10e90e3645eae34f1e60eeb005ba3a3d33f178e8 # v6.19.2
+      - name: Construir oasis-api (escaneo previo a publicar)
+        uses: docker/build-push-action@10e90e3645eae34f1e60eeb005ba3a3d33f178e8 # v6.19.2
+        with:
+          context: .
+          file: apps/api/Dockerfile
+          target: runtime
+          push: false
+          load: true
+          tags: oasis-api:scan
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+      - name: Grype (oasis-api)
+        uses: anchore/scan-action@11983a512817154c80a9db660c1a184be7513ed6 # v7.4.3
+        with:
+          image: oasis-api:scan
+          severity-cutoff: critical
+          fail-build: true
+      - name: Construir oasis-api-migrator (escaneo previo a publicar)
+        uses: docker/build-push-action@10e90e3645eae34f1e60eeb005ba3a3d33f178e8 # v6.19.2
+        with:
+          context: .
+          file: apps/api/Dockerfile
+          target: migrator
+          push: false
+          load: true
+          tags: oasis-api-migrator:scan
+          cache-from: type=gha
+      - name: Grype (oasis-api-migrator)
+        uses: anchore/scan-action@11983a512817154c80a9db660c1a184be7513ed6 # v7.4.3
+        with:
+          image: oasis-api-migrator:scan
+          severity-cutoff: critical
+          fail-build: true
+      - name: Construir oasis-web (escaneo previo a publicar)
+        uses: docker/build-push-action@10e90e3645eae34f1e60eeb005ba3a3d33f178e8 # v6.19.2
+        with:
+          context: .
+          file: apps/web/Dockerfile
+          target: runtime
+          push: false
+          load: true
+          tags: oasis-web:scan
+          cache-from: type=gha
+      - name: Grype (oasis-web)
+        uses: anchore/scan-action@11983a512817154c80a9db660c1a184be7513ed6 # v7.4.3
+        with:
+          image: oasis-web:scan
+          severity-cutoff: critical
+          fail-build: true
+      - name: Publicar oasis-api
+        uses: docker/build-push-action@10e90e3645eae34f1e60eeb005ba3a3d33f178e8 # v6.19.2
         with:
           context: .
           file: apps/api/Dockerfile
@@ -43,8 +93,8 @@ jobs:
             ghcr.io/${{ github.repository_owner }}/oasis-api:sha-${{ github.sha }}
             ghcr.io/${{ github.repository_owner }}/oasis-api:${{ steps.version.outputs.tag }}
           cache-from: type=gha
-          cache-to: type=gha,mode=max
-      - uses: docker/build-push-action@10e90e3645eae34f1e60eeb005ba3a3d33f178e8 # v6.19.2
+      - name: Publicar oasis-api-migrator
+        uses: docker/build-push-action@10e90e3645eae34f1e60eeb005ba3a3d33f178e8 # v6.19.2
         with:
           context: .
           file: apps/api/Dockerfile
@@ -54,7 +104,8 @@ jobs:
             ghcr.io/${{ github.repository_owner }}/oasis-api-migrator:sha-${{ github.sha }}
             ghcr.io/${{ github.repository_owner }}/oasis-api-migrator:${{ steps.version.outputs.tag }}
           cache-from: type=gha
-      - uses: docker/build-push-action@10e90e3645eae34f1e60eeb005ba3a3d33f178e8 # v6.19.2
+      - name: Publicar oasis-web
+        uses: docker/build-push-action@10e90e3645eae34f1e60eeb005ba3a3d33f178e8 # v6.19.2
         with:
           context: .
           file: apps/web/Dockerfile
@@ -69,7 +120,7 @@ jobs:
     name: Desplegar en el VPS
     needs: publicar
     runs-on: ubuntu-latest
-    environment: produccion
+    environment: production
     permissions: {}
     steps:
       - name: Despliegue por SSH
@@ -80,19 +131,7 @@ jobs:
           key: ${{ secrets.VPS_SSH_KEY }}
           script: |
             set -euo pipefail
-            cd /opt/oasis
-            # `sed` sale con 0 aunque no sustituya nada, así que el `|| echo`
-            # no se disparaba y OASIS_TAG se quedaba sin definir: compose
-            # usaba el `:latest` por defecto y desplegaba la imagen vieja.
-            if grep -q '^OASIS_TAG=' .env; then
-              sed -i "s/^OASIS_TAG=.*/OASIS_TAG=${{ needs.publicar.outputs.tag }}/" .env
-            else
-              echo "OASIS_TAG=${{ needs.publicar.outputs.tag }}" >> .env
-            fi
-            grep '^OASIS_TAG=' .env
-            docker compose -f compose.prod.yaml pull
-            docker compose -f compose.prod.yaml run --rm migrate
-            docker compose -f compose.prod.yaml up -d
+            /opt/oasis/infra/scripts/deploy.sh "${{ needs.publicar.outputs.tag }}"
 
   smoke:
     name: Smoke test /api/v1/health

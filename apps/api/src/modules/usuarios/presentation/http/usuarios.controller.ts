@@ -1,6 +1,11 @@
-import type { ListarCuentasClienteQuery, Usuario as UsuarioRespuesta } from '@oasis/shared';
+import type {
+  CorregirCorreoInput,
+  ListarCuentasClienteQuery,
+  Usuario as UsuarioRespuesta,
+} from '@oasis/shared';
 import {
   actualizarUsuarioSchema,
+  corregirCorreoSchema,
   crearUsuarioSchema,
   idUuidParamSchema,
   listarCuentasClienteQuerySchema,
@@ -16,6 +21,7 @@ import { ZodBody, ZodParam, ZodQuery } from '../../../../common/pipes/zod-valida
 import { EventosSeguridadService } from '../../../../common/seguridad/eventos-seguridad.service';
 import { CrearUsuarioUseCase } from '../../application/use-cases/crear-usuario.use-case';
 import {
+  CorregirCorreoClienteUseCase,
   DesactivarCuentaClienteUseCase,
   ListarCuentasClienteUseCase,
   ReactivarCuentaClienteUseCase,
@@ -45,6 +51,7 @@ export class UsuariosController {
     private readonly restablecerContrasenaCliente: RestablecerContrasenaClienteUseCase,
     private readonly desactivarCuentaCliente: DesactivarCuentaClienteUseCase,
     private readonly reactivarCuentaCliente: ReactivarCuentaClienteUseCase,
+    private readonly corregirCorreoCliente: CorregirCorreoClienteUseCase,
     @Optional() private readonly eventosSeguridad?: EventosSeguridadService,
   ) {}
 
@@ -128,6 +135,18 @@ export class UsuariosController {
     return this.aRespuesta(await this.reactivarCuentaCliente.ejecutar(params.id));
   }
 
+  @Patch('clientes/:id/correo')
+  @Auditar('MODIFICAR', 'Usuario')
+  @ApiOperation({
+    summary: 'Corrige el correo de una cuenta cliente y cierra sus sesiones activas (ADMIN)',
+  })
+  async corregirCorreoDeCliente(
+    @ZodParam(idUuidParamSchema) params: ParamsId,
+    @ZodBody(corregirCorreoSchema) datos: CorregirCorreoInput,
+  ) {
+    return this.aRespuesta(await this.corregirCorreoCliente.ejecutar(params.id, datos.email));
+  }
+
   @Patch(':id')
   @Auditar('MODIFICAR', 'Usuario')
   @ApiOperation({ summary: 'Edita el nombre o el rol de un usuario del personal (ADMIN)' })
@@ -189,6 +208,7 @@ export class UsuariosController {
       id: usuario.id,
       email: usuario.email,
       nombre: usuario.nombre,
+      cargo: usuario.cargo,
       rol: usuario.rol,
       activo: usuario.activo,
       createdAt: usuario.createdAt,

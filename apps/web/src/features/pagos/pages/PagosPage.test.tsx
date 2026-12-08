@@ -541,7 +541,7 @@ describe('PagosPage — acciones y monto en el teléfono (D2)', () => {
     fireEvent.click(disparador);
 
     const items = await screen.findAllByRole('menuitem');
-    expect(items.map((item) => item.textContent)).toEqual(['Ver', 'Validar', 'Rechazar']);
+    expect(items.map((item) => item.textContent)).toEqual(['Ver', 'Editar', 'Validar', 'Rechazar']);
 
     fireEvent.click(screen.getByTestId(`menu-validar-${PAGO.id}`));
 
@@ -633,6 +633,54 @@ describe('PagosPage — validación en lote (HU-71)', () => {
     expect(
       within(dialogo).getByText(/El monto supera el saldo pendiente de la póliza/),
     ).toBeInTheDocument();
+  });
+
+  it('mantiene abierto el diálogo con los recibos aunque la lista deje de traer los pagos validados', async () => {
+    let validadosEnServidor = false;
+    listar.mockImplementation(async (filtros) => {
+      if (filtros.pageSize === 1) {
+        return conteo(0);
+      }
+      return paginada(validadosEnServidor ? [PAGO_VALIDADO] : [PAGO, PAGO_2]);
+    });
+    vi.mocked(pagosApi.validarLote).mockImplementation(async () => {
+      validadosEnServidor = true;
+      return {
+        validados: [
+          { pagoId: PAGO.id, reciboId: RECIBO_ID, codigo: 'RC-LOTE0001' },
+          { pagoId: PAGO_2.id, reciboId: RECIBO_ID, codigo: 'RC-LOTE0002' },
+        ],
+        fallidos: [],
+      };
+    });
+    montar();
+    await screen.findByText('DB-0009');
+
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Seleccionar todos en esta página' }));
+    fireEvent.click(
+      within(screen.getByRole('region', { name: 'Acciones en lote' })).getByRole('button', {
+        name: 'Validar seleccionados',
+      }),
+    );
+    const dialogo = await screen.findByRole('dialog', { name: 'Validar pagos en lote' });
+    fireEvent.click(within(dialogo).getByRole('checkbox'));
+    fireEvent.click(within(dialogo).getByRole('button', { name: 'Validar 2 pagos' }));
+
+    // La lista se refresca sin los pagos ya validados; la selección del lote no depende de ella.
+    await waitFor(() => expect(screen.getByTestId('conteo-pagos')).toHaveTextContent('1 pagos'));
+
+    expect(screen.getByRole('dialog', { name: 'Validar pagos en lote' })).toBeInTheDocument();
+    expect(within(dialogo).getByText('DB-0009')).toBeInTheDocument();
+    expect(within(dialogo).getByRole('link', { name: 'RC-LOTE0001' })).toBeInTheDocument();
+    expect(within(dialogo).getByRole('link', { name: 'RC-LOTE0002' })).toBeInTheDocument();
+
+    fireEvent.click(within(dialogo).getByRole('button', { name: 'Cerrar' }));
+    await waitFor(() =>
+      expect(
+        screen.queryByRole('dialog', { name: 'Validar pagos en lote' }),
+      ).not.toBeInTheDocument(),
+    );
+    expect(screen.queryByRole('region', { name: 'Acciones en lote' })).not.toBeInTheDocument();
   });
 
   it('limpia la selección al cambiar de página o filtro', async () => {

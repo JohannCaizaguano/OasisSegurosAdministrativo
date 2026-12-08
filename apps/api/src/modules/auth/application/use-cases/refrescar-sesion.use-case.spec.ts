@@ -27,6 +27,7 @@ function crearDependencias(
     buscarPorEmail: jest.fn(),
     buscarPorId: jest.fn().mockResolvedValue(usuario),
     actualizarPasswordHash: jest.fn(),
+    actualizarPerfil: jest.fn(),
   };
   const emisor: EmisorTokensPort = {
     emitir: jest.fn().mockImplementation((_payload, familia) =>
@@ -51,6 +52,8 @@ function crearDependencias(
     cerrar: jest.fn(),
     cerrarDemas: jest.fn(),
     cerrarTodas: jest.fn(),
+    listar: jest.fn(),
+    existe: jest.fn(),
   };
   return { usuarios, emisor, almacen };
 }

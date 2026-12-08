@@ -1,7 +1,7 @@
 name: oasis
 
 # Despliegue en el VPS (OVHcloud). Las imágenes se publican en GHCR desde
-# .github/workflows/deploy.yml. Para empezar: cp .env.example .env y editar.
+# .github/workflows/deploy.yml. Para empezar: cp .env.example .env.prod y editar.
 x-logging: &logging
   logging:
     driver: json-file
@@ -9,8 +9,19 @@ x-logging: &logging
       max-size: '10m'
       max-file: '3'
 
+# Endurecimiento base (HT-05): raíz de solo lectura, sin capacidades de Linux
+# y sin escalación de privilegios.
+x-endurecido: &endurecido
+  read_only: true
+  cap_drop:
+    - ALL
+  security_opt:
+    - no-new-privileges:true
+  tmpfs:
+    - /tmp
+
 # La clave privada de la cuenta operadora vive en `.env.worker`, que SÓLO se
-# inyecta en el contenedor `worker` (ADR-006). `.env` nunca debe contener
+# inyecta en el contenedor `worker` (ADR-006). `.env.prod` nunca debe contener
 # OPERATOR_PRIVATE_KEY: el api y el migrador no la necesitan y no deben poder
 # leerla (visible en `docker inspect` y en /proc/1/environ).
 x-api-common: &api-common
@@ -24,18 +35,21 @@ x-api-common: &api-common
       condition: service_healthy
     redis:
       condition: service_healthy
-  <<: *logging
+  <<: [*logging, *endurecido]
 
 services:
   postgres:
-    image: postgres:17-alpine
+    image: postgres:17-alpine@sha256:f9cf3e1f0066f0eb0c48707d864f0ac5941e9ff454a072077d97a4d278d07d73
+    user: '70:70'
     restart: unless-stopped
     environment:
       POSTGRES_USER: ${POSTGRES_USER}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
       POSTGRES_DB: ${POSTGRES_DB}
+      OASIS_APP_PASSWORD: ${OASIS_APP_PASSWORD:?}
     volumes:
       - pgdata:/var/lib/postgresql/data
+      - ./infra/postgres/init:/docker-entrypoint-initdb.d:ro
     networks: [internal]
     healthcheck:
       test: ['CMD-SHELL', 'pg_isready -U ${POSTGRES_USER} -d ${POSTGRES_DB}']
@@ -45,12 +59,18 @@ services:
     deploy:
       resources:
         limits: { cpus: '1.0', memory: 1G }
-    <<: *logging
+    <<: [*logging, *endurecido]
+    tmpfs:
+      - /tmp
+      - /var/run/postgresql
 
   redis:
-    image: redis:7-alpine
+    image: redis:7-alpine@sha256:7f7d30b7fdd09467bac58198a1f166dd69789d348d4fe859cccb20e0cf287fbe
+    user: '999:999'
     restart: unless-stopped
-    command: ['redis-server', '--appendonly', 'yes']
+    command: ['redis-server', '--appendonly', 'yes', '--requirepass', '${REDIS_PASSWORD:?}']
+    environment:
+      REDISCLI_AUTH: ${REDIS_PASSWORD:?}
     volumes:
       - redisdata:/data
     networks: [internal]
@@ -62,11 +82,14 @@ services:
     deploy:
       resources:
         limits: { cpus: '0.5', memory: 512M }
-    <<: *logging
+    <<: [*logging, *endurecido]
 
   migrate:
     image: ${OASIS_MIGRATOR_IMAGE:-ghcr.io/oasis-seguros/oasis-api-migrator}:${OASIS_TAG:-latest}
-    env_file: [.env]
+    env_file: [.env.prod]
+    environment:
+      # Prisma CLI lee DATABASE_URL; aquí se sobrescribe con el usuario migrador (HT-05).
+      DATABASE_URL: ${MIGRATION_DATABASE_URL:?}
     networks: [internal]
     depends_on:
       postgres:
@@ -75,11 +98,16 @@ services:
     deploy:
       resources:
         limits: { cpus: '0.5', memory: 512M }
-    <<: *logging
+    <<: [*logging, *endurecido]
 
   api:
     <<: *api-common
-    env_file: [.env]
+    env_file: [.env.prod]
+    environment:
+      ARCHIVOS_DIR: /var/lib/oasis/archivos
+      REDIS_PASSWORD: ${REDIS_PASSWORD:?}
+    volumes:
+      - archivos-data:/var/lib/oasis/archivos
     networks: [internal, edge]
     expose: ['3000']
     deploy:
@@ -94,9 +122,10 @@ services:
     expose: ['9101']
     environment:
       WORKER_METRICS_PORT: '9101'
-    # `.env.worker` se carga DESPUÉS de `.env`, de modo que sus variables
+      REDIS_PASSWORD: ${REDIS_PASSWORD:?}
+    # `.env.worker` se carga DESPUÉS de `.env.prod`, de modo que sus variables
     # tienen prioridad. Solo el worker recibe este archivo.
-    env_file: [.env, .env.worker]
+    env_file: [.env.prod, .env.worker]
     # internal para hablar con postgres/redis; edge para salir a Internet (RPC).
     networks: [internal, edge]
     # El worker no expone HTTP: el HEALTHCHECK de la imagen no aplica.
@@ -109,7 +138,7 @@ services:
   web:
     image: ${OASIS_WEB_IMAGE:-ghcr.io/oasis-seguros/oasis-web}:${OASIS_TAG:-latest}
     restart: unless-stopped
-    env_file: [.env]
+    env_file: [.env.prod]
     environment:
       DOMAIN: ${DOMAIN:-localhost}
     ports:
@@ -123,7 +152,14 @@ services:
     deploy:
       resources:
         limits: { cpus: '0.5', memory: 256M }
-    <<: *logging
+    <<: [*logging, *endurecido]
+    # Única excepción a cap_drop: [ALL] (HT-05): Caddy corre sin root (`oasis`) con
+    # `no-new-privileges:true`; `NET_BIND_SERVICE` y `ip_unprivileged_port_start=80`
+    # le permiten enlazar los puertos 80 y 443 sin `bind: permission denied`.
+    cap_add:
+      - NET_BIND_SERVICE
+    sysctls:
+      - net.ipv4.ip_unprivileged_port_start=80
 
 networks:
   internal:
@@ -135,5 +171,6 @@ networks:
 volumes:
   pgdata:
   redisdata:
+  archivos-data:
   caddy_data:
   caddy_config:

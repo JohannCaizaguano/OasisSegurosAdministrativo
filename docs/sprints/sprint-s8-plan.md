@@ -6,9 +6,7 @@
   las incidencias de aceptación requieren una nueva decisión de alcance y estimación.
 - **Épicas:** EP-01 (HU-31, HU-52, HU-62), EP-03 (HU-68), EP-04 (HU-50), EP-07 (HT-08) y EP-08
   (HT-09, HT-11).
-- **Fechas objetivo:** 14/12/2026 – 25/12/2026, con cierre objetivo la fecha por confirmar. H5 y H7 tienen como
-  objetivo la fecha por confirmar y H8 la fecha por confirmar; todas dependen de cerrar antes la evaluación y se reprograman si el
-  VPS no está disponible.
+- **Fechas objetivo:** 14/12/2026 – 25/12/2026, con cierre objetivo el 23/12/2026 (sujeto al cierre de la evaluación). H5 y H7 tienen como objetivo el 18/12/2026 y H8 el 23/12/2026; todas las fechas remotas se reprograman si el VPS no está disponible.
 - **Nombre del sprint:** «Pagos notificados, aceptación y entrega». Sale como `v1.1.0` (D1).
 - **Rama:** `feat/sprint-s8-aceptacion-entrega`. **Hasta tres commits** (D19) y un solo PR.
 - **Ejecuta:** la sesión principal con `subagent-driven-development` y los agentes de área de
@@ -72,7 +70,7 @@ bloques **Ejemplo (orientativo)** muestran la forma o la parte delicada; se adap
 | desarrollador     | servidor, sesiones con Oasis, firmas                               | 5, 6    | pasos de T18–T20, T24–T26             |
 
 ```text
-Semana 1 (14–fecha por confirmar)
+Semana 1 (14–18/12, fechas objetivo)
   Fase 0  sesión principal ── T0 pendientes del S7, rama, dependencias, datos de la sesión, línea base
   Fase 1  contrato-shared ── T1 → T2        documentacion ── T3 (en paralelo)
   Fase 2  ┌ backend-api ── T4 → T5 → T6 → T7 → T8
@@ -84,17 +82,17 @@ Semana 1 (14–fecha por confirmar)
   Fase 5  T18 despliegue, flujo principal con datos de PRUEBA, ZAP y alerta de prueba (fecha por confirmar)
           T19 importación de los datos reales por el personal de Oasis (fecha por confirmar)
           T20 sesión de aceptación (fecha por confirmar)
-Semana 2 (21–25/12)
+Semana 2 (21–25/12, fechas objetivo)
   Fase 6  documentacion ── T21 acta, incidencias, ZAP y ASVS · dueños + verificador ── T22
-          correcciones bloqueantes → COMMIT 2 (fix), si hace falta (21–fecha por confirmar) ·
+          correcciones bloqueantes → COMMIT 2 (fix), si hace falta (fecha por confirmar) ·
           documentacion ── T23 manuales finales · T24 capacitación (fecha por confirmar) · T25 acta de entrega ·
           T26 paso a producción (fecha por confirmar) · sesión principal ── T27 informe y COMMIT 3 (fecha por confirmar)
 ```
 
 **Por qué el orden.** HT-08 va después de la evaluación del S7 para no alterar la versión medida
-(D1). El commit 1 debe existir la fecha por confirmar para que el despliegue de la fecha por confirmar incluya todo lo que el
+(D1). El commit 1 debe estar listo antes del despliegue (fecha por confirmar) para que incluya todo lo que el
 personal usará en la aceptación. Si la semana 1 termina antes, la Fase 4 se adelanta: lo que no se
-mueve son las fechas con Oasis.
+mueve son las fechas acordadas con Oasis.
 
 **Traspasos.** Cada agente cierra su tarea con una nota en `.superpowers/sdd/sprint-s8-plan/<agente>.md`
 (qué hizo, salida resumida de sus comandos, desvíos con su motivo y lo que necesita el siguiente) y

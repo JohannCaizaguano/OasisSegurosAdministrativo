@@ -3,8 +3,9 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
 
 import { ApiError } from '@/lib/api-client';
+import { descargarBlob } from '@/lib/descarga';
 
-import { recibosApi } from './api';
+import { recibosApi, type FiltrosRecibos } from './api';
 
 /** D9: el estado se vuelve a pedir cada 10 s solo mientras el registro está en curso. */
 const SONDEO_MS = 10_000;
@@ -14,10 +15,7 @@ function enCurso(estado: EstadoRecibo | undefined): boolean {
 }
 
 /** `sondeo` se apaga en las consultas que solo leen `meta.total` (las cifras de la franja). */
-export function useRecibos(
-  filtros: { page: number; pageSize: number; estado?: EstadoRecibo; clienteId?: string },
-  sondeo = true,
-) {
+export function useRecibos(filtros: FiltrosRecibos, sondeo = true) {
   return useQuery({
     queryKey: ['recibos', filtros],
     queryFn: () => recibosApi.listar(filtros),
@@ -90,6 +88,39 @@ export function useUltimoReintento(id: string, habilitado: boolean) {
     queryKey: ['recibo', id, 'ultimo-reintento'],
     queryFn: () => recibosApi.ultimoReintento(id),
     enabled: habilitado,
+  });
+}
+
+export function useReenviarCorreoRecibo() {
+  return useMutation({
+    mutationFn: (id: string) => recibosApi.reenviarCorreo(id),
+    onSuccess: (respuesta) => {
+      if (respuesta.correoEnviado) {
+        toast.success('Correo del recibo reenviado al cliente');
+      } else {
+        toast.error('No fue posible encolar el correo del recibo');
+      }
+    },
+    onError: (error) => {
+      toast.error(
+        error instanceof ApiError ? error.message : 'No fue posible reenviar el correo del recibo',
+      );
+    },
+  });
+}
+
+export function useDescargarReciboPdf(esCliente = false) {
+  return useMutation({
+    mutationFn: ({ id }: { id: string; codigo?: string }) =>
+      esCliente ? recibosApi.descargarMiPdf(id) : recibosApi.descargarPdf(id),
+    onSuccess: ({ contenido, nombre }, { codigo }) => {
+      descargarBlob(contenido, nombre ?? `recibo-${codigo ?? 'oasis'}.pdf`);
+    },
+    onError: (error) => {
+      toast.error(
+        error instanceof ApiError ? error.message : 'No fue posible descargar el recibo en PDF',
+      );
+    },
   });
 }
 

@@ -101,7 +101,11 @@ describe('RedisAlmacenSesionesAdapter — cerrarTodas (D8)', () => {
     await adaptador.cerrarTodas(usuarioId);
 
     expect(scanStream).toHaveBeenCalledWith({ match: `sesion:${usuarioId}:*`, count: 100 });
-    expect(del).toHaveBeenCalledWith(...llaves);
+    expect(del).toHaveBeenCalledWith(
+      ...llaves,
+      `sesion:meta:${usuarioId}:sid-1`,
+      `sesion:meta:${usuarioId}:sid-2`,
+    );
   });
 
   it('no falla si el usuario no tiene sesiones', async () => {
@@ -127,5 +131,84 @@ describe('RedisAlmacenSesionesAdapter — cerrarTodas (D8)', () => {
     } finally {
       jest.useRealTimers();
     }
+  });
+});
+
+describe('RedisAlmacenSesionesAdapter — metadatos y listado (HU-64)', () => {
+  const logger = { setContext: jest.fn(), error: jest.fn() };
+
+  it('abrir guarda la sesión y sus metadatos con el mismo TTL', async () => {
+    const set = jest.fn().mockResolvedValue('OK');
+    const adaptador = new RedisAlmacenSesionesAdapter(
+      { set } as unknown as Redis,
+      logger as unknown as PinoLogger,
+    );
+
+    await adaptador.abrir('u-1', 'sid-1', 'jti-1', {
+      ipRed: '190.10.20.0/24',
+      dispositivo: 'Chrome en Linux',
+    });
+
+    expect(set).toHaveBeenCalledWith('sesion:u-1:sid-1', 'jti-1', 'EX', expect.any(Number));
+    expect(set).toHaveBeenCalledWith(
+      'sesion:meta:u-1:sid-1',
+      expect.stringContaining('"ipRed":"190.10.20.0/24"'),
+      'EX',
+      expect.any(Number),
+    );
+  });
+
+  it('listar devuelve las sesiones activas con sus metadatos ordenadas por última actividad desc', async () => {
+    const llaves = ['sesion:u-1:sid-1', 'sesion:u-1:sid-2'];
+    const mget = jest.fn().mockResolvedValue([
+      JSON.stringify({
+        ipRed: '190.10.20.0/24',
+        dispositivo: 'Chrome',
+        creadaEn: '2026-12-07T08:00:00.000Z',
+        ultimaActividadEn: '2026-12-07T09:00:00.000Z',
+      }),
+      JSON.stringify({
+        ipRed: '190.10.21.0/24',
+        dispositivo: 'Firefox',
+        creadaEn: '2026-12-07T10:00:00.000Z',
+        ultimaActividadEn: '2026-12-07T11:00:00.000Z',
+      }),
+    ]);
+    const scanStream = jest.fn(() => ({
+      [Symbol.asyncIterator]: () => {
+        let pendiente = true;
+        return {
+          next: () => {
+            if (pendiente) {
+              pendiente = false;
+              return Promise.resolve({ done: false as const, value: llaves });
+            }
+            return Promise.resolve({ done: true as const, value: undefined });
+          },
+        };
+      },
+    }));
+    const adaptador = new RedisAlmacenSesionesAdapter(
+      { scanStream, mget } as unknown as Redis,
+      logger as unknown as PinoLogger,
+    );
+
+    const sesiones = await adaptador.listar('u-1');
+
+    expect(mget).toHaveBeenCalledWith('sesion:meta:u-1:sid-1', 'sesion:meta:u-1:sid-2');
+    expect(sesiones.map((s) => s.sid)).toEqual(['sid-2', 'sid-1']);
+    expect(sesiones[0]?.dispositivo).toBe('Firefox');
+  });
+
+  it('cerrar borra la llave de sesión y sus metadatos', async () => {
+    const del = jest.fn().mockResolvedValue(2);
+    const adaptador = new RedisAlmacenSesionesAdapter(
+      { del } as unknown as Redis,
+      logger as unknown as PinoLogger,
+    );
+
+    await adaptador.cerrar('u-1', 'sid-1');
+
+    expect(del).toHaveBeenCalledWith('sesion:u-1:sid-1', 'sesion:meta:u-1:sid-1');
   });
 });

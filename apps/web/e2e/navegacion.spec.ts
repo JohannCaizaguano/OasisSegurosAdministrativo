@@ -103,7 +103,7 @@ test.describe('escritorio', () => {
     await iniciarSesion(page, OPERADOR.email, OPERADOR.password);
 
     const buscador = page.getByRole('combobox', { name: 'Buscar cliente' });
-    await expect(buscador).toHaveAttribute('placeholder', 'Buscar cliente o ir a…');
+    await expect(buscador).toHaveAttribute('placeholder', 'Buscar cliente, póliza o recibo…');
     await page.keyboard.press('Control+k');
     await expect(buscador).toBeFocused();
     await expect(page.getByRole('listbox', { name: 'Accesos rápidos' })).toBeVisible();

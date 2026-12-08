@@ -3,23 +3,25 @@ import {
   CornerDownLeft,
   FilePlus2,
   FileText,
+  Receipt,
   ScanSearch,
   Search,
+  ShieldCheck,
   ShieldPlus,
+  UserRound,
   type LucideIcon,
 } from 'lucide-react';
 import { useEffect, useId, useRef, useState, type CSSProperties, type KeyboardEvent } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 
 import { Input } from '@/components/ui/input';
-import { useClientes } from '@/features/clientes/hooks';
-import { avatarCliente, nombreCliente } from '@/features/clientes/nombre-cliente';
+import { useBusquedaGlobal } from '@/features/busqueda/hooks';
 import { useDebounce } from '@/lib/use-debounce';
 import { cn } from '@/lib/utils';
 
 import { partirCoincidencia } from './coincidencia';
 
-/** El API devuelve como máximo cuatro por grupo: la lista desplegable se queda corta y legible. */
+/** Cada grupo se queda corto y legible: la lista desplegable no se vuelve un índice. */
 const POR_GRUPO = 4;
 
 /** Un campo de formulario con foco no pierde el texto: la tecla `/` es solo para el buscador. */
@@ -40,8 +42,13 @@ interface Opcion {
   titulo: string;
   /** Identificación del cliente o qué hace el acceso, en caption bajo el título. */
   apoyo: string;
-  icono?: LucideIcon;
-  avatar?: ReturnType<typeof avatarCliente>;
+  icono: LucideIcon;
+}
+
+interface Grupo {
+  clave: string;
+  titulo: string;
+  opciones: Opcion[];
 }
 
 // ponytail: «Registrar pago» y «Nueva póliza» llevan a la lista; abrir su formulario directo
@@ -106,8 +113,8 @@ interface Props {
 
 /**
  * Buscador global de la cabecera del personal (DESIGN.md §Cabecera del personal): campo de 44 px
- * con `/` y Ctrl/⌘ K como atajos, búsqueda de clientes en el servidor con retardo y, con el campo
- * vacío, accesos rápidos; todo en un combobox ARIA.
+ * con `/` y Ctrl/⌘ K como atajos, búsqueda en el servidor con retardo de clientes, pólizas y
+ * recibos, y accesos rápidos con el campo vacío; todo en un combobox ARIA.
  */
 export function BuscadorGlobal({
   className,
@@ -129,22 +136,45 @@ export function BuscadorGlobal({
   const [activo, setActivo] = useState(-1);
 
   const q = useDebounce(texto.trim());
-  // ponytail: solo clientes, lo único que el API busca con `q`; pólizas y recibos cuando el API
-  // tenga `q` (GET /clientes?q= es la única ruta hoy).
-  const consulta = useClientes(
-    { q, estado: 'ACTIVOS', page: 1, pageSize: POR_GRUPO },
-    q.length > 0,
-  );
+  const consulta = useBusquedaGlobal(q);
   const hayTexto = texto.trim().length > 0;
-  // ponytail: ClientesPage aún no lee `?q=` de la URL; hasta entonces abre la lista sin filtrar.
-  const clientes: Opcion[] = (consulta.data?.data ?? []).slice(0, POR_GRUPO).map((cliente) => ({
-    id: `opcion-${cliente.id}`,
-    to: `/clientes/${cliente.id}`,
-    titulo: nombreCliente(cliente),
-    apoyo: cliente.identificacion,
-    avatar: avatarCliente(cliente),
-  }));
-  const opciones = hayTexto ? clientes : ACCESOS;
+
+  const resultados = consulta.data;
+  const buscar = (
+    lista: { id: string; titulo: string; subtitulo: string; ruta: string }[] = [],
+    grupo: string,
+    icono: LucideIcon,
+  ): Opcion[] =>
+    lista.slice(0, POR_GRUPO).map((resultado) => ({
+      id: `${idBase}-${grupo}-${resultado.id}`,
+      to: resultado.ruta,
+      titulo: resultado.titulo,
+      apoyo: resultado.subtitulo,
+      icono,
+    }));
+
+  const grupos: Grupo[] = hayTexto
+    ? [
+        {
+          clave: 'clientes',
+          titulo: 'Clientes',
+          opciones: buscar(resultados?.clientes, 'clientes', UserRound),
+        },
+        {
+          clave: 'polizas',
+          titulo: 'Pólizas',
+          opciones: buscar(resultados?.polizas, 'polizas', ShieldCheck),
+        },
+        {
+          clave: 'recibos',
+          titulo: 'Recibos',
+          opciones: buscar(resultados?.recibos, 'recibos', Receipt),
+        },
+      ].filter((grupo) => grupo.opciones.length > 0)
+    : [{ clave: 'accesos', titulo: 'Accesos rápidos', opciones: ACCESOS }];
+
+  // La navegación por teclado recorre los grupos como una sola lista.
+  const opciones = grupos.flatMap((grupo) => grupo.opciones);
   const esperandoRetardo = q.length > 0 && texto.trim() !== q;
   const cargando = esperandoRetardo || (q.length > 0 && consulta.isFetching);
   const indiceActivo = activo >= 0 && activo < opciones.length ? activo : -1;
@@ -238,7 +268,7 @@ export function BuscadorGlobal({
     }
   }
 
-  const titulo = hayTexto ? 'Clientes' : 'Accesos rápidos';
+  let indice = 0;
 
   return (
     <div ref={contenedor} className={cn('relative min-w-0', className)}>
@@ -251,14 +281,14 @@ export function BuscadorGlobal({
         id={`${idBase}-campo`}
         type="search"
         role="combobox"
-        aria-label="Buscar cliente"
+        aria-label="Buscar cliente, póliza o recibo"
         aria-expanded={abierto}
         aria-controls={idLista}
         aria-activedescendant={opcionActiva?.id}
         aria-autocomplete="list"
         aria-keyshortcuts="/ Control+K Meta+K"
         autoComplete="off"
-        placeholder="Buscar cliente o ir a…"
+        placeholder="Buscar cliente, póliza o recibo…"
         value={texto}
         onChange={(evento) => alCambiarTexto(evento.target.value)}
         onFocus={() => {
@@ -291,13 +321,10 @@ export function BuscadorGlobal({
             enDialogo ? 'mt-3' : 'absolute top-[calc(100%+6px)] left-0 z-50 w-full shadow-lg',
           )}
         >
-          <p className="px-3 pt-1 pb-1.5 text-tabla font-semibold tracking-[0.06em] text-muted-foreground uppercase">
-            {titulo}
-          </p>
           <div
             id={idLista}
             role="listbox"
-            aria-label={hayTexto ? 'Resultados de clientes' : titulo}
+            aria-label={hayTexto ? 'Resultados de la búsqueda' : 'Accesos rápidos'}
             className="grid"
           >
             {hayTexto && consulta.isError ? (
@@ -313,97 +340,93 @@ export function BuscadorGlobal({
                 Sin coincidencias
               </p>
             ) : (
-              opciones.map((opcion, indice) => {
-                const Icono = opcion.icono;
-                const activa = indice === indiceActivo;
-                const idApoyo = `${opcion.id}-apoyo`;
-                return (
-                  <Link
-                    viewTransition
-                    key={opcion.id}
-                    id={opcion.id}
-                    to={opcion.to}
-                    role="option"
-                    aria-selected={activa}
-                    // El cliente se nombra con su identificación; el acceso se describe aparte.
-                    aria-describedby={opcion.avatar ? undefined : idApoyo}
-                    tabIndex={-1}
-                    onMouseDown={(evento) => evento.preventDefault()}
-                    onMouseMove={() => {
-                      if (!activa) {
-                        setActivo(indice);
-                      }
-                    }}
-                    onClick={() => {
-                      setAbierto(false);
-                      setActivo(-1);
-                      alNavegar?.();
-                    }}
-                    className={cn(
-                      'group flex min-h-[52px] animate-fila items-center gap-3 rounded-md px-3 py-1.5 text-cuerpo transition-[background-color,box-shadow] duration-150 escalonado',
-                      activa && 'bg-background shadow-[inset_2px_0_0_var(--foreground)]',
-                    )}
-                    style={{ '--i': indice } as CSSProperties}
+              grupos.map((grupo) => (
+                <div key={grupo.clave} role="group" aria-label={grupo.titulo} className="grid">
+                  <p
+                    aria-hidden="true"
+                    className="px-3 pt-1 pb-1.5 text-tabla font-semibold tracking-[0.06em] text-muted-foreground uppercase"
                   >
-                    {opcion.avatar ? (
-                      <span
-                        aria-hidden="true"
+                    {grupo.titulo}
+                  </p>
+                  {grupo.opciones.map((opcion) => {
+                    const Icono = opcion.icono;
+                    const posicion = indice++;
+                    const activa = posicion === indiceActivo;
+                    const idApoyo = `${opcion.id}-apoyo`;
+                    return (
+                      <Link
+                        viewTransition
+                        key={opcion.id}
+                        id={opcion.id}
+                        to={opcion.to}
+                        role="option"
+                        aria-selected={activa}
+                        aria-describedby={idApoyo}
+                        tabIndex={-1}
+                        onMouseDown={(evento) => evento.preventDefault()}
+                        onMouseMove={() => {
+                          if (!activa) {
+                            setActivo(posicion);
+                          }
+                        }}
+                        onClick={() => {
+                          setAbierto(false);
+                          setActivo(-1);
+                          alNavegar?.();
+                        }}
                         className={cn(
-                          'grid size-8 shrink-0 place-items-center bg-secondary text-mini font-bold text-foreground ring-2 ring-card',
-                          opcion.avatar.forma === 'circulo' ? 'rounded-full' : 'rounded-md',
+                          'group flex min-h-[52px] animate-fila items-center gap-3 rounded-md px-3 py-1.5 text-cuerpo transition-[background-color,box-shadow] duration-150 escalonado',
+                          activa && 'bg-background shadow-[inset_2px_0_0_var(--foreground)]',
                         )}
+                        style={{ '--i': posicion } as CSSProperties}
                       >
-                        {opcion.avatar.texto}
-                      </span>
-                    ) : Icono ? (
-                      <span
-                        className={cn(
-                          'grid size-8 shrink-0 place-items-center rounded-md transition-colors duration-150',
-                          activa ? 'bg-card text-foreground' : 'bg-secondary text-muted-foreground',
-                        )}
-                      >
-                        <Icono aria-hidden="true" className="size-[18px]" />
-                      </span>
-                    ) : null}
-                    <span className="min-w-0 flex-1">
-                      <span className="block truncate font-medium">
-                        {opcion.avatar
-                          ? partirCoincidencia(opcion.titulo, q).map((tramo, numero) =>
-                              tramo.coincide ? (
-                                <mark
-                                  key={numero}
-                                  className="bg-transparent font-bold text-foreground"
-                                >
-                                  {tramo.texto}
-                                </mark>
-                              ) : (
-                                tramo.texto
-                              ),
-                            )
-                          : opcion.titulo}
-                      </span>
-                      <span
-                        id={idApoyo}
-                        aria-hidden={opcion.avatar ? undefined : true}
-                        className={cn(
-                          'block truncate text-caption text-muted-foreground',
-                          opcion.avatar && 'cifra',
-                        )}
-                      >
-                        {opcion.avatar ? <span className="sr-only">, </span> : null}
-                        {opcion.apoyo}
-                      </span>
-                    </span>
-                    <CornerDownLeft
-                      aria-hidden="true"
-                      className={cn(
-                        'size-4 shrink-0 text-muted-foreground transition-opacity duration-150',
-                        activa ? 'opacity-100' : 'opacity-0',
-                      )}
-                    />
-                  </Link>
-                );
-              })
+                        <span
+                          className={cn(
+                            'grid size-8 shrink-0 place-items-center rounded-md transition-colors duration-150',
+                            activa
+                              ? 'bg-card text-foreground'
+                              : 'bg-secondary text-muted-foreground',
+                          )}
+                        >
+                          <Icono aria-hidden="true" className="size-[18px]" />
+                        </span>
+                        <span className="min-w-0 flex-1">
+                          <span className="block truncate font-medium">
+                            {hayTexto
+                              ? partirCoincidencia(opcion.titulo, q).map((tramo, numero) =>
+                                  tramo.coincide ? (
+                                    <mark
+                                      key={numero}
+                                      className="bg-transparent font-bold text-foreground"
+                                    >
+                                      {tramo.texto}
+                                    </mark>
+                                  ) : (
+                                    tramo.texto
+                                  ),
+                                )
+                              : opcion.titulo}
+                          </span>
+                          <span
+                            id={idApoyo}
+                            aria-hidden="true"
+                            className="block truncate text-caption text-muted-foreground"
+                          >
+                            {opcion.apoyo}
+                          </span>
+                        </span>
+                        <CornerDownLeft
+                          aria-hidden="true"
+                          className={cn(
+                            'size-4 shrink-0 text-muted-foreground transition-opacity duration-150',
+                            activa ? 'opacity-100' : 'opacity-0',
+                          )}
+                        />
+                      </Link>
+                    );
+                  })}
+                </div>
+              ))
             )}
           </div>
           {enDialogo ? null : (

@@ -56,6 +56,9 @@ describe('AnonimizarClienteUseCase (D13)', () => {
       identificacion: expect.stringMatching(/^ANON-[0-9a-f]{8}$/) as unknown as string,
       email: `anonimizado+${CLIENTE}@invalid.local`,
       telefono: null,
+      direccion: null,
+      contactoAlterno: null,
+      representanteLegal: null,
       busqueda: null,
       activo: false,
     });

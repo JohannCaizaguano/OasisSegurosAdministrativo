@@ -6,6 +6,7 @@ import { PrismaService } from '../../../../infrastructure/prisma/prisma.service'
 import type {
   DatosIndicadoresPersonal,
   IndicadoresRepositoryPort,
+  RangoIndicadores,
 } from '../../application/ports/indicadores.repository.port';
 
 type CobroMensual = { mes: string; monto: string; pagos: number };
@@ -29,12 +30,15 @@ const DOS = (expresion: Prisma.Sql) => Prisma.sql`(${expresion})::numeric(14,2):
 export class PrismaIndicadoresRepository implements IndicadoresRepositoryPort {
   constructor(private readonly prisma: PrismaService) {}
 
-  async indicadoresPersonal(hoy: string): Promise<DatosIndicadoresPersonal> {
+  async indicadoresPersonal(
+    hoy: string,
+    rango?: RangoIndicadores,
+  ): Promise<DatosIndicadoresPersonal> {
     const [porValidar, antiguos, meses, cuotas, polizas, recibos, aseguradoras, ramos, proximas] =
       await Promise.all([
         this.porValidarTotales(),
         this.pagosPorValidarAntiguos(hoy),
-        this.cobranzaMensual(hoy),
+        this.cobranzaMensual(hoy, undefined, rango),
         this.resumenCuotas(hoy),
         this.resumenPolizas(hoy),
         this.resumenRecibos(),
@@ -175,10 +179,21 @@ export class PrismaIndicadoresRepository implements IndicadoresRepositoryPort {
   }
 
   /** Doce meses de Guayaquil hasta el actual, sin huecos; `clienteId` limita al portal. */
-  private cobranzaMensual(hoy: string, clienteId?: string): Promise<CobroMensual[]> {
+  private cobranzaMensual(
+    hoy: string,
+    clienteId?: string,
+    rango?: RangoIndicadores,
+  ): Promise<CobroMensual[]> {
     const filtroCliente = clienteId
       ? Prisma.sql`AND p."cliente_id" = ${clienteId}::uuid`
       : Prisma.empty;
+    // HU-30: con rango, la cobranza cuenta solo los pagos del periodo elegido.
+    const condiciones = [
+      rango?.desde ? Prisma.sql`g2."fecha_pago" >= ${rango.desde}::date` : null,
+      rango?.hasta ? Prisma.sql`g2."fecha_pago" <= ${rango.hasta}::date` : null,
+    ].filter((condicion): condicion is Prisma.Sql => condicion !== null);
+    const filtroRango =
+      condiciones.length > 0 ? Prisma.sql`AND ${Prisma.join(condiciones, ' AND ')}` : Prisma.empty;
     return this.prisma.$queryRaw<CobroMensual[]>`
       WITH meses AS (
         SELECT generate_series(
@@ -194,7 +209,7 @@ export class PrismaIndicadoresRepository implements IndicadoresRepositoryPort {
         SELECT g2."id", g2."monto", g2."fecha_pago"
         FROM "pago" g2
         JOIN "poliza" p ON p."id" = g2."poliza_id"
-        WHERE g2."estado" = 'VALIDADO' ${filtroCliente}
+        WHERE g2."estado" = 'VALIDADO' ${filtroCliente} ${filtroRango}
       ) g ON g."fecha_pago" >= m."inicio" AND g."fecha_pago" < m."inicio" + INTERVAL '1 month'
       GROUP BY m."inicio"
       ORDER BY m."inicio"`;

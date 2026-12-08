@@ -1,5 +1,17 @@
-import type { ResumenImportacion, TipoImportacion, VistaPreviaImportacion } from '@oasis/shared';
-import { TIPOS_IMPORTACION, tipoImportacionSchema } from '@oasis/shared';
+import type {
+  ImportacionResumen,
+  ListarImportacionesQuery,
+  ResumenImportacion,
+  RespuestaPaginada,
+  TipoImportacion,
+  VistaPreviaImportacion,
+} from '@oasis/shared';
+import {
+  idUuidParamSchema,
+  listarImportacionesQuerySchema,
+  TIPOS_IMPORTACION,
+  tipoImportacionSchema,
+} from '@oasis/shared';
 import {
   Controller,
   Get,
@@ -16,6 +28,7 @@ import { z } from 'zod';
 
 import { Auditar } from '../../../../common/auditoria/auditar.decorator';
 import { Roles, UsuarioActual, type UsuarioAutenticado } from '../../../../common/auth/decorators';
+import { generarCsvSeguro } from '../../../../common/csv/generar-csv';
 import {
   ZodBody,
   ZodParam,
@@ -24,7 +37,9 @@ import {
 } from '../../../../common/pipes/zod-validation.pipe';
 import { ValidacionError } from '../../../../shared-kernel/domain-error';
 import { ConfirmarImportacionUseCase } from '../../application/use-cases/confirmar-importacion.use-case';
+import { ExportarErroresImportacionUseCase } from '../../application/use-cases/exportar-errores-importacion.use-case';
 import { GenerarPlantillaUseCase } from '../../application/use-cases/generar-plantilla.use-case';
+import { ListarImportacionesUseCase } from '../../application/use-cases/listar-importaciones.use-case';
 import { VistaPreviaImportacionUseCase } from '../../application/use-cases/vista-previa-importacion.use-case';
 import { MAX_BYTES_ARCHIVO } from '../../domain/limites';
 import type { FormatoPlantilla } from '../../domain/plantilla';
@@ -47,6 +62,15 @@ function nombreDeArchivo(original: string): string {
   return nombre.slice(0, 200) || 'archivo';
 }
 
+/** Nombre del CSV de errores derivado del archivo importado, sin caracteres inseguros. */
+function nombreCsvErrores(nombreArchivo: string): string {
+  const base = nombreArchivo
+    .replace(/\.[^.]+$/, '')
+    .replace(/[^a-zA-Z0-9_-]+/g, '-')
+    .slice(0, 80);
+  return `errores-${base || 'importacion'}.csv`;
+}
+
 @ApiTags('importaciones')
 @Controller('importaciones')
 @Roles('ADMIN', 'OPERADOR')
@@ -55,6 +79,8 @@ export class ImportacionesController {
     private readonly vistaPrevia: VistaPreviaImportacionUseCase,
     private readonly confirmar: ConfirmarImportacionUseCase,
     private readonly generarPlantilla: GenerarPlantillaUseCase,
+    private readonly listarImportaciones: ListarImportacionesUseCase,
+    private readonly exportarErrores: ExportarErroresImportacionUseCase,
   ) {}
 
   @Post('vista-previa')
@@ -114,6 +140,41 @@ export class ImportacionesController {
       type: generada.tipoMime,
       disposition: `attachment; filename="${generada.nombre}"`,
       length: generada.contenido.length,
+    });
+  }
+
+  @Get()
+  @ApiOperation({ summary: 'Historial de importaciones con sus totales (HU-80)' })
+  async listar(
+    @ZodQuery(listarImportacionesQuerySchema) query: ListarImportacionesQuery,
+  ): Promise<RespuestaPaginada<ImportacionResumen>> {
+    const pagina = await this.listarImportaciones.ejecutar({
+      tipo: query.tipo,
+      pagina: query.page,
+      porPagina: query.pageSize,
+    });
+    return {
+      data: pagina.items,
+      meta: {
+        page: query.page,
+        pageSize: query.pageSize,
+        total: pagina.total,
+        totalPages: Math.ceil(pagina.total / query.pageSize),
+      },
+    };
+  }
+
+  @Get(':id/errores.csv')
+  @ApiOperation({ summary: 'Descarga en CSV las filas fallidas de una importación (HU-80)' })
+  async errores(@ZodParam(idUuidParamSchema) params: { id: string }): Promise<StreamableFile> {
+    const { nombreArchivo, errores } = await this.exportarErrores.ejecutar(params.id);
+    const contenido = generarCsvSeguro(
+      ['Fila', 'Columna', 'Mensaje'],
+      errores.map((error) => [error.fila, error.columna, error.mensaje]),
+    );
+    return new StreamableFile(Buffer.from(contenido, 'utf8'), {
+      type: 'text/csv; charset=utf-8',
+      disposition: `attachment; filename="${nombreCsvErrores(nombreArchivo)}"`,
     });
   }
 }
