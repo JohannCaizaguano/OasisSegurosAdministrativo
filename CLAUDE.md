@@ -29,9 +29,13 @@ leyendo varios archivos.
      nuevo dejan cada recibo con un solo evento `ReciboRegistrado`.
   6. `POST /api/v1/recibos/:id/anular` marca ANULADO y, si estaba anclado, encola `anular-recibo`;
      el worker llama a `anular()` en el contrato.
-- **Tareas del worker (S4):** `VencimientoCuotasTask` (`@Cron('5 0 * * *')` en
+- **Tareas del worker (S4 y S7):** `VencimientoCuotasTask` (`@Cron('5 0 * * *')` en
   `America/Guayaquil`) ejecuta `MarcarCuotasVencidasUseCase`, que marca VENCIDA toda cuota
-  PENDIENTE o PARCIAL vencida antes de hoy en un `updateMany` idempotente. `SaldoOperadoraTask`
+  PENDIENTE o PARCIAL vencida antes de hoy en un `updateMany` idempotente. `VencimientoPolizasTask`
+  (`@Cron('5 0 * * *')` en `America/Guayaquil`, HU-66) ejecuta `MarcarPolizasVencidasUseCase`, que
+  con `updateManyAndReturn` marca VENCIDA toda póliza VIGENTE con `fechaFin < hoy` e inserta una
+  fila `CAMBIAR_ESTADO` sobre `Poliza` en `BitacoraAuditoria` con `usuarioId = null` y
+  `detalle.origen = 'SISTEMA'`. `SaldoOperadoraTask`
   lee el saldo al arrancar y cada 5 min, escribe `operadora:saldo` en Redis (TTL 15 min), publica
   `oasis_operadora_saldo_pol` y, bajo `UMBRAL_SALDO_OPERADORA_POL` (solo en el entorno del worker,
   `umbralSaldoOperadoraDelEntorno`), un `warn` `saldo-operadora-bajo`. El API solo lee la llave en
@@ -51,7 +55,16 @@ leyendo varios archivos.
   `sid`.
 - La auditoría de mutaciones se instrumenta con `@Auditar(accion, entidad)` (`common/auditoria/`);
   `AuditoriaInterceptor`, global y declarado en `AuditoriaModule`, inserta en `BitacoraAuditoria`
-  tras la respuesta exitosa. La tabla es de solo inserción (trigger `bitacora_solo_insercion`).
+  tras la respuesta exitosa. La tabla es de solo inserción (trigger `bitacora_solo_insercion`);
+  `usuarioId` es opcional (`null` en eventos automáticos del sistema, que la SPA muestra como
+  «Sistema»).
+- Eventos de seguridad (HT-07): `EventosSeguridadService` (`common/seguridad/`, global en
+  `SeguridadModule`) escribe logs estructurados
+  `{ evento: 'seguridad', tipo, requestId, ruta, metodo, usuarioId?, ipRed }` sin datos personales
+  ni secretos (`ipRed` truncada a `/24` IPv4 o `/48` IPv6; `PINO_REDACT_PATHS` incluye
+  `req.body.token`) e incrementa `oasis_eventos_seguridad_total{tipo}` (`LOGIN_FALLIDO`,
+  `NO_AUTENTICADO` en 401 salvo `/auth/login`, `PROHIBIDO` en 403, `LIMITE` en 429,
+  `CAMBIO_CONTRASENA` y `CAMBIO_ROL`).
 - El middleware `sinCache` (`common/middleware/`, aplicado en `AppModule.configure`) pone
   `Cache-Control: no-store` en toda respuesta, incluidos los rechazos de los guards.
 - Las entradas se validan con `ZodBody`/`ZodParam`/`ZodQuery` y los esquemas de `@oasis/shared`.
@@ -64,26 +77,43 @@ leyendo varios archivos.
   `useFactory` + `inject` por token `Symbol`. Un módulo reutiliza otro importándolo (por ejemplo,
   `PagosModule` importa `RecibosModule` para usar `EmitirReciboUseCase` y `COLA_ANCLAJE`).
 
-## Clientes y pólizas (S3)
+## Clientes y pólizas (S3 y S7)
 
 - `GET /ramos` (ADMIN y OPERADOR) sirve el `Select` de ramo del formulario de póliza y devuelve
   los ramos activos `{ id, codigo, nombre }` ordenados por nombre, sin paginación. La migración
   `20261026000000_cobertura_ramos_s5` (D18) deja activos VIDA, ASISTENCIA_MEDICA, VEHICULOS,
   EQUIPOS_ELECTRONICOS, AEREO_DRONES y EQUIPOS_MAQUINARIA, y desactiva SALUD, INCENDIO y FIANZAS;
   las pólizas con esos ramos se conservan (RN-09) y el seed usa los mismos códigos. El catálogo hoy es de solo lectura.
+- Numeración automática (HU-65, ADR-035): `POST /polizas` asigna `POL-AAAA-NNNNN` sin huecos por
+  carreras mediante un upsert atómico sobre `secuencia_poliza (anio, ultimo_numero)` dentro de la
+  `$transaction` de alta (año de `America/Guayaquil`). `crearPolizaSchema` y
+  `actualizarPolizaSchema` rechazan `numero` (`strict`), el formulario no permite editarlo y las
+  pólizas históricas conservan el suyo.
+- Pólizas por vencer (HU-67): `GET /polizas` acepta `venceEnDias` (`30 | 60`) y
+  `venceDesde`/`venceHasta` (fuerzan `estado = VIGENTE` y orden por `fechaFin` ascendente respecto a
+  hoy en Guayaquil) y calcula `diasParaVencer` (`null` si no está vigente). `GET /indicadores`
+  incluye `polizasPorVencer30Dias`, enlazado desde `PanelPersonal` a `/polizas?venceEnDias=30`.
 - Ciclo de vida de la póliza (ADR-018): nace VIGENTE; `POST /polizas/:id/estado` solo acepta
   VIGENTE → VENCIDA o CANCELADA (ambos terminales) y queda en la bitácora como `CAMBIAR_ESTADO`;
-  `PATCH /polizas/:id` solo edita pólizas VIGENTE y no admite `clienteId` ni `estado`; la prima no
-  cambia si hay pagos VALIDADOS; `DELETE` no existe (RN-09). Renovar es crear una póliza nueva.
-- RN-01 vive en `CrearPagoUseCase`: póliza inexistente → 404 y no VIGENTE → 422
-  `POLIZA_NO_VIGENTE`, antes de resolver el método de pago.
+  `PATCH /polizas/:id` solo edita pólizas VIGENTE y no admite `clienteId`, `numero` ni `estado`; la
+  prima no cambia si hay pagos VALIDADOS; `DELETE` no existe (RN-09). Renovar es crear una póliza
+  nueva.
+- RN-01 vive en `CrearPagoUseCase` y `ValidarPagoUseCase` (`exigirPolizaVigente`): póliza
+  inexistente → 404 y no VIGENTE o con `fechaFin < fechaEnGuayaquil(ahora)` (HU-66) → 422
+  `POLIZA_NO_VIGENTE`, aunque el cron diario aún no haya corrido.
 
-## Pagos, plan de cuotas y aplicación de pagos (S4 y S5)
+## Pagos, plan de cuotas y aplicación de pagos (S4, S5 y S7)
 
-- RN-01 y RN-02 se exigen al registrar y otra vez al validar (`exigirPolizaVigente` y
-  `exigirMontoDentroDelSaldo` en `pagos.use-cases.ts`). El saldo es
-  `primaTotal − Σ pagos VALIDADOS` (`saldoPoliza`, con `aggregate`); el error lleva
-  `details: { campo: 'monto', motivo: 'MONTO_SUPERA_SALDO', saldo }`.
+- RN-01 (`estado === 'VIGENTE'` y `fechaFin >= hoy` en Guayaquil, HU-66) y RN-02 se exigen al
+  registrar y otra vez al validar (`exigirPolizaVigente` y `exigirMontoDentroDelSaldo` en
+  `pagos.use-cases.ts`). El saldo es `primaTotal − Σ pagos VALIDADOS` (`saldoPoliza`, con
+  `aggregate`); el error lleva `details: { campo: 'monto', motivo: 'MONTO_SUPERA_SALDO', saldo }`.
+  `Pago` tiene el índice compuesto `idx_pago_poliza_estado` sobre `(poliza_id, estado)` (HT-17).
+- **Validación en lote (HU-71):** `POST /pagos/validar-lote` (ADMIN y OPERADOR) recibe
+  `{ pagoIds, confirmado: true }` (1–50 UUID deduplicados conservando el orden), ejecuta
+  `ValidarPagoUseCase` en una `$transaction` independiente por cada pago, audita cada validación
+  individual (`VALIDAR`/`Pago` con `detalle.lote: true`) y captura los `DomainError` en `fallidos`
+  sin detener el resto; responde `{ validados, fallidos }`.
 - **Aplicación a cuotas (D12 de S5):** `PrismaPagosRepository.validarYCrearRecibo` aplica el pago
   dentro de su `$transaction`: `SELECT … FROM "Cuota" WHERE "polizaId" = $1 FOR UPDATE`, la
   comprobación definitiva de RN-02 con las cuotas bloqueadas, una `AplicacionPago` por cuota tocada
@@ -144,7 +174,7 @@ leyendo varios archivos.
   Guayaquil y sin depender del cron. Cada fila trae `pendiente` y `diasAtraso` (0 si aún no vence)
   y va ordenada por vencimiento y número. La página `/cartera` es del personal.
 
-## Cuentas de cliente, política y búsqueda (S6)
+## Cuentas de cliente, política y búsqueda (S6 y S7)
 
 - **Contraseña temporal (HU-05, D1):** `POST /clientes/:id/cuenta`, solo ADMIN y auditada como
   `CREAR` sobre `Usuario`, crea la cuenta CLIENTE y devuelve
@@ -153,6 +183,15 @@ leyendo varios archivos.
   la cuenta queda creada y `correoEnviado` es `false`). 404 si el cliente no existe, 422
   `CLIENTE_INACTIVO`, 409 `CUENTA_EXISTENTE` o `EMAIL_DUPLICADO`. Desactivar el cliente desactiva
   su cuenta y cierra sus sesiones con `cerrarTodas`; reactivarlo la reactiva sin crear otra.
+- **Gestión de cuentas de clientes (HU-60):** rutas solo ADMIN en `UsuariosController` (`GET /usuarios`
+  sigue exclusivo del personal; un ID que no sea `CLIENTE` responde 404): `GET /usuarios/clientes`
+  (paginado con `q` y `activo`), `POST /usuarios/clientes/:id/restablecer-contrasena`
+  (`@Auditar('RESTABLECER', 'Usuario')`, devuelve `{ contrasenaTemporal, correoEnviado }` una vez,
+  ejecuta `cerrarTodas` y encola `contrasena-restablecida`), `POST /usuarios/clientes/:id/desactivar`
+  (`@Auditar('DESACTIVAR', 'Usuario')`, cierra sesiones sin modificar `cliente.activo`) y
+  `POST /usuarios/clientes/:id/reactivar` (`@Auditar('REACTIVAR', 'Usuario')`, 422 `CLIENTE_INACTIVO`
+  si el cliente está inactivo). En la SPA: `CuentasClientesTab` en `/admin?pestana=usuarios` y
+  acciones rápidas en `/clientes/:id`.
 - **Guards de la cuenta (D2 y D4):** en `AppModule`, después de `RolesGuard` y en este orden,
   `CambioPendienteGuard` (con la temporal pendiente responde 403 `CAMBIO_CONTRASENA_REQUERIDO`) y
   `PoliticaPendienteGuard` (con la política vigente sin aceptar, 403 `POLITICA_PENDIENTE`). Los
@@ -166,17 +205,19 @@ leyendo varios archivos.
   `normalizarBusqueda` de `@oasis/shared`); la escriben el alta, cada edición y el seed. La lista
   `GET /clientes` acepta `?q=` y exige que cada palabra aparezca en esa columna.
 
-## Importación, solicitudes y correo (S6)
+## Importación, solicitudes y correo (S6 y S7)
 
-- **Importación (HU-34, ADR-022):** módulo `importaciones`, ADMIN y OPERADOR, archivo en memoria.
-  `POST /importaciones/vista-previa` (multipart `archivo` + `tipo=CLIENTES|POLIZAS`) valida y
-  guarda la vista en Redis 30 minutos; el archivo no puede pasar de 5 MB (lo corta multer) ni de
-  5 000 filas (422 `DEMASIADAS_FILAS`); cabeceras que no cuadran, `ENCABEZADOS_INVALIDOS`.
+- **Importación (HU-34, HU-65, ADR-022, ADR-035):** módulo `importaciones`, ADMIN y OPERADOR,
+  archivo en memoria. `POST /importaciones/vista-previa` (multipart `archivo` +
+  `tipo=CLIENTES|POLIZAS`) valida y guarda la vista en Redis 30 minutos; el archivo no puede pasar
+  de 5 MB (lo corta multer) ni de 5 000 filas (422 `DEMASIADAS_FILAS`); cabeceras que no cuadran,
+  `ENCABEZADOS_INVALIDOS`. La plantilla y la validación de `POLIZAS` rechazan la columna `numero`.
   `POST /:vistaPreviaId/confirmar` recibe `{ confirmado: true }`, se audita como `IMPORTAR` sobre
-  `Importacion`, revalida la unicidad e inserta por lotes de 500; deja el resumen en `Importacion`
-  y borra la vista; otra persona recibe 404. Una identificación o un número que ya existe es error de fila «Ya existe»,
-  nunca una actualización. `GET /importaciones/plantillas/:tipo?formato=xlsx|csv` descarga la
-  plantilla.
+  `Importacion`, revalida la unicidad e inserta por lotes de 500 (en `POLIZAS` reserva el rango
+  `POL-AAAA-NNNNN` en `secuencia_poliza` dentro de la `$transaction` de cada lote); deja el resumen
+  en `Importacion` y borra la vista; otra persona recibe 404. Una identificación que ya existe es
+  error de fila «Ya existe», nunca una actualización.
+  `GET /importaciones/plantillas/:tipo?formato=xlsx|csv` descarga la plantilla.
 - **Solicitudes del titular (HU-53, D12 y D13):** módulo `titulares`, ADMIN y OPERADOR. La ruta
   `POST /solicitudes-titular` recibe `{ clienteId, tipo: ACCESO|RECTIFICACION|ELIMINACION }` y fija
   `venceEn` a 10 días calendario; `GET` ordena por vencimiento y calcula `porVencer` (≤ 2 días, también las
@@ -189,14 +230,14 @@ leyendo varios archivos.
   así que la eliminación deja dos filas). La migración `20261202190000_anonimizacion_titular`
   amplió los `CHECK` de identificación y de sal. Un recibo anonimizado verifica `NO_ENCONTRADO` y
   no se puede anular (404).
-- **Correo (HU-39, ADR-023):** cola `notificaciones` (job `enviar-correo`, 5 intentos con espera
+- **Correo (HU-39, HU-60, ADR-023):** cola `notificaciones` (job `enviar-correo`, 5 intentos con espera
   exponencial desde 30 s, concurrencia 5). El API solo encola `{ plantilla, para, datos }`, sin
-  enlaces absolutos; el worker renderiza `cuenta-creada`, `pago-validado` y `pago-rechazado` (HTML
-  y texto, con escape) y compone los enlaces con `APP_PUBLIC_URL`. `SMTP_*` y `APP_PUBLIC_URL` solo
-  las valida el worker al arrancar (`configuracionCorreoDelEntorno`); en desarrollo apuntan a un
-  Mailpit local. Los correos de pago se encolan después del commit y un fallo al encolar no
-  rompe la respuesta. El procesador registra la plantilla y el destinatario enmascarado, nunca el
-  cuerpo.
+  enlaces absolutos; el worker renderiza `cuenta-creada`, `contrasena-restablecida`, `pago-validado`
+  y `pago-rechazado` (HTML y texto, con escape) y compone los enlaces con `APP_PUBLIC_URL`. `SMTP_*`
+  y `APP_PUBLIC_URL` solo las valida el worker al arrancar (`configuracionCorreoDelEntorno`); en
+  desarrollo apuntan a un Mailpit local. Los correos de pago se encolan después del commit y un
+  fallo al encolar no rompe la respuesta. El procesador registra la plantilla y el destinatario
+  enmascarado, nunca el cuerpo.
 
 ## Portal del cliente y anulación (S6)
 
@@ -231,13 +272,13 @@ leyendo varios archivos.
 ## Configuración y datos
 
 - `config/env.schema.ts` valida el entorno con Zod (falla listando todas las variables inválidas)
-  y `AppConfig` lo expone tipado. Los `.env` se resuelven desde el directorio del proceso: primero
-  `apps/api/.env` y luego el `.env` raíz. `prisma.config.ts` hace lo mismo porque Prisma 7 no carga
-  `.env` por sí solo.
+  y `AppConfig` lo expone tipado (`REDIS_PASSWORD` es obligatoria también en desarrollo). Los `.env`
+  se resuelven desde el directorio del proceso: primero `apps/api/.env` y luego el `.env` raíz.
+  `prisma.config.ts` hace lo mismo porque Prisma 7 no carga `.env` por sí solo.
 - El cliente de Prisma se genera en `apps/api/src/generated/prisma` (no versionado) con
   `pnpm --filter @oasis/api build` o `pnpm --filter @oasis/api exec prisma generate`. El esquema ya
   contiene el modelo completo de la arquitectura, incluidas tablas de historias futuras (ADR-010),
-  salvo `TransaccionPagoLinea` (ADR-014), que HU-48 habría agregado (HU-48 se retiró del alcance); no tiene borrados en cascada
+  salvo `TransaccionPagoLinea` (ADR-014, fuera del alcance); no tiene borrados en cascada
   (RN-09). `Usuario.nombre` es una columna con el nombre visible de cada cuenta (S2), que auth lee
   directamente.
 - Nombres físicos (ADR-032): tablas, columnas y restricciones en snake_case (`@@map`/`@map`); el SQL
@@ -357,10 +398,14 @@ leyendo varios archivos.
   abierta del cierre del diálogo.
 - `components/Campo.tsx` pone label, ayuda y error con su ARIA; lo usan `FormularioPoliza` y
   `FormularioPago`, que llevan el error del API a su campo con `details.campo`.
-- Pagos (S4): `ValidarPagoDialog` (resumen, casilla y «Validar y emitir recibo», tres acciones
-  desde la fila) y `RechazarPagoDialog` (chips de `MOTIVOS_RECHAZO_FRECUENTES`, contador y botón
-  deshabilitado fuera de 5–300). El toast del recibo enlaza a su detalle. `PlanCuotasDialog` se abre
-  con el botón «Cuotas» de cada póliza; `SaludAnclaje` solo se monta para el ADMIN.
+- Pagos (S4 y S7): `ValidarPagoDialog` (resumen, casilla y «Validar y emitir recibo», tres acciones
+  desde la fila), `ValidarLoteDialog` (HU-71, selección múltiple de `REGISTRADO` en `PagosPage`
+  congelada al abrir y resumen con enlaces a recibos y motivos de fallo) y `RechazarPagoDialog`
+  (chips de `MOTIVOS_RECHAZO_FRECUENTES`, contador y botón deshabilitado fuera de 5–300). El toast
+  del recibo enlaza a su detalle. `PlanCuotasDialog` se abre con el botón «Cuotas» de cada póliza;
+  `SaludAnclaje` solo se monta para el ADMIN. `AdminPage.tsx` carga sus sub-vistas con `React.lazy`
+  y `<Suspense>` accesible, y `vite.config.ts` separa chunks de proveedores con `manualChunks`
+  (HT-18).
 
 ## Pruebas: detalles que no están en AGENTS.md
 
@@ -384,6 +429,29 @@ leyendo varios archivos.
   visible al tabular, sin desborde a 360 px, recursos del mismo origen y objetivos de 44 × 44 px
   en el portal del CLIENTE. Una pantalla nueva se agrega a `PANTALLAS`.
 - `pnpm deps:check:negativo` demuestra que la regla hexagonal falla cuando debe.
+
+## Contenedores, monitoreo y evaluación (S7)
+
+- **Endurecimiento y roles de BD (HT-05):** todos los servicios de `compose.prod.yaml` aplican
+  `read_only: true`, `cap_drop: [ALL]`, `no-new-privileges:true`, usuarios no root (`oasis` UID
+  10001 en API, migrador, worker y Caddy; `70:70` en PostgreSQL; `999:999` en Redis) e imágenes por
+  digest `@sha256:` (`NET_BIND_SERVICE` solo en Caddy). `infra/postgres/init/01-roles.sh` separa
+  `oasis_migrator` (`MIGRATION_DATABASE_URL`, DDL en `migrate`) y `oasis_app` (`DATABASE_URL`,
+  `SELECT, INSERT, UPDATE`, `USAGE` en secuencias y `DELETE` solo sobre `cuota`, concedido tras
+  migrar en `deploy.sh`). `ci.yml` y `deploy.yml` escanean las imágenes `api`, `migrator` y `web`
+  con Grype (`severity-cutoff: critical`, `fail-build: true`).
+- **Verificación local y respaldos (HT-05, HT-06):** `bash infra/scripts/prod-local.sh`
+  (`compose.prod.local.yaml`) construye las tres imágenes y verifica en 8 pasos endurecimiento,
+  privilegios de `oasis_app`, `NOAUTH` de Redis, ausencia de `OPERATOR_PRIVATE_KEY` en `api`,
+  bloqueo `404` de `/metrics` en Caddy, humo HTTP y el pipeline `tar` del volumen `archivos-data`
+  que `infra/scripts/backup-restic.sh` respalda junto con `pg_dump` (`--tag oasis-db` y
+  `--tag oasis-archivos`, retención 30 días y `--check` de 48 h).
+- **Monitoreo y siembra de evaluación (HT-07, HT-10):** `compose.monitoring.yaml` mantiene Grafana
+  sin puertos publicados (acceso por túnel SSH) y aprovisiona alertas sobre
+  `oasis_eventos_seguridad_total` en `infra/monitoring/grafana/provisioning/alerting/`.
+  `infra/k6/sembrar-evaluacion.ts` siembra de forma determinista (semilla `20260710`) 5 000 clientes
+  RN-11, 8 000 pólizas `POL-2026-NNNNN` y 40 000 pagos/recibos y verifica que `anclaje-recibos` esté
+  vacía antes de correr `infra/k6/evaluacion.js` (OP2 sin `numero`).
 
 ## Cadena de suministro (HT-14)
 
