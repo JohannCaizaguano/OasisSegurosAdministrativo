@@ -7,7 +7,7 @@ import { EstadoInsignia } from '@/components/EstadoInsignia';
 import { presentacionDe } from '@/components/estados';
 import { Button } from '@/components/ui/button';
 import { formatearFecha, formatearMoneda } from '@/lib/format';
-import { cn } from '@/lib/utils';
+import { cn, tieneSeleccionTexto } from '@/lib/utils';
 
 import { agruparPorMes, centavosDe, type GrupoMes } from '../portal-cliente';
 import { Desplegable } from './Desplegable';
@@ -60,8 +60,12 @@ function FilaHistorial({ pago }: { pago: PagoCliente }) {
         type="button"
         aria-expanded={abierta}
         aria-controls={idDetalle}
-        onClick={() => setAbierta((valor) => !valor)}
-        className="group fila-interactiva flex min-h-16 w-full touch-manipulation items-center gap-3 px-4 py-3 text-left select-none focus-visible:outline-offset-[-3px] active:bg-secondary"
+        onClick={(evento) => {
+          if (!tieneSeleccionTexto(evento.currentTarget)) {
+            setAbierta((valor) => !valor);
+          }
+        }}
+        className="group fila-interactiva flex min-h-16 w-full touch-manipulation items-center gap-3 px-4 py-3 text-left select-text focus-visible:outline-offset-[-3px] active:bg-secondary"
       >
         <PuntoEstado tono={tono} icono={icono} className="size-10 [&_svg]:size-[18px]" />
         <span className="flex min-w-0 flex-1 flex-col">

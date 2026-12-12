@@ -7,6 +7,7 @@ import { AvisoError, AvisoVacio, EsqueletoTabla } from '@/components/DataState';
 import { EstadoInsignia } from '@/components/EstadoInsignia';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { formatearFecha, formatearMoneda } from '@/lib/format';
+import { tieneSeleccionTexto } from '@/lib/utils';
 
 import { usePagos } from '../hooks';
 import { VistaRapidaPago } from './VistaRapidaPago';
@@ -17,9 +18,13 @@ function FilaPago({ pago, indice, alAbrir }: { pago: Pago; indice: number; alAbr
     <li style={{ '--i': indice } as CSSProperties} className="animate-fila escalonado">
       <button
         type="button"
-        onClick={alAbrir}
+        onClick={(evento) => {
+          if (!tieneSeleccionTexto(evento.currentTarget)) {
+            alAbrir();
+          }
+        }}
         aria-label={`Ver el pago del ${formatearFecha(pago.fechaPago)} por ${formatearMoneda(pago.monto)}`}
-        className="grid w-full grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 rounded-md px-2 py-2 text-left fila-interactiva"
+        className="grid w-full grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 rounded-md px-2 py-2 text-left select-text fila-interactiva"
       >
         <span className="grid min-w-0 gap-0.5">
           <span className="truncate text-label font-semibold" title={pago.referencia ?? undefined}>

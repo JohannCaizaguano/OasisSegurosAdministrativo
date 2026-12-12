@@ -23,6 +23,7 @@ export function PaginaObligatoria({
           alt="Oasis Seguros"
           width={56}
           height={56}
+          draggable={false}
           className="size-14 animate-pop"
         />
         <div className="grid gap-2">

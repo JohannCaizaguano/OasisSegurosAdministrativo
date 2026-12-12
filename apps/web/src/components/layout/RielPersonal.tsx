@@ -179,6 +179,7 @@ export function RielPersonal({ rol }: { rol: Rol }) {
             alt="Oasis Seguros"
             width={52}
             height={52}
+            draggable={false}
             className="mx-auto mt-[18px] mb-3 size-[52px] shrink-0 object-contain"
           />
         ) : (
@@ -188,6 +189,7 @@ export function RielPersonal({ rol }: { rol: Rol }) {
               alt="Oasis Seguros"
               width={40}
               height={40}
+              draggable={false}
               className="size-10 shrink-0 object-contain"
             />
             <div className={cn('min-w-0', fundido)}>

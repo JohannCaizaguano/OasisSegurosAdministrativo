@@ -137,4 +137,14 @@ describe('LoginPage', () => {
     expect(pie).toHaveTextContent('© 2026 Oasis Seguros · Quito, Ecuador');
     expect(pie).toHaveTextContent('Sus datos se usan solo para la gestión de pólizas');
   });
+
+  it('marca las imágenes de bienvenida e isologo como no arrastrables', () => {
+    const { container } = montar();
+
+    const imagenes = container.querySelectorAll('img');
+    expect(imagenes.length).toBeGreaterThanOrEqual(2);
+    for (const imagen of imagenes) {
+      expect(imagen).toHaveAttribute('draggable', 'false');
+    }
+  });
 });

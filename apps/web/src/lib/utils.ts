@@ -42,3 +42,9 @@ export function construirQuery(
   const texto = busqueda.toString();
   return texto ? `?${texto}` : '';
 }
+
+/** Indica si el usuario mantiene una selección de texto activa dentro del contenedor. */
+export function tieneSeleccionTexto(contenedor: Element): boolean {
+  const seleccion = window.getSelection();
+  return Boolean(seleccion?.toString() && contenedor.contains(seleccion.anchorNode));
+}

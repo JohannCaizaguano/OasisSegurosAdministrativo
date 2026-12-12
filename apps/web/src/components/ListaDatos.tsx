@@ -1,7 +1,7 @@
 import { ChevronDown, type LucideIcon } from 'lucide-react';
 import { useId, useState, type MouseEvent, type ReactNode, type TransitionEvent } from 'react';
 
-import { cn } from '@/lib/utils';
+import { cn, tieneSeleccionTexto } from '@/lib/utils';
 
 export interface ColumnaLista {
   /**
@@ -231,8 +231,12 @@ function Fila({
               type="button"
               aria-expanded={abierta}
               aria-controls={idDetalle}
-              onClick={alternar}
-              className={cn(clasesIdentidad, 'w-full rounded-md text-left')}
+              onClick={(evento) => {
+                if (!tieneSeleccionTexto(evento.currentTarget)) {
+                  alternar();
+                }
+              }}
+              className={cn(clasesIdentidad, 'w-full rounded-md text-left select-text')}
             >
               <Identidad identidad={fila.identidad} desplegable />
             </button>

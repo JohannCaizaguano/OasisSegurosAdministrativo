@@ -16,7 +16,14 @@ export function PaginaSistema({ cifra, titulo, frase, children }: Props) {
     <main className="grid min-h-dvh place-items-center bg-background p-6">
       <div className="grid w-full max-w-[520px] justify-items-center gap-6 text-center">
         <span className="grid size-24 animate-pop place-items-center rounded-full bg-sidebar shadow-noche">
-          <img src={isologo} alt="Oasis Seguros" width={72} height={72} className="size-[72px]" />
+          <img
+            src={isologo}
+            alt="Oasis Seguros"
+            width={72}
+            height={72}
+            draggable={false}
+            className="size-[72px]"
+          />
         </span>
         <p
           aria-hidden="true"

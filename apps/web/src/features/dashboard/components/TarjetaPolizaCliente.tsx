@@ -6,7 +6,7 @@ import { presentacionDe } from '@/components/estados';
 import { Plazo } from '@/components/Plazo';
 import { iconoDeRamo } from '@/components/ramos';
 import { formatearFecha, formatearMoneda } from '@/lib/format';
-import { cn } from '@/lib/utils';
+import { cn, tieneSeleccionTexto } from '@/lib/utils';
 
 import { avanceDe, proximaCuotaDe, type PolizaCliente } from '../portal-cliente';
 import { Desplegable } from './Desplegable';
@@ -113,8 +113,12 @@ export function TarjetaPolizaCliente({
             type="button"
             aria-expanded={abierta}
             aria-controls={idCuotas}
-            onClick={() => setAbierta((valor) => !valor)}
-            className="group grid w-full touch-manipulation gap-3.5 p-4 text-left select-none riel:p-[18px]"
+            onClick={(evento) => {
+              if (!tieneSeleccionTexto(evento.currentTarget)) {
+                setAbierta((valor) => !valor);
+              }
+            }}
+            className="group grid w-full touch-manipulation gap-3.5 p-4 text-left select-text riel:p-[18px]"
           >
             <span className="flex items-start gap-3">
               <span
@@ -198,7 +202,7 @@ export function TarjetaPolizaCliente({
               </span>
             ) : null}
 
-            <span className="text-label font-semibold text-link">
+            <span className="text-label font-semibold text-link select-none">
               {abierta ? 'Ocultar cuotas' : `Ver cuotas (${poliza.cuotas.length})`}
             </span>
           </button>

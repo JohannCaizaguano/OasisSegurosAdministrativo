@@ -108,4 +108,14 @@ describe('PoliticaPage (HU-33)', () => {
     expect(screen.queryByLabelText(/he leído y acepto/i)).not.toBeInTheDocument();
     expect(screen.getByRole('link', { name: /Volver al inicio/ })).toHaveAttribute('href', '/');
   });
+
+  it('marca el isologo de la pantalla obligatoria como no arrastrable', async () => {
+    montar();
+
+    await screen.findByRole('heading', { name: '1. Responsable' });
+    expect(screen.getByRole('img', { name: 'Oasis Seguros' })).toHaveAttribute(
+      'draggable',
+      'false',
+    );
+  });
 });

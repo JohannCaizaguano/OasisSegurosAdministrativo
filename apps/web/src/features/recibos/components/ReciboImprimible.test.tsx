@@ -40,4 +40,12 @@ describe('ReciboImprimible (HU-25)', () => {
     render(<ReciboImprimible recibo={RECIBO_IMPRIMIBLE} />);
     expect(document.body.textContent).not.toMatch(/\bsal\b|payload|hash|0x[0-9a-f]{8}/i);
   });
+
+  it('marca el isologo del recibo imprimible como no arrastrable', () => {
+    render(<ReciboImprimible recibo={RECIBO_IMPRIMIBLE} />);
+    expect(screen.getByRole('img', { name: 'Oasis Seguros' })).toHaveAttribute(
+      'draggable',
+      'false',
+    );
+  });
 });

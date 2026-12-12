@@ -297,6 +297,29 @@ describe('ListaDatos', () => {
     expect(boton).toHaveAttribute('aria-expanded', 'false');
   });
 
+  it('mantiene seleccionable la identidad de una fila desplegable y no la pliega al seleccionar texto', () => {
+    render(
+      <ListaDatos
+        columnas={COLUMNAS}
+        filas={[{ ...FILAS[0], identidad: { titulo: 'Ana Pérez' }, detalle: <p>Dos pólizas</p> }]}
+        etiqueta="Clientes"
+      />,
+    );
+
+    const boton = screen.getByRole('button', { name: /Ana Pérez/ });
+    expect(boton).toHaveClass('select-text');
+
+    const rango = document.createRange();
+    rango.selectNodeContents(screen.getByText('Ana Pérez'));
+    const seleccion = window.getSelection();
+    seleccion?.removeAllRanges();
+    seleccion?.addRange(rango);
+
+    fireEvent.click(boton);
+    expect(boton).toHaveAttribute('aria-expanded', 'false');
+    seleccion?.removeAllRanges();
+  });
+
   it('un clic en la fila también despliega, salvo si cae en un control', () => {
     const alAccion = vi.fn();
     render(

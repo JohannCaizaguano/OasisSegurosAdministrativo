@@ -65,7 +65,14 @@ export function AppLayout() {
           className="bg-sidebar text-sidebar-foreground [view-transition-name:cabecera-portal]"
         >
           <div className="mx-auto flex h-16 max-w-5xl items-center justify-between gap-4 px-4 riel:px-[30px]">
-            <img src={isologo} alt="Oasis Seguros" width={44} height={44} className="size-11" />
+            <img
+              src={isologo}
+              alt="Oasis Seguros"
+              width={44}
+              height={44}
+              draggable={false}
+              className="size-11"
+            />
             <MenuUsuario />
           </div>
         </header>

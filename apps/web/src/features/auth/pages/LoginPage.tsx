@@ -46,6 +46,7 @@ function Bienvenida() {
         alt=""
         width={960}
         height={960}
+        draggable={false}
         className={cn(
           'absolute inset-0 size-full object-cover transition-transform duration-[1200ms] ease-out-fuerte',
           fotoLista ? 'scale-100' : 'scale-[1.06]',
@@ -62,6 +63,7 @@ function Bienvenida() {
           alt="Oasis Seguros"
           width={236}
           height={236}
+          draggable={false}
           className="aspect-square w-[104px] animate-pop [filter:var(--sombra-isologo)] sm:w-[clamp(150px,17vw,236px)]"
         />
         <p className="mt-4 animate-rise font-heading [animation-delay:450ms] text-display font-bold text-balance text-sidebar-foreground [text-shadow:var(--sombra-texto-foto)] sm:mt-[clamp(28px,5vh,56px)]">

@@ -7,6 +7,7 @@ import { RamosApilados } from '@/components/RamosApilados';
 import { iconoDeRamo } from '@/components/ramos';
 import { Skeleton } from '@/components/ui/skeleton';
 import { formatearFecha, formatearMoneda } from '@/lib/format';
+import { tieneSeleccionTexto } from '@/lib/utils';
 
 import { usePolizasDelCliente } from '../hooks';
 
@@ -49,9 +50,13 @@ export function TarjetaPoliza({
     <li style={{ '--i': posicion } as CSSProperties} className="min-w-0 animate-fila escalonado">
       <button
         type="button"
-        onClick={alAbrir}
+        onClick={(evento) => {
+          if (!tieneSeleccionTexto(evento.currentTarget)) {
+            alAbrir();
+          }
+        }}
         aria-label={`Ver la póliza ${poliza.numero}`}
-        className="tarjeta-interactiva flex h-full w-full flex-col gap-2.5 rounded-lg bg-card p-3.5 text-left shadow-sm"
+        className="tarjeta-interactiva flex h-full w-full flex-col gap-2.5 rounded-lg bg-card p-3.5 text-left select-text shadow-sm"
       >
         <span className="flex items-start gap-2.5">
           <span

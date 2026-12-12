@@ -113,7 +113,7 @@ export function PanelPersonal() {
             value={desde}
             max={hasta || undefined}
             onChange={(evento) => filtros.cambiar({ desde: evento.target.value || undefined })}
-            className="w-40"
+            className="w-44"
           />
         </div>
         <div className="grid gap-1.5">
@@ -124,7 +124,7 @@ export function PanelPersonal() {
             value={hasta}
             min={desde || undefined}
             onChange={(evento) => filtros.cambiar({ hasta: evento.target.value || undefined })}
-            className="w-40"
+            className="w-44"
           />
         </div>
         <Button

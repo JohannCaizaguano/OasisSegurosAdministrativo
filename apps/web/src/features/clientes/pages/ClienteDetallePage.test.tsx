@@ -435,4 +435,18 @@ describe('ClienteDetallePage', () => {
       }),
     );
   });
+
+  it('permite seleccionar datos en tarjetas de póliza y filas de pagos recientes', async () => {
+    montar();
+
+    const tarjetaPoliza = await screen.findByRole('button', {
+      name: `Ver la póliza ${POLIZA.numero}`,
+    });
+    const filaPago = await screen.findByRole('button', {
+      name: /Ver el pago del 05\/11\/2026/,
+    });
+
+    expect(tarjetaPoliza).toHaveClass('select-text');
+    expect(filaPago).toHaveClass('select-text');
+  });
 });

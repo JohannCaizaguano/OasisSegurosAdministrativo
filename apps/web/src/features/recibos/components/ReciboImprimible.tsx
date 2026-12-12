@@ -37,7 +37,14 @@ export function ReciboImprimible({ recibo }: { recibo: Recibo }) {
     >
       <header className="flex flex-wrap items-start justify-between gap-4">
         <div className="flex items-center gap-3">
-          <img src={isologo} alt="Oasis Seguros" width={56} height={56} className="size-14" />
+          <img
+            src={isologo}
+            alt="Oasis Seguros"
+            width={56}
+            height={56}
+            draggable={false}
+            className="size-14"
+          />
           <div className="grid gap-0.5">
             <h1 id="titulo-recibo" className="text-title font-bold">
               Recibo de pago
