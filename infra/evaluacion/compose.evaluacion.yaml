@@ -2,11 +2,56 @@
 #   docker compose -f compose.prod.yaml -f compose.monitoring.yaml \
 #     -f infra/evaluacion/compose.evaluacion.yaml up -d
 # Prometheus recolecta cada 1 s y el límite global del API sube a 1 800 solicitudes por minuto
-# (49 % por encima de la tasa de E2). Al terminar se levanta de nuevo sin este archivo.
+# (49 % por encima de la tasa de E2). El correo se captura en Mailpit en lugar de salir por Brevo:
+# la prueba no depende de un SMTP externo ni de Internet. Al terminar se levanta de nuevo sin este
+# archivo.
+
+x-logging: &logging
+  logging:
+    driver: json-file
+    options:
+      max-size: '10m'
+      max-file: '3'
+
+x-endurecido: &endurecido
+  read_only: true
+  cap_drop:
+    - ALL
+  security_opt:
+    - no-new-privileges:true
+  tmpfs:
+    - /tmp
+
 services:
+  # Captura local: el SMTP en el 1025 y la interfaz en el 8025, ambos solo en la red interna.
+  # Sin volumen: los correos de la evaluación no se persisten.
+  mailpit:
+    image: axllent/mailpit:v1.34.1@sha256:1c0beb8db617aa61841cfcbb166529a6c246f606059038e3b0bf08d609fbfb3d
+    restart: unless-stopped
+    networks: [internal]
+    healthcheck:
+      test: ['CMD', '/mailpit', 'readyz']
+      interval: 5s
+      timeout: 5s
+      retries: 10
+    deploy:
+      resources:
+        limits: { cpus: '0.2', memory: 128M }
+    <<: [*logging, *endurecido]
+
   prometheus:
     volumes:
       - ./infra/evaluacion/prometheus.evaluacion.yml:/etc/prometheus/prometheus.yml:ro
+
   api:
     environment:
       THROTTLE_GLOBAL_LIMIT: '1800'
+      SMTP_HOST: mailpit
+      SMTP_PORT: '1025'
+      SMTP_SECURE: 'false'
+
+  worker:
+    environment:
+      SMTP_HOST: mailpit
+      SMTP_PORT: '1025'
+      SMTP_SECURE: 'false'

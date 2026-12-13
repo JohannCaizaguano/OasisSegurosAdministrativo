@@ -10,7 +10,7 @@ tabla 3-4 del trabajo de titulación (VPS OVHcloud, k6 en un equipo externo).
 | Archivo                     | Qué hace                                                                                      |
 | --------------------------- | --------------------------------------------------------------------------------------------- |
 | `../k6/evaluacion.js`       | Escenarios E1 y E2 con tasa de llegada constante sobre OP1, OP2, OP3, OP4 y OP6               |
-| `compose.evaluacion.yaml`   | Prometheus cada 1 s y límite global del API de 1 800 solicitudes por minuto                   |
+| `compose.evaluacion.yaml`   | Prometheus cada 1 s, límite global del API de 1 800 solicitudes por minuto y Mailpit          |
 | `prometheus.evaluacion.yml` | Configuración de Prometheus que monta el archivo anterior                                     |
 | `sortear_orden.py`          | Orden sorteado (semilla fija) de las diez repeticiones                                        |
 | `exportar_prometheus.py`    | `cpu.csv`, `mem.csv`, `mem_api_worker.csv` e `io.csv` de cada repetición                      |
@@ -50,6 +50,33 @@ empiezan al terminar este.
 5. Al terminar las diez: `pip install -r infra/evaluacion/requirements.txt` y
    `python infra/evaluacion/analisis_eficiencia.py --datos datos --salida docs/evaluacion/desempeno`.
 6. Levantar de nuevo el sistema sin `compose.evaluacion.yaml` (límite y recolección normales).
+
+## Correo durante la evaluación
+
+El overlay añade `mailpit` (`axllent/mailpit:v1.34.1`, fijado por digest) solo en la red
+`oasis_internal` y sin puertos publicados, y apunta `SMTP_HOST`, `SMTP_PORT` y `SMTP_SECURE` del
+`api` y del `worker` a `mailpit:1025` sin TLS. Así la evaluación no envía correo a Internet ni
+depende de un SMTP real: si el worker no encuentra un servidor, la cola de notificaciones reintenta
+y las pruebas registran fallos que no son de desempeño. En producción el envío sigue siendo por
+Brevo (HT-06, `docs/despliegue.md` §3.1).
+
+- **Sin persistencia:** Mailpit guarda los mensajes en una base temporal y la descarta al salir; los
+  correos de la evaluación se pierden al reiniciar el contenedor. No se versiona ni se recopila
+  ningún correo.
+- **Ver los correos:** la interfaz no se publica en el host. Obtenga la IP del contenedor en el VPS y
+  abra el túnel SSH:
+
+  ```bash
+  # En el VPS: IP de Mailpit en la red oasis_internal
+  docker inspect -f '{{range .NetworkSettings.Networks}}{{.IPAddress}}{{end}}' \
+    "$(docker compose --env-file .env.prod -f compose.prod.yaml -f compose.monitoring.yaml \
+      -f infra/evaluacion/compose.evaluacion.yaml ps -q mailpit)"
+
+  # Desde su equipo local (luego abrir http://localhost:8025):
+  ssh -L 8025:<IP_MAILPIT>:8025 oasis@<IP_VPS>
+  ```
+
+  Con el túnel abierto, `curl http://localhost:8025/api/v1/messages` lista los mensajes capturados.
 
 ## Umbrales
 
