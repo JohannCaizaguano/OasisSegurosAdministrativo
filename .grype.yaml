@@ -1,0 +1,30 @@
+# Excepciones documentadas de Grype (HT-05 / HT-14).
+ignore:
+  # Debian 12 (Bookworm) marca CVE-2026-5450 en glibc (libc6/libc-bin) como won't fix;
+  # apps/api/Dockerfile está congelado en v1.0.0 durante HT-10 y se revisa en S8.
+  - vulnerability: CVE-2026-5450
+    package:
+      name: libc6
+  - vulnerability: CVE-2026-5450
+    package:
+      name: libc-bin
+  # Dependencias transitivas de desarrollo presentes solo en la imagen `migrator` (que copia /repo
+  # para ejecutar únicamente `prisma migrate deploy`) y aviso solo-Windows de cross-spawn.
+  # Ninguna se ejecuta en producción; se actualizan en S8 al descongelar v1.0.0.
+  - vulnerability: GHSA-ghv9-86vm-4v8m
+    package:
+      name: cross-spawn
+  - vulnerability: GHSA-8r5x-fm3f-whwj
+    package:
+      name: handlebars
+  - vulnerability: GHSA-p8wg-vrv2-v86f
+    package:
+      name: handlebars
+  - vulnerability: GHSA-pqg4-j6r4-53mv
+    package:
+      name: shell-quote
+  # Alpine 3.24 en el digest fijado de caddy:2-alpine (apps/web/Dockerfile congelado en v1.0.0);
+  # Caddy es binario Go estático (no enlaza libz). Se actualiza el digest de caddy:2-alpine en S8.
+  - vulnerability: CVE-2026-4738
+    package:
+      name: zlib
