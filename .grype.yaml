@@ -8,3 +8,18 @@ ignore:
   - vulnerability: CVE-2026-5450
     package:
       name: libc-bin
+  # Dependencias transitivas de desarrollo presentes solo en la imagen `migrator` (que copia /repo
+  # para ejecutar únicamente `prisma migrate deploy`) y aviso solo-Windows de cross-spawn.
+  # Ninguna se ejecuta en producción; se actualizan en S8 al descongelar v1.0.0.
+  - vulnerability: GHSA-ghv9-86vm-4v8m
+    package:
+      name: cross-spawn
+  - vulnerability: GHSA-8r5x-fm3f-whwj
+    package:
+      name: handlebars
+  - vulnerability: GHSA-p8wg-vrv2-v86f
+    package:
+      name: handlebars
+  - vulnerability: GHSA-pqg4-j6r4-53mv
+    package:
+      name: shell-quote

@@ -7,3 +7,8 @@
 # Falso positivo: nombres de variables (-e EMAIL -e PASSWORD) del comando k6 en despliegue.md.
 946cacbf491aca8a08b6a2728453a47f786063d0:docs/despliegue.md:generic-api-key:269
 4f53ced7819d3a75db61e499d76bfd3baab843d6:docs/despliegue.md:generic-api-key:269
+# Falso positivo: clave pública de prueba #1 de Hardhat para ensayo local Docker (revisado 14/12/2026).
+1d3cf54a825bab5ccc99b3c8e75dc0c39fb99ede:infra/scripts/prod-local.sh:generic-api-key:89
+# Falso positivo: contraseña inválida literal ('Clave.Incorrecta1') en prueba e2e de 401/429 (revisado 14/12/2026).
+3c0a0f388cd10655d6466170f734ecdb78f4f967:apps/api/test/eventos-seguridad.e2e-spec.ts:generic-api-key:71
+3c0a0f388cd10655d6466170f734ecdb78f4f967:apps/api/test/eventos-seguridad.e2e-spec.ts:generic-api-key:94
