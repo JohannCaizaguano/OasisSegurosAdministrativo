@@ -23,3 +23,8 @@ ignore:
   - vulnerability: GHSA-pqg4-j6r4-53mv
     package:
       name: shell-quote
+  # Alpine 3.24 en el digest fijado de caddy:2-alpine (apps/web/Dockerfile congelado en v1.0.0);
+  # Caddy es binario Go estático (no enlaza libz). Se actualiza el digest de caddy:2-alpine en S8.
+  - vulnerability: CVE-2026-4738
+    package:
+      name: zlib
