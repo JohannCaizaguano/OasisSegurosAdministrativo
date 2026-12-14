@@ -1,0 +1,10 @@
+# Excepciones documentadas de Grype (HT-05 / HT-14).
+ignore:
+  # Debian 12 (Bookworm) marca CVE-2026-5450 en glibc (libc6/libc-bin) como won't fix;
+  # apps/api/Dockerfile está congelado en v1.0.0 durante HT-10 y se revisa en S8.
+  - vulnerability: CVE-2026-5450
+    package:
+      name: libc6
+  - vulnerability: CVE-2026-5450
+    package:
+      name: libc-bin
