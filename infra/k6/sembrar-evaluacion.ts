@@ -186,8 +186,8 @@ async function main(): Promise<void> {
         orderBy: { id: 'asc' },
       }),
       prisma.usuario.findFirst({
-        where: { rol: { in: ['ADMIN', 'OPERADOR'] }, activo: true },
-        select: { id: true },
+        where: { rol: 'OPERADOR', activo: true },
+        select: { id: true, passwordHash: true },
         orderBy: { createdAt: 'asc' },
       }),
     ]);
@@ -203,6 +203,18 @@ async function main(): Promise<void> {
     const fechaInicioPoliza = sumarDias(hoyIso, -60);
     const fechaFinPoliza = sumarDias(hoyIso, 305);
     const fechaValidacion = new Date(`${hoyIso}T12:00:00.000Z`);
+
+    // 20 operadores sintéticos para simular hasta 20 usuarios concurrentes en E2
+    // respetando el límite por usuario de OP6 (30 verificaciones/min por cuenta).
+    const operadoresEval = Array.from({ length: 20 }, (_, i) => ({
+      id: uuidDeterminista('operador-eval', i),
+      email: `eval.op${String(i + 1).padStart(2, '0')}@oasisseguros.ec`,
+      passwordHash: operador.passwordHash,
+      nombre: `Operador Evaluación ${i + 1}`,
+      rol: 'OPERADOR' as const,
+      activo: true,
+    }));
+    await prisma.usuario.createMany({ data: operadoresEval, skipDuplicates: true });
 
     console.log(`Sembrando ${TOTAL_CLIENTES} clientes (RN-11)...`);
     const clientes = Array.from({ length: TOTAL_CLIENTES }, (_, i) => {
@@ -291,7 +303,7 @@ async function main(): Promise<void> {
           const reciboId = uuidDeterminista('recibo', indicePago);
           const metodoPagoId = enIndice(metodosPago, indicePago).id;
           const fechaPago = sumarDias(hoyIso, -55 + k);
-          const codigoRecibo = `REC-EVAL-${String(indicePago + 1).padStart(6, '0')}`;
+          const codigoRecibo = `RC-${sha256Hex(`recibo-codigo:${indicePago}`).slice(0, 12).toUpperCase()}`;
 
           lotePagos.push({
             id: pagoId,

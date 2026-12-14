@@ -7,15 +7,15 @@ piloto, las diez repeticiones en el orden de `sortear_orden.py` y el análisis q
 hasta que el VPS esté disponible; no se han registrado resultados. El entorno previsto es el de la
 tabla 3-4 del trabajo de titulación (VPS OVHcloud, k6 en un equipo externo).
 
-| Archivo                     | Qué hace                                                                                      |
-| --------------------------- | --------------------------------------------------------------------------------------------- |
-| `../k6/evaluacion.js`       | Escenarios E1 y E2 con tasa de llegada constante sobre OP1, OP2, OP3, OP4 y OP6               |
-| `compose.evaluacion.yaml`   | Prometheus cada 1 s, límite global del API de 1 800 solicitudes por minuto y Mailpit          |
-| `prometheus.evaluacion.yml` | Configuración de Prometheus que monta el archivo anterior                                     |
-| `sortear_orden.py`          | Orden sorteado (semilla fija) de las diez repeticiones                                        |
-| `exportar_prometheus.py`    | `cpu.csv`, `mem.csv`, `mem_api_worker.csv` e `io.csv` de cada repetición                      |
-| `recibos.sql`               | `recibos.csv` (creadoEn y ancladoEn) para OP5                                                 |
-| `analisis_eficiencia.py`    | Muestras de 385, medidas, criterios elementales, puntaje P, nivel y contraste de la hipótesis |
+| Archivo                     | Qué hace                                                                                                                          |
+| --------------------------- | --------------------------------------------------------------------------------------------------------------------------------- |
+| `../k6/evaluacion.js`       | Escenarios E1 y E2 con tasa de llegada constante sobre OP1, OP2, OP3, OP4 y OP6                                                   |
+| `compose.evaluacion.yaml`   | Prometheus cada 1 s, límite global del API de 1 800 solicitudes por minuto y Mailpit                                              |
+| `prometheus.evaluacion.yml` | Configuración de Prometheus que monta el archivo anterior                                                                         |
+| `sortear_orden.py`          | Orden sorteado (semilla fija) de las diez repeticiones                                                                            |
+| `exportar_prometheus.py`    | `cpu.csv`, `mem.csv`, `mem_api_worker.csv` e `io.csv` de cada repetición                                                          |
+| `recibos.sql`               | `recibos.csv` (`creado_en` y `anclado_en` exportados como `creadoEn`/`ancladoEn`) para OP5                                        |
+| `analisis_eficiencia.py`    | Todas las ejecuciones válidas (sin submuestreo de 385), medidas, criterios elementales, puntaje P, nivel y decisión contra umbral |
 
 ## Operaciones y escenarios
 

@@ -14,9 +14,10 @@
 // Al terminar, `handleSummary` deja `inicio.txt` (inicio de la medición) y `resumen.json` en SALIDA.
 // Requiere THROTTLE_GLOBAL_LIMIT=1800 en el servidor durante la evaluación (despliegue.md).
 import http from 'k6/http';
+import exec from 'k6/execution';
 import { check } from 'k6';
 
-import { iniciarSesion } from './lib.js';
+import { credenciales, iniciarSesion } from './lib.js';
 
 const BASE_URL = __ENV.BASE_URL || 'http://localhost:3000';
 const ESCENARIO = (__ENV.ESCENARIO || 'E1').toUpperCase();
@@ -94,10 +95,31 @@ function obtener(url, cabeceras) {
   return Array.isArray(cuerpo) ? cuerpo : cuerpo.data || [];
 }
 
+function iniciarSesionCon(baseUrl, email, password) {
+  const r = http.post(`${baseUrl}/api/v1/auth/login`, JSON.stringify({ email, password }), {
+    headers: { 'Content-Type': 'application/json', Origin: baseUrl },
+    tags: { op: 'preparacion' },
+  });
+  const token = r.json('accessToken');
+  if (!token) {
+    throw new Error(`El login de ${email} devolvió ${r.status}: ${r.body}`);
+  }
+  return { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` };
+}
+
 export function setup() {
+  const { password } = credenciales();
   const sesion = iniciarSesion(BASE_URL);
   const h = sesion.cabeceras;
   const api = `${BASE_URL}/api/v1`;
+
+  // Una sesión por usuario concurrente del escenario (5 en E1, 20 en E2) para respetar
+  // el límite por usuario de OP6 (30 verificaciones/min por cuenta).
+  const sesiones = [];
+  for (let u = 1; u <= usuarios; u += 1) {
+    const emailEval = `eval.op${String(u).padStart(2, '0')}@oasisseguros.ec`;
+    sesiones.push(iniciarSesionCon(BASE_URL, emailEval, password));
+  }
 
   const polizas = [];
   for (let pagina = 1; pagina <= 5; pagina += 1) {
@@ -144,6 +166,7 @@ export function setup() {
 
   return {
     cabeceras: h,
+    sesiones,
     polizas: polizas.map((p) => p.id),
     recibos,
     clientes,
@@ -159,16 +182,17 @@ function elegir(lista, i) {
 }
 
 export function listarPolizas(d) {
-  const pagina = 1 + (__ITER % 5);
+  const idx = exec.scenario.iterationInTest;
+  const pagina = 1 + (idx % 5);
   const r = http.get(
     `${BASE_URL}/api/v1/polizas?estado=VIGENTE&orden=fechaFinAsc&page=${pagina}&pageSize=20`,
-    { headers: d.cabeceras, tags: { op: 'OP1' } },
+    { headers: elegir(d.sesiones, idx), tags: { op: 'OP1' } },
   );
   check(r, { 'OP1 200': (x) => x.status === 200 });
 }
 
 export function registrarPoliza(d) {
-  const i = __VU * 100000 + __ITER;
+  const i = exec.scenario.iterationInTest;
   const inicio = hoy();
   const fin = new Date(Date.parse(inicio) + 365 * 86400 * 1000).toISOString().slice(0, 10);
   // HU-65: el API asigna el correlativo `POL-AAAA-NNNNN` automáticamente.
@@ -182,13 +206,13 @@ export function registrarPoliza(d) {
       fechaInicio: inicio,
       fechaFin: fin,
     }),
-    { headers: d.cabeceras, tags: { op: 'OP2' } },
+    { headers: elegir(d.sesiones, i), tags: { op: 'OP2' } },
   );
   check(r, { 'OP2 201': (x) => x.status === 201 });
 }
 
 export function registrarPago(d) {
-  const i = __VU * 100000 + __ITER;
+  const i = exec.scenario.iterationInTest;
   const r = http.post(
     `${BASE_URL}/api/v1/pagos`,
     JSON.stringify({
@@ -198,17 +222,21 @@ export function registrarPago(d) {
       metodo: 'DEBITO_BANCARIO',
       referencia: `EVAL-${ESCENARIO}-${Date.now()}-${i}`,
     }),
-    { headers: d.cabeceras, tags: { op: 'OP3' } },
+    { headers: elegir(d.sesiones, i), tags: { op: 'OP3' } },
   );
   check(r, { 'OP3 201': (x) => x.status === 201 });
 }
 
 export function validarPago(d) {
-  const id = d.pendientes[__ITER % d.pendientes.length];
+  const idx = exec.scenario.iterationInTest;
+  if (idx >= d.pendientes.length) {
+    return;
+  }
+  const id = d.pendientes[idx];
   const r = http.patch(
     `${BASE_URL}/api/v1/pagos/${id}/validar`,
     JSON.stringify({ confirmado: true, nota: 'evaluación HT-10' }),
-    { headers: d.cabeceras, tags: { op: 'OP4' } },
+    { headers: elegir(d.sesiones, idx), tags: { op: 'OP4' } },
   );
   check(r, {
     'OP4 200': (x) => x.status === 200,
@@ -217,9 +245,10 @@ export function validarPago(d) {
 }
 
 export function verificarRecibo(d) {
-  const codigo = elegir(d.recibos, __VU * 100000 + __ITER);
+  const idx = exec.scenario.iterationInTest;
+  const codigo = elegir(d.recibos, idx);
   const r = http.get(`${BASE_URL}/api/v1/recibos/${codigo}/verificacion`, {
-    headers: d.cabeceras,
+    headers: elegir(d.sesiones, idx),
     tags: { op: 'OP6' },
   });
   check(r, { 'OP6 200': (x) => x.status === 200 });

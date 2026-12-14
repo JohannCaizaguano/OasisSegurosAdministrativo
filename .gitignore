@@ -70,3 +70,7 @@ skills-lock.json
 
 # Originales en Word: su contenido está en docs/referencia/
 docs/*.docx
+
+# Datos crudos de carga (k6.json y series Prometheus; los resultados procesados viven en docs/evaluacion/)
+datos/
+**/__pycache__/
