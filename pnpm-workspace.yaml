@@ -45,9 +45,11 @@ auditConfig:
     - GHSA-3f6p-5ww8-9rcr
     # deepmerge-ts 8 es un salto mayor dentro de @prisma/config (CLI); se espera a Prisma.
     - GHSA-ggr8-5vv4-36mx
-    # cross-spawn (argon2 > cross-env): solo afecta a archivos .bat en Windows; el API corre en
-    # Linux. 7.1.0 salió el 28/11/2026: se retira desde el 12/12/2026 con el override.
+    # cross-spawn (argon2 > cross-env y @prisma/dev): solo afectan a Windows; los contenedores
+    # corren en Linux. Se actualiza a >=7.1.1 en S8 (v1.0.0 congelada durante HT-10).
     - GHSA-ghv9-86vm-4v8m
+    - GHSA-m6qr-m48x-3xhh
+    - GHSA-w3gc-668g-rf8f
 
 # Avisos altos de `pnpm audit` corregidos con versiones publicadas hace más de dos semanas
 # (D26 d, revisión del 22/11/2026): body-parser y multer llegan por Express/NestJS y `effect`
