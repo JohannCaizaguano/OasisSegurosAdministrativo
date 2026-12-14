@@ -64,7 +64,7 @@ for intento in $(seq 1 20); do
 done
 
 log "Restaurando ${ARCHIVO_DUMP} en la base efímera..."
-restic dump "${SNAPSHOT}" "${ARCHIVO_DUMP}" \
+restic dump --tag oasis-db "${SNAPSHOT}" "${ARCHIVO_DUMP}" \
   | docker exec -i "${CONTENEDOR}" pg_restore -U postgres -d oasis_restore --no-owner --no-privileges --exit-on-error
 
 log "Comparando conteos por tabla:"
