@@ -12,7 +12,12 @@ import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
 
+from matplotlib.ticker import FuncFormatter
 from analisis_eficiencia import DURACION_MEDICION, leer_k6
+
+
+def fmt_coma(decimales: int = 1):
+    return FuncFormatter(lambda v, _: f'{v:.{decimales}f}'.replace('.', ','))
 
 # Paleta sobria académica (alta legibilidad en pantalla e impresión)
 AZUL_PRINCIPAL = '#1B4965'
@@ -37,12 +42,12 @@ OPS_NOMBRES = {
 }
 
 MEDIDAS_NOMBRES = {
-    'PTb-2-G': 'PTb-2-G · Respuesta P95 (w = 0,20)',
-    'PTb-4-G': 'PTb-4-G · Retorno anclaje (w = 0,10)',
-    'PTb-5-G': 'PTb-5-G · Rendimiento (w = 0,40)',
-    'PRu-1-G': 'PRu-1-G · Uso de CPU (w = 0,05)',
-    'PRu-2-G': 'PRu-2-G · Uso de memoria (w = 0,10)',
-    'PRu-3-G': 'PRu-3-G · Uso de disco E/S (w = 0,15)',
+    'PTb-2-G': 'PTb-2-G · Adecuación respuesta (w = 0,20)',
+    'PTb-4-G': 'PTb-4-G · Procesamiento completo (w = 0,10)',
+    'PTb-5-G': 'PTb-5-G · Rendimiento medio (w = 0,40)',
+    'PRu-1-G': 'PRu-1-G · Utilización procesador (w = 0,05)',
+    'PRu-2-G': 'PRu-2-G · Utilización memoria (w = 0,10)',
+    'PRu-3-G': 'PRu-3-G · Utilización disco (w = 0,15)',
 }
 
 
@@ -131,8 +136,9 @@ def grafico_4_1(df_e2: pd.DataFrame, tiempos_csv: Path, salida: Path):
         label='Percentil 95 (P95)',
     )
     for x, val in zip(pos_x, p95_vals):
+        val_txt = f'{val:.3f}'.replace('.', ',')
         ax.annotate(
-            f'P95 = {val:.3f} s',
+            f'P95 = {val_txt} s',
             xy=(x, val),
             xytext=(0, 12),
             textcoords='offset points',
@@ -160,8 +166,8 @@ def grafico_4_1(df_e2: pd.DataFrame, tiempos_csv: Path, salida: Path):
 
     ax.set_xticks(pos_x)
     ax.set_xticklabels(etiquetas_x, fontsize=9)
+    ax.yaxis.set_major_formatter(fmt_coma(1))
     ax.set_ylabel('Tiempo de respuesta síncrono (s)', fontsize=10.5, fontweight='bold')
-    ax.set_title('Tiempos de respuesta por operación síncrona en E2 (carga máxima, 20 sol/s)', fontsize=11.5, fontweight='bold', pad=12)
     ax.set_ylim(0, 1.12)
     ax.set_xlim(0.45, len(OPS_ORDEN) + 0.55)
     ax.yaxis.grid(True, linestyle=':', color=GRIS_REJILLA, zorder=0)
@@ -190,25 +196,28 @@ def grafico_4_2(medidas_csv: Path, salida: Path):
     barras = ax.barh(y_pos, valores, height=0.58, color=AZUL_PRINCIPAL, edgecolor='none', zorder=3)
 
     ax.axvline(60.0, color=ROJO_UMBRAL, linestyle='--', linewidth=1.6, zorder=4, label='Corte de nivel Satisfactorio (s = 60)')
-    ax.axvspan(60.0, 105.0, color='#ECFDF5', alpha=0.55, zorder=0)
+    ax.axvspan(60.0, 100.0, color='#ECFDF5', alpha=0.55, zorder=0)
 
     for barra, val in zip(barras, valores):
+        val_txt = f'{val:.2f}'.replace('.', ',')
+        dentro = val >= 92.0
         ax.text(
-            val + 1.0,
+            val - 1.5 if dentro else val + 1.0,
             barra.get_y() + barra.get_height() / 2,
-            f'{val:.2f}',
+            val_txt,
             va='center',
-            ha='left',
+            ha='right' if dentro else 'left',
             fontsize=9.5,
             fontweight='bold',
-            color=GRIS_TEXTO,
+            color='white' if dentro else GRIS_TEXTO,
+            zorder=5,
         )
 
     ax.set_yticks(y_pos)
     ax.set_yticklabels(etiquetas, fontsize=9.5)
-    ax.set_xlabel('Indicador elemental s (escala 0 a 100)', fontsize=10.5, fontweight='bold')
-    ax.set_title('Indicadores elementales por medida en E2 frente al corte s = 60', fontsize=11.5, fontweight='bold', pad=24)
-    ax.set_xlim(0, 108)
+    ax.set_xlabel('Indicador elemental s (0 a 100)', fontsize=10.5, fontweight='bold')
+    ax.set_xlim(0, 100)
+    ax.set_xticks(range(0, 101, 20))
     ax.xaxis.grid(True, linestyle=':', color=GRIS_REJILLA, zorder=1)
     ax.spines['top'].set_visible(False)
     ax.spines['right'].set_visible(False)
@@ -246,8 +255,9 @@ def grafico_4_3(medidas_csv: Path, salida: Path):
 
     # Marcador del puntaje obtenido
     ax.scatter([puntaje], [0], s=65, color=DORADO_P95, edgecolors='white', linewidths=1.0, zorder=5)
+    p_txt = f'{puntaje:.2f}'.replace('.', ',')
     ax.annotate(
-        f'P = {puntaje:.2f} ({nivel})',
+        f'P = {p_txt} ({nivel})',
         xy=(puntaje, 0),
         xytext=(puntaje - 14, -0.34),
         ha='center',
@@ -260,12 +270,11 @@ def grafico_4_3(medidas_csv: Path, salida: Path):
     )
 
     ax.set_xlim(0, 100)
-    ax.set_ylim(-0.55, 0.62)
+    ax.set_ylim(-0.55, 0.58)
     ax.set_xticks(range(0, 101, 10))
     ax.set_yticks([0])
     ax.set_yticklabels(['Eficiencia de\ndesempeño (E2)'], fontsize=10, fontweight='bold')
-    ax.set_xlabel('Puntaje global P (escala 0 a 100)', fontsize=10.5, fontweight='bold')
-    ax.set_title('Puntaje global de eficiencia de desempeño en E2 sobre las bandas de Olsina', fontsize=11.5, fontweight='bold', pad=10)
+    ax.set_xlabel('Puntaje global P (0 a 100)', fontsize=10.5, fontweight='bold')
     ax.spines['top'].set_visible(False)
     ax.spines['right'].set_visible(False)
     ax.spines['left'].set_visible(False)

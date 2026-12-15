@@ -1,7 +1,7 @@
 # Bitácora de ejecuciones — Evaluación de eficiencia de desempeño (HT-10)
 
 - **Versión evaluada**: `v1.0.0` (congelada, commit `4b71391`)
-- **Entorno**: Azure VM `Standard_B4ls_v2` (4 vCPU, 8 GB RAM, `www.oasisseguros.dev`) + Polygon PoS Amoy (`0xf13939482d1c3B26567E1fB673D100Ea9Ce2cD82`)
+- **Entorno**: VPS Ubuntu 24.04 (4 vCPU, 8 GB RAM, `www.oasisseguros.dev`) + Polygon PoS Amoy (`0xf13939482d1c3B26567E1fB673D100Ea9Ce2cD82`)
 - **Semilla de orden sorteado**: `20261228` (`orden_sorteado.txt`)
 - **Herramienta de carga**: `k6 v1.0.0` desde equipo externo
 
