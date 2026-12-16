@@ -28,6 +28,7 @@ import type {
 } from '../../application/ports/registro-recibos.port';
 
 const TIMEOUT_RECEIPT_MS = 120_000;
+const PRIORIDAD_MINIMA_WEI = 1n;
 
 type Hex = `0x${string}`;
 
@@ -68,6 +69,8 @@ export class ViemRegistroRecibosAdapter implements RegistroRecibosPort {
       args: [idOnchain as Hex, hashRecibo as Hex],
       account: wallet.account ?? undefined,
     });
+    const maxFeePerGas = parseGwei(String(opciones.maxFeePerGasGwei));
+    const maxPriorityFeePerGas = await this.calcularMaxPriorityFeePerGas(maxFeePerGas);
     const txHash = await wallet.writeContract({
       address: this.direccion(),
       abi: registroRecibosAbi,
@@ -75,7 +78,8 @@ export class ViemRegistroRecibosAdapter implements RegistroRecibosPort {
       args: [idOnchain as Hex, hashRecibo as Hex],
       account: wallet.account ?? null,
       chain: this.chainRequerida(),
-      maxFeePerGas: parseGwei(String(opciones.maxFeePerGasGwei)),
+      maxFeePerGas,
+      maxPriorityFeePerGas,
     });
     return { txHash };
   }
@@ -125,6 +129,8 @@ export class ViemRegistroRecibosAdapter implements RegistroRecibosPort {
       args: [idOnchain as Hex, motivoHash as Hex],
       account: wallet.account ?? undefined,
     });
+    const maxFeePerGas = parseGwei(String(opciones.maxFeePerGasGwei));
+    const maxPriorityFeePerGas = await this.calcularMaxPriorityFeePerGas(maxFeePerGas);
     const txHash = await wallet.writeContract({
       address: this.direccion(),
       abi: registroRecibosAbi,
@@ -132,9 +138,40 @@ export class ViemRegistroRecibosAdapter implements RegistroRecibosPort {
       args: [idOnchain as Hex, motivoHash as Hex],
       account: wallet.account ?? null,
       chain: this.chainRequerida(),
-      maxFeePerGas: parseGwei(String(opciones.maxFeePerGasGwei)),
+      maxFeePerGas,
+      maxPriorityFeePerGas,
     });
     return { txHash };
+  }
+
+  private async calcularMaxPriorityFeePerGas(maxFeePerGas: bigint): Promise<bigint> {
+    let sugerida = PRIORIDAD_MINIMA_WEI;
+    try {
+      const tarifas = await this.publicClient.estimateFeesPerGas();
+      if ('maxPriorityFeePerGas' in tarifas && typeof tarifas.maxPriorityFeePerGas === 'bigint') {
+        sugerida = tarifas.maxPriorityFeePerGas;
+      }
+    } catch {
+      // Nodos sin estimateFeesPerGas: propina mínima para no bloquear el envío.
+    }
+
+    let baseFee: bigint | undefined;
+    try {
+      const bloque = await this.publicClient.getBlock({ blockTag: 'latest' });
+      if (typeof bloque.baseFeePerGas === 'bigint') {
+        baseFee = bloque.baseFeePerGas;
+      }
+    } catch {
+      // Sin baseFee el tope queda en maxFeePerGas.
+    }
+
+    const margenBase =
+      baseFee !== undefined && baseFee < maxFeePerGas ? maxFeePerGas - baseFee : maxFeePerGas;
+    const tope = margenBase > PRIORIDAD_MINIMA_WEI ? margenBase : PRIORIDAD_MINIMA_WEI;
+    if (sugerida < PRIORIDAD_MINIMA_WEI) {
+      return PRIORIDAD_MINIMA_WEI;
+    }
+    return sugerida > tope ? tope : sugerida;
   }
 
   private direccion() {

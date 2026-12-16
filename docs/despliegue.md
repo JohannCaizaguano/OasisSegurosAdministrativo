@@ -207,7 +207,17 @@ CONTRACT_ADDRESS=<direccion> \
 > `export WSLENV="$WSLENV:CONTRACT_ADDRESS:OPERATOR_ADDRESS"`; las variables en línea se propagan
 > igual. Los demás pasos no lo necesitan: leen las claves del keystore.
 
-Tabla del despliegue (Amoy, 05/10/2026):
+Tabla del despliegue vigente en Amoy (S7, 14/12/2026 — contrato y cuentas vigentes tras rotación de claves):
+
+| Elemento                                            | Valor                                                                             |
+| --------------------------------------------------- | --------------------------------------------------------------------------------- |
+| Dirección del contrato                              | `0xf13939482d1c3B26567E1fB673D100Ea9Ce2cD82`                                      |
+| Cuenta desplegadora (rol admin renunciado, ADR-021) | `0x2554CC351BD6655A0A457c67160058D28700DBd3`                                      |
+| Cuenta admin billetera fría (`DEFAULT_ADMIN_ROLE`)  | `0x2fb1ca6E85FaCdDf5C3fDd7d08656e8b0DD06F31`                                      |
+| Cuenta operadora (`REGISTRADOR_ROLE`)               | `0xC2E786E2DcF1C516539E4b3183E4e5b2E0Fd6F21`                                      |
+| Explorador                                          | `https://amoy.polygonscan.com/address/0xf13939482d1c3B26567E1fB673D100Ea9Ce2cD82` |
+
+Despliegue inicial histórico de S1 (Amoy, 05/10/2026 — sustituido por el despliegue vigente):
 
 | Elemento                                             | Valor                                                                                                                                                                                                                                                                                     |
 | ---------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -241,7 +251,7 @@ keystore; las direcciones van como argumentos, nunca en un `.env`.
 # 1. Transferir: otorga el rol a la fría, comprueba que lo tiene y renuncia el del desplegador.
 #    En Amoy pide escribir "renunciar": la renuncia es irreversible.
 pnpm --filter @oasis/contracts transferir-admin --red amoy \
-  --contrato 0x8B35226ee6A233dFe76F91940A7Ae2a4cA69F60b --fria <direccion_fria>
+  --contrato 0xf13939482d1c3B26567E1fB673D100Ea9Ce2cD82 --fria <direccion_fria>
 
 # 2. Desde entonces pausa, reanuda y rota la fría: su clave se carga solo en esta laptop.
 pnpm --filter @oasis/contracts exec hardhat keystore set ADMIN_FRIA_PRIVATE_KEY
