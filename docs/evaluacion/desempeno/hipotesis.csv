@@ -1,14 +1,14 @@
 medida,condicion,valor,cumple
-PTb-2-G,OP1: X <= 1,0.1911183278,True
-PTb-2-G,OP2: X <= 1,0.17729146244999996,True
-PTb-2-G,OP3: X <= 1,0.17625818799999998,True
-PTb-2-G,OP4: X <= 1,0.1984565857,True
-PTb-2-G,OP6: X <= 1,0.29672250209999995,True
-PTb-4-G,X <= 1 (media <= 30 s),0.09584077777777779,True
-PTb-4-G,P95 <= 60 s,5.97855,True
+PTb-2-G,OP1: X <= 1,0.14852978185,True
+PTb-2-G,OP2: X <= 1,0.11674661364999998,True
+PTb-2-G,OP3: X <= 1,0.1109980525,True
+PTb-2-G,OP4: X <= 1,0.1748200231,True
+PTb-2-G,OP6: X <= 1,0.13021615519999996,True
+PTb-4-G,X <= 1 (media <= 30 s),0.150858,True
+PTb-4-G,P95 <= 60 s,4.7211,True
 PTb-5-G,"X >= 0,95 lambda",20.2,True
-PRu-1-G,"X <= 0,70",0.07638246586066087,True
-PRu-2-G,"X <= 0,70",0.0804369846979777,True
-PRu-3-G,"X <= 0,70",0.04884885314714948,True
-PRu-2-G,API + worker <= 1 GB (máximo),0.4211921691894531,True
-Hi,P >= 60 y todas las condiciones,96.14627688723728,True
+PRu-1-G,"X <= 0,70",0.26115792255094855,True
+PRu-2-G,"X <= 0,70",0.26301370239257815,True
+PRu-3-G,"X <= 0,70",0.010586000000000003,True
+PRu-2-G,API + worker <= 1 GB (máximo),0.4179573059082031,True
+Hi,P >= 60 y todas las condiciones,95.65816973709684,True
