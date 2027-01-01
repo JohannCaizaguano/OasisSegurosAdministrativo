@@ -30,9 +30,6 @@ cd "${COMPOSE_DIR}"
 [[ -f "${ENV_FILE}" ]] || { printf '[deploy ERROR] Falta %s\n' "${ENV_FILE}" >&2; exit 1; }
 
 COMPOSE_PROD=(docker compose --env-file "${ENV_FILE}" -f compose.prod.yaml)
-if [[ -f compose.azure.yaml ]]; then
-  COMPOSE_PROD+=(-f compose.azure.yaml)
-fi
 COMPOSE_FULL=("${COMPOSE_PROD[@]}" -f compose.monitoring.yaml)
 
 TAG_ANTERIOR="$(grep '^OASIS_TAG=' "${ENV_FILE}" | head -n 1 | cut -d= -f2- || true)"
