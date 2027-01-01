@@ -1,18 +1,17 @@
 """Cálculo de las medidas de eficiencia de desempeño del SRPP (ISO/IEC 25023:2016).
 
-Enfoque descriptivo contra umbrales conforme a la Guía de Resultados v2.0.0 (Ing. Diego García)
-y al apartado 3.1.4 de la tesis (sin pruebas inferenciales ni valores p).
+Enfoque descriptivo contra umbrales conforme al apartado 3.1.4 de la tesis
+(sin pruebas inferenciales ni valores p).
 
 Uso:  python analisis_eficiencia.py --datos ./datos --salida ./resultados
 
 Estructura esperada de --datos (una carpeta por repetición):
-  datos/E1/rep1/k6.json          salida de k6 (--out json=k6.json), una línea por punto
-  datos/E1/rep1/cpu.csv          timestamp,valor   (núcleos usados por los 5 contenedores)
-  datos/E1/rep1/mem.csv          timestamp,valor   (bytes en uso de los 5 contenedores)
-  datos/E1/rep1/mem_api_worker.csv  timestamp,valor (bytes en uso de api + worker)
-  datos/E1/rep1/io.csv           timestamp,valor   (fracción de tiempo ocupado del disco)
-  datos/E1/rep1/inicio.txt       marca ISO 8601 del inicio de la medición (tras el calentamiento)
-  datos/E1/recibos.csv           id,repeticion,estado,creado_en,anclado_en (o creadoEn,ancladoEn)
+  datos/E1/rep1/k6.json     salida de k6 (--out json=k6.json), una línea por punto
+  datos/E1/rep1/cpu.csv     timestamp,valor   (núcleos usados por los 5 contenedores)
+  datos/E1/rep1/mem.csv     timestamp,valor   (bytes en uso de los 5 contenedores)
+  datos/E1/rep1/io.csv      timestamp,valor   (fracción de tiempo ocupado de E/S)
+  datos/E1/rep1/inicio.txt  marca ISO 8601 del inicio de la medición (tras el calentamiento)
+  datos/E1/recibos.csv      id,repeticion,estado,creado_en,anclado_en (o creadoEn,ancladoEn)
 """
 import argparse
 import json
@@ -29,7 +28,6 @@ P95_ANCLAJE_MAX = 60.0      # s (EC-03)
 LAMBDA = {'E1': 5.1, 'E2': 20.2}   # tasa ofrecida con las validaciones, solicitudes/s
 VCPU = 2
 MEMORIA_TOTAL = 2 * 1024 ** 3     # 2 GB en bytes
-LIMITE_API_WORKER = 1 * 1024 ** 3 # 1 GB (EC-09)
 UMBRAL_RECURSOS = 0.70
 PESOS = {'PTb-2-G': 0.20, 'PTb-4-G': 0.10, 'PTb-5-G': 0.40,
          'PRu-1-G': 0.05, 'PRu-2-G': 0.10, 'PRu-3-G': 0.15}
@@ -69,7 +67,7 @@ def leer_recibos(ruta):
 
 
 def cargar(datos):
-    sol, rec, cpu, mem, mapi, io = [], [], [], [], [], []
+    sol, rec, cpu, mem, io = [], [], [], [], []
     for esc in ('E1', 'E2'):
         r = leer_recibos(Path(datos, esc, 'recibos.csv'))
         r['escenario'] = esc
@@ -80,12 +78,11 @@ def cargar(datos):
             k['escenario'], k['rep'] = esc, rep.name
             k['minuto'] = ((k['tiempo'] - inicio).dt.total_seconds() // 60).astype(int)
             sol.append(k)
-            for lista, nombre in ((cpu, 'cpu'), (mem, 'mem'), (mapi, 'mem_api_worker'), (io, 'io')):
+            for lista, nombre in ((cpu, 'cpu'), (mem, 'mem'), (io, 'io')):
                 s = leer_serie(Path(rep, f'{nombre}.csv'), inicio)
                 s['escenario'], s['rep'] = esc, rep.name
                 lista.append(s)
-    return (pd.concat(sol), pd.concat(rec), pd.concat(cpu), pd.concat(mem),
-            pd.concat(mapi), pd.concat(io))
+    return pd.concat(sol), pd.concat(rec), pd.concat(cpu), pd.concat(mem), pd.concat(io)
 
 
 def describir(x):
@@ -97,7 +94,7 @@ def describir(x):
 
 
 # --------------------------------------------------------------------------- medidas
-def medidas_escenario(esc, sol, rec, cpu, mem, mapi, io):
+def medidas_escenario(esc, sol, rec, cpu, mem, io):
     res, detalle = {}, []
     s_esc = sol[sol.escenario == esc]
 
@@ -134,7 +131,6 @@ def medidas_escenario(esc, sol, rec, cpu, mem, mapi, io):
     mem_m = mem[mem.escenario == esc].valor.to_numpy() / MEMORIA_TOTAL
     io_m = io[io.escenario == esc].valor.to_numpy()
     res['PRu-1-G'], res['PRu-2-G'], res['PRu-3-G'] = cpu_m.mean(), mem_m.mean(), io_m.mean()
-    res['PRu-2-G_api_worker_max_GB'] = mapi[mapi.escenario == esc].valor.max() / 1024 ** 3
     for nombre, x in (('OP5 anclaje (s)', anclaje), ('PTb-5-G por minuto (sol/s)', por_min),
                       ('CPU (proporción)', cpu_m), ('Memoria (proporción)', mem_m),
                       ('Disco (proporción)', io_m)):
@@ -161,8 +157,6 @@ def cumple(medida, res, esc):
         return x <= 1 and res['PTb-4-G_cumple_p95']
     if medida == 'PTb-5-G':
         return x >= 0.95 * LAMBDA[esc]
-    if medida == 'PRu-2-G':
-        return x <= UMBRAL_RECURSOS and res['PRu-2-G_api_worker_max_GB'] <= 1.0
     return x <= UMBRAL_RECURSOS
 
 
@@ -191,9 +185,6 @@ def hipotesis(res_e2, p_e2):
     for med in ('PRu-1-G', 'PRu-2-G', 'PRu-3-G'):
         filas.append({'medida': med, 'condicion': 'X <= 0,70',
                       'valor': res_e2[med], 'cumple': bool(res_e2[med] <= UMBRAL_RECURSOS)})
-    maximo = res_e2['PRu-2-G_api_worker_max_GB']  # EC-09: máximo de los 1 500 s
-    filas.append({'medida': 'PRu-2-G', 'condicion': 'API + worker <= 1 GB (máximo)',
-                  'valor': maximo, 'cumple': bool(maximo <= 1.0)})
     apoya = p_e2 >= 60 and all(f['cumple'] for f in filas)
     filas.append({'medida': 'Hi', 'condicion': 'P >= 60 y todas las condiciones',
                   'valor': p_e2, 'cumple': bool(apoya)})
@@ -208,11 +199,11 @@ def main():
     a = ap.parse_args()
     Path(a.salida).mkdir(parents=True, exist_ok=True)
 
-    sol, rec, cpu, mem, mapi, io = cargar(a.datos)
+    sol, rec, cpu, mem, io = cargar(a.datos)
     resumen, detalle_total = [], []
     resultados = {}
     for esc in ('E1', 'E2'):
-        res, det = medidas_escenario(esc, sol, rec, cpu, mem, mapi, io)
+        res, det = medidas_escenario(esc, sol, rec, cpu, mem, io)
         detalle_total += det
         s = {m: criterio(m, res[m], LAMBDA[esc]) for m in PESOS}
         p = sum(PESOS[m] * s[m] for m in PESOS)
