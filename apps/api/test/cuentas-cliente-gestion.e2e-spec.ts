@@ -121,7 +121,7 @@ describe('Gestión de cuentas de clientes HU-60 (e2e)', () => {
         clienteActivo: true,
       }),
     ]);
-    expect(listado.body.data[0]).not.toHaveProperty('ultimoIngresoEn');
+    expect(listado.body.data[0].ultimoIngresoEn).toEqual(expect.any(String));
 
     // 3. Restablecer contraseña devuelve una temporal única y revoca la sesión anterior.
     const restablecida = await como(

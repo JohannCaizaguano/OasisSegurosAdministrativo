@@ -292,6 +292,8 @@ jobs:
       - name: Instalar navegadores de Playwright
         run: pnpm --filter @oasis/web exec playwright install --with-deps chromium firefox webkit
       - name: Pruebas e2e de Playwright (HT-09)
+        env:
+          REDIS_PASSWORD: ''
         run: pnpm --filter @oasis/web test:e2e
 
   docker:

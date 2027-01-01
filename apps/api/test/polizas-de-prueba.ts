@@ -13,7 +13,7 @@ export async function crearPolizaDePrueba(
   prisma: PrismaService,
   opciones: { prima?: string; fechaInicio?: string; fechaFin?: string } = {},
 ): Promise<string> {
-  const { prima = '1000.00', fechaInicio = '2026-01-01', fechaFin = '2026-12-31' } = opciones;
+  const { prima = '1000.00', fechaInicio = '2026-01-01', fechaFin = '2027-12-31' } = opciones;
   const { clienteId } = await prisma.usuario.findUniqueOrThrow({
     where: { email: 'cliente@oasis.com' },
     select: { clienteId: true },

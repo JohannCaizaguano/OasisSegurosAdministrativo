@@ -1,6 +1,6 @@
 # syntax=docker/dockerfile:1
 # Imagen del API y del worker (misma imagen; cambia el CMD) + target migrator.
-FROM node:24-bookworm-slim@sha256:f3690d9da7fcdea20facb2f14f08cbd0f6e442164d8b4bae44f11e850597b48f AS base
+FROM node:24-bookworm-slim@sha256:57701ab7c5e907b8a28c043c4ae5dad66156fc2016bc05602f07d688cf2c0202 AS base
 ENV PNPM_HOME="/pnpm" \
     PATH="/pnpm:$PATH" \
     HUSKY=0 \
@@ -50,7 +50,7 @@ RUN pnpm --filter @oasis/api deploy --legacy --prod /app
 
 # ---- Runtime ----------------------------------------------------------------
 # Corre sin root (`oasis`, UID 10001) con filesystem raíz en solo lectura (HT-05).
-FROM node:24-bookworm-slim@sha256:f3690d9da7fcdea20facb2f14f08cbd0f6e442164d8b4bae44f11e850597b48f AS runtime
+FROM node:24-bookworm-slim@sha256:57701ab7c5e907b8a28c043c4ae5dad66156fc2016bc05602f07d688cf2c0202 AS runtime
 ENV NODE_ENV=production
 RUN apt-get update \
  && apt-get install -y --no-install-recommends tini \

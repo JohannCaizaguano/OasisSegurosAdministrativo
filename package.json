@@ -4,7 +4,7 @@
   "private": true,
   "description": "Sistema web con anclaje blockchain en Polygon PoS (Amoy) para el bróker de seguros Oasis Seguros - Trabajo de Titulación de Ingeniería de Software",
   "license": "UNLICENSED",
-  "packageManager": "pnpm@12.3.4",
+  "packageManager": "pnpm@12.31.0",
   "engines": {
     "node": ">=24 <27"
   },
