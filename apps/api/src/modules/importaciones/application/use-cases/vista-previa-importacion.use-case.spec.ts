@@ -1,12 +1,15 @@
-import type { ReferenciasImportacion } from '../../domain/importacion';
+import type { ReferenciasImportacion, ReferenciasPagosAseguradora } from '../../domain/importacion';
 import type { HojaLeida } from '../../domain/filas';
 import { MAX_BYTES_ARCHIVO } from '../../domain/limites';
+import type { ClockPort } from '../../../../shared-kernel/clock.port';
 import type { AlmacenVistaPreviaPort } from '../ports/almacen-vista-previa.port';
 import type { ImportacionesRepositoryPort } from '../ports/importaciones.repository.port';
 import type { LectorHojasPort } from '../ports/lector-hojas.port';
 import { VistaPreviaImportacionUseCase } from './vista-previa-importacion.use-case';
 
 const USUARIO_ID = '11111111-1111-4111-8111-111111111111';
+const ASEGURADORA_ID = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
+const RELOJ: ClockPort = { ahora: () => new Date('2026-06-20T15:00:00.000Z') };
 const ENCABEZADOS = [
   'tipoIdentificacion',
   'identificacion',
@@ -25,6 +28,7 @@ const ENCABEZADOS_POLIZAS = [
   'fechaFin',
   'numeroCuotas',
 ];
+const ENCABEZADOS_PAGOS = ['identificacionCliente', 'ramo', 'fechaCobro', 'monto', 'referencia'];
 
 function hoja(encabezados: string[], filas: unknown[][], filasDeDatos = filas.length): HojaLeida {
   return { encabezados, filas, filaInicialDatos: 2, filasDeDatos };
@@ -39,7 +43,27 @@ function referencias(parcial: Partial<ReferenciasImportacion> = {}): Referencias
   };
 }
 
-function crearDobles(hojaLeida: HojaLeida, refs: ReferenciasImportacion = referencias()) {
+function referenciasPagos(
+  parcial: Partial<ReferenciasPagosAseguradora> = {},
+): ReferenciasPagosAseguradora {
+  return {
+    aseguradoraExiste: true,
+    aseguradoraActiva: true,
+    clientesPorIdentificacion: new Map(),
+    ramosPorCodigoONombre: new Map(),
+    polizasDeAseguradora: [],
+    polizasOtrasAseguradorasPorClienteRamo: new Set(),
+    referenciasExistentesPorPoliza: new Map(),
+    metodoDebitoBancarioId: 'metodo-debito',
+    ...parcial,
+  };
+}
+
+function crearDobles(
+  hojaLeida: HojaLeida,
+  refs: ReferenciasImportacion = referencias(),
+  refsPagos: ReferenciasPagosAseguradora = referenciasPagos(),
+) {
   const lector: LectorHojasPort = {
     leer: jest.fn().mockResolvedValue(hojaLeida),
     escribir: jest.fn(),
@@ -51,9 +75,12 @@ function crearDobles(hojaLeida: HojaLeida, refs: ReferenciasImportacion = refere
   };
   const importaciones: ImportacionesRepositoryPort = {
     buscarReferencias: jest.fn().mockResolvedValue(refs),
+    buscarReferenciasPagosAseguradora: jest.fn().mockResolvedValue(refsPagos),
     insertarClientes: jest.fn(),
     insertarPolizas: jest.fn(),
     crearImportacion: jest.fn(),
+    crearImportacionConPagos: jest.fn(),
+    buscarParaValidacion: jest.fn(),
     listar: jest.fn(),
     buscarErrores: jest.fn(),
   };
@@ -61,7 +88,7 @@ function crearDobles(hojaLeida: HojaLeida, refs: ReferenciasImportacion = refere
     lector,
     almacen,
     importaciones,
-    caso: new VistaPreviaImportacionUseCase(lector, almacen, importaciones),
+    caso: new VistaPreviaImportacionUseCase(lector, almacen, importaciones, RELOJ),
   };
 }
 
@@ -205,5 +232,106 @@ describe('VistaPreviaImportacionUseCase (HU-34, D9)', () => {
       codigo: 'REGLA_NEGOCIO',
       detalles: { motivo: 'ENCABEZADOS_INVALIDOS', columnas: ['tipoIdentificacion'] },
     });
+  });
+
+  it('exige aseguradoraId en vista previa de PAGOS_ASEGURADORA (HU-50)', async () => {
+    const deps = crearDobles(hoja(ENCABEZADOS_PAGOS, []));
+
+    await expect(
+      deps.caso.ejecutar({ tipo: 'PAGOS_ASEGURADORA', usuarioId: USUARIO_ID, archivo: ARCHIVO }),
+    ).rejects.toMatchObject({ codigo: 'VALIDACION' });
+    expect(deps.almacen.guardar).not.toHaveBeenCalled();
+  });
+
+  it('responde 404 si la aseguradora no existe en PAGOS_ASEGURADORA', async () => {
+    const deps = crearDobles(
+      hoja(ENCABEZADOS_PAGOS, [['1710034065', 'VIDA', '15/06/2026', '100.00', 'REF-1']]),
+      referencias(),
+      referenciasPagos({ aseguradoraExiste: false, aseguradoraActiva: false }),
+    );
+
+    await expect(
+      deps.caso.ejecutar({
+        tipo: 'PAGOS_ASEGURADORA',
+        aseguradoraId: ASEGURADORA_ID,
+        usuarioId: USUARIO_ID,
+        archivo: ARCHIVO,
+      }),
+    ).rejects.toMatchObject({ codigo: 'NO_ENCONTRADO' });
+  });
+
+  it('guarda aseguradoraId y devuelve candidatas y errores en vista previa de PAGOS_ASEGURADORA (HU-50)', async () => {
+    const deps = crearDobles(
+      hoja(ENCABEZADOS_PAGOS, [
+        ['1710034065', 'VIDA', '15/06/2026', '100.00', 'REF-1'],
+        ['1710034065', 'SALUD', '15/06/2026', '50.00', 'REF-2'],
+      ]),
+      referencias(),
+      referenciasPagos({
+        clientesPorIdentificacion: new Map([['1710034065', { id: 'cliente-1', activo: true }]]),
+        ramosPorCodigoONombre: new Map([
+          ['vida', 'ramo-vida'],
+          ['salud', 'ramo-salud'],
+        ]),
+        polizasDeAseguradora: [
+          {
+            id: '11111111-1111-4111-8111-111111111111',
+            numero: 'POL-2026-00001',
+            clienteId: 'cliente-1',
+            aseguradoraId: ASEGURADORA_ID,
+            ramoId: 'ramo-vida',
+            estado: 'VIGENTE',
+            fechaInicio: '2026-01-01',
+            fechaFin: '2026-12-31',
+            primaTotal: '500.00',
+            saldo: '500.00',
+          },
+          {
+            id: '22222222-2222-4222-8222-222222222222',
+            numero: 'POL-2026-00002',
+            clienteId: 'cliente-1',
+            aseguradoraId: ASEGURADORA_ID,
+            ramoId: 'ramo-vida',
+            estado: 'VIGENTE',
+            fechaInicio: '2026-02-01',
+            fechaFin: '2026-12-31',
+            primaTotal: '400.00',
+            saldo: '400.00',
+          },
+        ],
+        polizasOtrasAseguradorasPorClienteRamo: new Set(['cliente-1:ramo-salud']),
+      }),
+    );
+
+    const respuesta = await deps.caso.ejecutar({
+      tipo: 'PAGOS_ASEGURADORA',
+      aseguradoraId: ASEGURADORA_ID,
+      usuarioId: USUARIO_ID,
+      archivo: ARCHIVO,
+    });
+
+    expect(respuesta.aseguradoraId).toBe(ASEGURADORA_ID);
+    expect(respuesta.validas).toHaveLength(1);
+    expect(respuesta.validas[0]).toMatchObject({
+      referencia: 'REF-1',
+      candidatas: expect.arrayContaining([
+        expect.objectContaining({ numero: 'POL-2026-00001' }),
+        expect.objectContaining({ numero: 'POL-2026-00002' }),
+      ]),
+    });
+    expect(respuesta.errores).toEqual([
+      expect.objectContaining({
+        fila: 3,
+        columna: 'ramo',
+        mensaje: expect.stringContaining('RN-23'),
+      }),
+    ]);
+    expect(deps.almacen.guardar).toHaveBeenCalledWith(
+      respuesta.id,
+      expect.objectContaining({
+        tipo: 'PAGOS_ASEGURADORA',
+        aseguradoraId: ASEGURADORA_ID,
+      }),
+    );
   });
 });

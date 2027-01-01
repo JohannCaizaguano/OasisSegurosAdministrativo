@@ -1,4 +1,4 @@
-import type { EstadoPoliza } from '@oasis/shared';
+import type { EstadoPoliza, PolizaEnlace } from '@oasis/shared';
 
 import { Entity } from '../../../shared-kernel/entity';
 import type { CuotaProxima, CuotaVencida } from './avance-poliza';
@@ -31,6 +31,9 @@ export interface PropsPoliza {
   enMora: boolean;
   /** HU-67: días calendario hasta `fechaFin` en Guayaquil (`null` si no está VIGENTE). */
   diasParaVencer?: number | null;
+  /** HU-68: enlaces a la póliza anterior y a la renovación resultante. */
+  polizaAnterior?: PolizaEnlace | null;
+  renovacion?: PolizaEnlace | null;
   clienteNombre?: string;
   aseguradoraNombre?: string;
   /** D25: solo las lecturas del portal cargan las cuotas; en el resto quedan en `null`. */
@@ -123,6 +126,14 @@ export class Poliza extends Entity<PropsPoliza> {
 
   get diasParaVencer(): number | null {
     return this.props.diasParaVencer ?? null;
+  }
+
+  get polizaAnterior(): PolizaEnlace | null {
+    return this.props.polizaAnterior ?? null;
+  }
+
+  get renovacion(): PolizaEnlace | null {
+    return this.props.renovacion ?? null;
   }
 
   get clienteNombre(): string | undefined {

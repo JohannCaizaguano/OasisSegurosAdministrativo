@@ -23,6 +23,7 @@ export class ActualizarMiPerfilPersonalUseCase {
       nombre: actualizado.nombre,
       cargo: actualizado.cargo,
       clienteId: actualizado.clienteId,
+      totpActivo: actualizado.totpActivo,
       debeCambiarContrasena: actualizado.debeCambiarContrasena,
       politicaPendiente: actualizado.politicaPendiente,
       politicaAceptadaEn: actualizado.politicaAceptadaEn,

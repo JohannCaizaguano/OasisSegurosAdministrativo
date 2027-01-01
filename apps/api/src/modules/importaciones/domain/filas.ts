@@ -1,5 +1,6 @@
 import type {
   FilaClienteImportacion,
+  FilaPagoAseguradora,
   FilaPolizaImportacion,
   TipoIdentificacion,
   TipoImportacion,
@@ -7,6 +8,7 @@ import type {
 import {
   aCentavos,
   filaClienteImportacionSchema,
+  filaPagoAseguradoraSchema,
   filaPolizaImportacionSchema,
   type ErrorImportacion,
 } from '@oasis/shared';
@@ -51,7 +53,16 @@ export interface ResultadoFilasPolizas {
   faltantes: string[];
 }
 
-export type ResultadoFilas = ResultadoFilasClientes | ResultadoFilasPolizas;
+export interface ResultadoFilasPagosAseguradora {
+  tipo: 'PAGOS_ASEGURADORA';
+  total: number;
+  filas: FilaValidada<FilaPagoAseguradora>[];
+  errores: ErrorImportacion[];
+  faltantes: string[];
+}
+
+export type ResultadoFilas =
+  ResultadoFilasClientes | ResultadoFilasPolizas | ResultadoFilasPagosAseguradora;
 
 const MENSAJES_OBLIGATORIOS: Record<string, string> = {
   tipoIdentificacion: 'El tipo de identificación es obligatorio',
@@ -63,6 +74,9 @@ const MENSAJES_OBLIGATORIOS: Record<string, string> = {
   primaTotal: 'La prima total es obligatoria',
   fechaInicio: 'La fecha de inicio es obligatoria',
   fechaFin: 'La fecha de fin es obligatoria',
+  fechaCobro: 'La fecha de cobro es obligatoria',
+  monto: 'El monto es obligatorio',
+  referencia: 'La referencia es obligatoria',
 };
 
 const ALIAS_TIPO_IDENTIFICACION: Record<string, TipoIdentificacion> = {
@@ -110,7 +124,14 @@ export function mapearYValidar(hoja: HojaLeida, tipo: TipoImportacion): Resultad
   if (faltantes.length > 0) {
     return { tipo, total: registros.length, filas: [], errores: [], faltantes };
   }
-  return tipo === 'CLIENTES' ? validarClientes(registros) : validarPolizas(registros);
+  switch (tipo) {
+    case 'CLIENTES':
+      return validarClientes(registros);
+    case 'POLIZAS':
+      return validarPolizas(registros);
+    case 'PAGOS_ASEGURADORA':
+      return validarPagosAseguradora(registros);
+  }
 }
 
 function indicesDeEncabezados(
@@ -157,7 +178,10 @@ function normalizarValor(campo: string, valor: unknown): unknown {
   if (campo === 'tipoIdentificacion' && texto !== '') {
     return ALIAS_TIPO_IDENTIFICACION[normalizarEncabezado(texto)] ?? texto.toUpperCase();
   }
-  if ((campo === 'fechaInicio' || campo === 'fechaFin') && /^\d{4,6}$/.test(texto)) {
+  if (
+    (campo === 'fechaInicio' || campo === 'fechaFin' || campo === 'fechaCobro') &&
+    /^\d{4,6}$/.test(texto)
+  ) {
     return Number(texto);
   }
   if (campo === 'numeroCuotas' && /^\d+$/.test(texto)) {
@@ -253,4 +277,28 @@ function validarPolizas(
   }
 
   return { tipo: 'POLIZAS', total: registros.length, filas, errores, faltantes: [] };
+}
+
+function validarPagosAseguradora(
+  registros: readonly { fila: number; valores: Record<string, unknown> }[],
+): ResultadoFilasPagosAseguradora {
+  const columnas = columnasDe('PAGOS_ASEGURADORA');
+  const filas: FilaValidada<FilaPagoAseguradora>[] = [];
+  const errores: ErrorImportacion[] = [];
+
+  for (const { fila, valores } of registros) {
+    const obligatorios = erroresObligatorios(fila, valores, columnas);
+    if (obligatorios.length > 0) {
+      errores.push(...obligatorios);
+      continue;
+    }
+    const parseo = filaPagoAseguradoraSchema.safeParse(valores);
+    if (!parseo.success) {
+      errores.push(...erroresDeParseo(fila, parseo.error.issues));
+      continue;
+    }
+    filas.push({ fila, datos: parseo.data });
+  }
+
+  return { tipo: 'PAGOS_ASEGURADORA', total: registros.length, filas, errores, faltantes: [] };
 }

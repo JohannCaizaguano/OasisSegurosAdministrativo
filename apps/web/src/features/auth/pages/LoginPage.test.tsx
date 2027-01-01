@@ -10,21 +10,27 @@ import { useAuthStore } from '@/lib/auth-store';
 import { authApi } from '../api';
 import { LoginPage } from './LoginPage';
 
-vi.mock('../api', () => ({
-  authApi: {
-    login: vi.fn(),
-    logout: vi.fn(),
-    me: vi.fn(),
-    refrescar: vi.fn(),
-    cambiarContrasena: vi.fn(),
-  },
-}));
+vi.mock('../api', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('../api')>();
+  return {
+    ...actual,
+    authApi: {
+      login: vi.fn(),
+      verificarTotpLogin: vi.fn(),
+      logout: vi.fn(),
+      me: vi.fn(),
+      refrescar: vi.fn(),
+      cambiarContrasena: vi.fn(),
+    },
+  };
+});
 
 vi.mock('sonner', () => ({
   toast: { success: vi.fn(), error: vi.fn() },
 }));
 
 const login = vi.mocked(authApi.login);
+const verificarTotpLogin = vi.mocked(authApi.verificarTotpLogin);
 const errorToast = vi.mocked(toast.error);
 
 function montar() {
@@ -146,5 +152,50 @@ describe('LoginPage', () => {
     for (const imagen of imagenes) {
       expect(imagen).toHaveAttribute('draggable', 'false');
     }
+  });
+
+  it('ofrece el enlace «¿Olvidó su contraseña?» hacia /recuperar (HU-31)', () => {
+    montar();
+
+    const enlace = screen.getByRole('link', { name: '¿Olvidó su contraseña?' });
+    expect(enlace).toHaveAttribute('href', '/recuperar');
+  });
+
+  it('muestra el paso de verificación TOTP cuando el API devuelve requiereTotp y completa la sesión (HU-52)', async () => {
+    login.mockResolvedValue({
+      requiereTotp: true,
+      desafioTotp: 'desafio-abc-123',
+    });
+    verificarTotpLogin.mockResolvedValue({
+      accessToken: 'token-admin',
+      usuario: {
+        id: '11111111-1111-1111-1111-111111111111',
+        email: 'admin@oasis.com',
+        rol: 'ADMIN',
+        nombre: 'Admin Oasis',
+        clienteId: null,
+        totpActivo: true,
+      },
+    });
+    montar();
+
+    enviarCredenciales();
+
+    expect(await screen.findByTestId('formulario-totp-login')).toBeInTheDocument();
+    expect(useAuthStore.getState().autenticado).toBe(false);
+
+    fireEvent.change(screen.getByLabelText('Código de verificación'), {
+      target: { value: '123456' },
+    });
+    fireEvent.click(screen.getByTestId('boton-verificar-totp'));
+
+    await waitFor(() =>
+      expect(verificarTotpLogin).toHaveBeenCalledWith({
+        desafioTotp: 'desafio-abc-123',
+        codigo: '123456',
+      }),
+    );
+    expect(await screen.findByTestId('boton-verificar-totp')).toHaveTextContent('Listo');
+    await waitFor(() => expect(useAuthStore.getState().autenticado).toBe(true));
   });
 });

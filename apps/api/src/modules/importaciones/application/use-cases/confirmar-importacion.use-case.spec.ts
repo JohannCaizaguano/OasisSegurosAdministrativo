@@ -1,6 +1,7 @@
 import type { FilaClienteImportacion, ResumenImportacion } from '@oasis/shared';
 
-import type { ReferenciasImportacion } from '../../domain/importacion';
+import type { ClockPort } from '../../../../shared-kernel/clock.port';
+import type { ReferenciasImportacion, ReferenciasPagosAseguradora } from '../../domain/importacion';
 import type {
   AlmacenVistaPreviaPort,
   VistaPreviaGuardada,
@@ -11,6 +12,8 @@ import { ConfirmarImportacionUseCase } from './confirmar-importacion.use-case';
 const USUARIO_ID = '11111111-1111-4111-8111-111111111111';
 const OTRO_USUARIO_ID = '22222222-2222-4222-8222-222222222222';
 const ID = '33333333-3333-4333-8333-333333333333';
+const ASEGURADORA_ID = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
+const RELOJ: ClockPort = { ahora: () => new Date('2026-06-20T15:00:00.000Z') };
 
 const RESUMEN: ResumenImportacion = {
   id: ID,
@@ -62,9 +65,26 @@ function referencias(parcial: Partial<ReferenciasImportacion> = {}): Referencias
   };
 }
 
+function referenciasPagos(
+  parcial: Partial<ReferenciasPagosAseguradora> = {},
+): ReferenciasPagosAseguradora {
+  return {
+    aseguradoraExiste: true,
+    aseguradoraActiva: true,
+    clientesPorIdentificacion: new Map(),
+    ramosPorCodigoONombre: new Map(),
+    polizasDeAseguradora: [],
+    polizasOtrasAseguradorasPorClienteRamo: new Set(),
+    referenciasExistentesPorPoliza: new Map(),
+    metodoDebitoBancarioId: 'metodo-debito',
+    ...parcial,
+  };
+}
+
 function crearDobles(
   vista: VistaPreviaGuardada | null,
   refs: ReferenciasImportacion = referencias(),
+  refsPagos: ReferenciasPagosAseguradora = referenciasPagos(),
 ) {
   const almacen: AlmacenVistaPreviaPort = {
     guardar: jest.fn(),
@@ -73,16 +93,22 @@ function crearDobles(
   };
   const importaciones: ImportacionesRepositoryPort = {
     buscarReferencias: jest.fn().mockResolvedValue(refs),
+    buscarReferenciasPagosAseguradora: jest.fn().mockResolvedValue(refsPagos),
     insertarClientes: jest.fn().mockResolvedValue({ insertadas: 3, errores: [] }),
     insertarPolizas: jest.fn().mockResolvedValue({ insertadas: 1, errores: [] }),
     crearImportacion: jest.fn().mockResolvedValue(RESUMEN),
+    crearImportacionConPagos: jest.fn().mockResolvedValue({
+      ...RESUMEN,
+      tipo: 'PAGOS_ASEGURADORA',
+    }),
+    buscarParaValidacion: jest.fn(),
     listar: jest.fn(),
     buscarErrores: jest.fn(),
   };
   return {
     almacen,
     importaciones,
-    caso: new ConfirmarImportacionUseCase(almacen, importaciones),
+    caso: new ConfirmarImportacionUseCase(almacen, importaciones, RELOJ),
   };
 }
 
@@ -235,5 +261,99 @@ describe('ConfirmarImportacionUseCase (HU-34, D10)', () => {
         ramoId: 'ramo-1',
       }),
     ]);
+  });
+
+  it('confirma PAGOS_ASEGURADORA aplicando resoluciones RN-23 y cuenta filas ambiguas sin resolver como error (HU-50)', async () => {
+    const POLIZA_1 = '11111111-1111-4111-8111-111111111111';
+    const POLIZA_2 = '22222222-2222-4222-8222-222222222222';
+    const vista: VistaPreviaGuardada = {
+      usuarioId: USUARIO_ID,
+      tipo: 'PAGOS_ASEGURADORA',
+      aseguradoraId: ASEGURADORA_ID,
+      archivoNombre: 'pagos.csv',
+      total: 2,
+      errores: [],
+      validas: [
+        {
+          fila: 2,
+          datos: {
+            identificacionCliente: '1710034065',
+            ramo: 'VIDA',
+            fechaCobro: '2026-06-15',
+            monto: '100.00',
+            referencia: 'REF-1',
+          },
+        },
+        {
+          fila: 3,
+          datos: {
+            identificacionCliente: '1710034065',
+            ramo: 'VIDA',
+            fechaCobro: '2026-06-15',
+            monto: '80.00',
+            referencia: 'REF-2',
+          },
+        },
+      ],
+    };
+    const deps = crearDobles(
+      vista,
+      referencias(),
+      referenciasPagos({
+        clientesPorIdentificacion: new Map([['1710034065', { id: 'cliente-1', activo: true }]]),
+        ramosPorCodigoONombre: new Map([['vida', 'ramo-vida']]),
+        polizasDeAseguradora: [
+          {
+            id: POLIZA_1,
+            numero: 'POL-2026-00001',
+            clienteId: 'cliente-1',
+            aseguradoraId: ASEGURADORA_ID,
+            ramoId: 'ramo-vida',
+            estado: 'VIGENTE',
+            fechaInicio: '2026-01-01',
+            fechaFin: '2026-12-31',
+            primaTotal: '500.00',
+            saldo: '500.00',
+          },
+          {
+            id: POLIZA_2,
+            numero: 'POL-2026-00002',
+            clienteId: 'cliente-1',
+            aseguradoraId: ASEGURADORA_ID,
+            ramoId: 'ramo-vida',
+            estado: 'VIGENTE',
+            fechaInicio: '2026-02-01',
+            fechaFin: '2026-12-31',
+            primaTotal: '500.00',
+            saldo: '500.00',
+          },
+        ],
+      }),
+    );
+
+    await deps.caso.ejecutar(ID, USUARIO_ID, { resoluciones: { '2': POLIZA_2 } });
+
+    expect(deps.importaciones.crearImportacionConPagos).toHaveBeenCalledWith(
+      expect.objectContaining({
+        aseguradoraId: ASEGURADORA_ID,
+        metodoPagoId: 'metodo-debito',
+        usuarioId: USUARIO_ID,
+        pagos: [
+          expect.objectContaining({
+            fila: 2,
+            polizaId: POLIZA_2,
+            monto: '100.00',
+            referencia: 'REF-1',
+          }),
+        ],
+        erroresPrevios: [
+          expect.objectContaining({
+            fila: 3,
+            columna: 'ramo',
+            mensaje: expect.stringContaining('RN-23'),
+          }),
+        ],
+      }),
+    );
   });
 });

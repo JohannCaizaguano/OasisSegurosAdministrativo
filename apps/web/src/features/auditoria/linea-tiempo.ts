@@ -13,7 +13,10 @@ import {
   Pencil,
   Play,
   Plus,
+  RefreshCw,
   RotateCw,
+  ShieldCheck,
+  ShieldOff,
   Trash2,
   Upload,
   UserCheck,
@@ -57,6 +60,23 @@ export const ACCIONES: Record<AccionAuditoria, PresentacionAccion> = {
     icono: KeyRound,
     tono: 'aviso',
   },
+  VALIDAR_CARGA: { texto: 'Validación de carga', icono: CheckCheck, tono: 'exito' },
+  ACTIVAR_TOTP: {
+    texto: 'Activación de segundo factor',
+    icono: ShieldCheck,
+    tono: 'exito',
+  },
+  DESACTIVAR_TOTP: {
+    texto: 'Desactivación de segundo factor',
+    icono: ShieldOff,
+    tono: 'aviso',
+  },
+  REGENERAR_CODIGOS_TOTP: {
+    texto: 'Regeneración de códigos de recuperación',
+    icono: KeyRound,
+    tono: 'aviso',
+  },
+  RENOVAR: { texto: 'Renovación de póliza', icono: RefreshCw, tono: 'exito' },
 };
 
 export function presentacionAccion(accion: string): PresentacionAccion {

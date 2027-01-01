@@ -75,8 +75,8 @@ export const ESTADOS_VERIFICACION = [
 ] as const;
 export type EstadoVerificacion = (typeof ESTADOS_VERIFICACION)[number];
 
-/** HU-34 (D9): la importación de clientes y pólizas; HU-50 sumará PAGOS_ASEGURADORA. */
-export const TIPOS_IMPORTACION = ['CLIENTES', 'POLIZAS'] as const;
+/** HU-34 (D9) y HU-50: importación de clientes, pólizas y pagos notificados por la aseguradora. */
+export const TIPOS_IMPORTACION = ['CLIENTES', 'POLIZAS', 'PAGOS_ASEGURADORA'] as const;
 export type TipoImportacion = (typeof TIPOS_IMPORTACION)[number];
 
 /** HU-53 (D12): solicitudes del titular de datos y su ciclo de vida. */

@@ -41,9 +41,39 @@ export function useConfirmarImportacion() {
   return useMutation({
     mutationFn: importacionesApi.confirmar,
     onSuccess: () => {
-      for (const clave of [['importaciones'], ['clientes'], ['polizas'], ['indicadores']]) {
+      for (const clave of [
+        ['importaciones'],
+        ['clientes'],
+        ['polizas'],
+        ['pagos'],
+        ['indicadores'],
+      ]) {
         void queryClient.invalidateQueries({ queryKey: clave });
       }
+    },
+  });
+}
+
+/** HU-50: valida todos los pagos REGISTRADO de una carga de pagos de aseguradora. */
+export function useValidarPagosDeCarga() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (importacionId: string) => importacionesApi.validarPagosDeCarga(importacionId),
+    onSuccess: () => {
+      for (const clave of [
+        ['importaciones'],
+        ['pagos'],
+        ['recibos'],
+        ['polizas'],
+        ['indicadores'],
+      ]) {
+        void queryClient.invalidateQueries({ queryKey: clave });
+      }
+    },
+    onError: (error) => {
+      toast.error(
+        error instanceof ApiError ? error.message : 'No se pudieron validar los pagos de la carga',
+      );
     },
   });
 }

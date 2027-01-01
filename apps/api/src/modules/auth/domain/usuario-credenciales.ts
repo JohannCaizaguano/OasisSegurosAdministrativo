@@ -16,6 +16,10 @@ export interface PropsUsuarioCredenciales {
   /** D4: versión de la política que aceptó; `null` si nunca la aceptó. */
   politicaVersion?: string | null;
   politicaAceptadaEn?: string | null;
+  /** HU-52: segundo factor TOTP y códigos de recuperación (hashes argon2). */
+  totpActivo?: boolean;
+  totpSecreto?: string | null;
+  totpCodigosRecuperacion?: string[];
 }
 
 /**
@@ -69,6 +73,18 @@ export class UsuarioCredenciales extends Entity<PropsUsuarioCredenciales> {
 
   get politicaAceptadaEn(): string | null {
     return this.props.politicaAceptadaEn ?? null;
+  }
+
+  get totpActivo(): boolean {
+    return this.props.totpActivo ?? false;
+  }
+
+  get totpSecreto(): string | null {
+    return this.props.totpSecreto ?? null;
+  }
+
+  get totpCodigosRecuperacion(): string[] {
+    return this.props.totpCodigosRecuperacion ?? [];
   }
 
   /** D4: solo el CLIENTE acepta la política, y solo mientras su versión no sea la vigente. */

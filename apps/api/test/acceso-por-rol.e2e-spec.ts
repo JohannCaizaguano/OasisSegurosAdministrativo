@@ -200,6 +200,26 @@ describe('Acceso por rol (e2e)', () => {
     ]);
   });
 
+  it('la matriz de S8 protege TOTP (ADMIN), renovación de pólizas y validación de carga (HU-50, HU-52, HU-68)', () => {
+    const rolesDe = (metodo: RequestMethod, ruta: string) =>
+      RUTAS.find((r) => r.metodo === metodo && r.ruta === ruta)
+        ?.roles.slice()
+        .sort();
+
+    expect(rolesDe(RequestMethod.POST, '/api/v1/auth/totp/iniciar')).toEqual(['ADMIN']);
+    expect(rolesDe(RequestMethod.POST, '/api/v1/auth/totp/confirmar')).toEqual(['ADMIN']);
+    expect(rolesDe(RequestMethod.POST, '/api/v1/auth/totp/desactivar')).toEqual(['ADMIN']);
+    expect(rolesDe(RequestMethod.POST, '/api/v1/auth/totp/regenerar-codigos')).toEqual(['ADMIN']);
+    expect(rolesDe(RequestMethod.POST, '/api/v1/polizas/:id/renovar')).toEqual([
+      'ADMIN',
+      'OPERADOR',
+    ]);
+    expect(rolesDe(RequestMethod.POST, '/api/v1/importaciones/:id/validar-pagos')).toEqual([
+      'ADMIN',
+      'OPERADOR',
+    ]);
+  });
+
   it('el CLIENTE solo obtiene sus pólizas y pagos', async () => {
     const sufijo = Date.now();
     const aseguradora = await prisma.aseguradora.findFirstOrThrow();

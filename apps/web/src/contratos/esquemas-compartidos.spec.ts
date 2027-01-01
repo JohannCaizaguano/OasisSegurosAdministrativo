@@ -10,6 +10,8 @@ import {
   cambiarContrasenaSchema,
   cambiarEstadoPolizaSchema,
   clienteSchema,
+  confirmarImportacionSchema,
+  confirmarTotpSchema,
   crearAseguradoraSchema,
   crearClienteSchema,
   crearPagoSchema,
@@ -17,23 +19,38 @@ import {
   crearUsuarioSchema,
   cuotaSchema,
   definirPlanCuotasSchema,
+  desactivarTotpSchema,
   ESTADOS_CUOTA,
   ETIQUETAS_METODO_PAGO,
   fechaEnGuayaquil,
-  METODOS_PAGO,
-  MOTIVOS_RECHAZO_FRECUENTES,
-  pagoSchema,
-  saldoOperadoraSchema,
+  filaPagoAseguradoraSchema,
   listarClientesQuerySchema,
+  listarCuentasClienteQuerySchema,
   listarPolizasQuerySchema,
+  listarUsuariosQuerySchema,
   loginSchema,
+  METODOS_PAGO,
   montoDecimalSchema,
   montoPositivoSchema,
+  MOTIVOS_RECHAZO_FRECUENTES,
+  pagoSchema,
+  PLANTILLAS_CORREO,
   polizaSchema,
   ramoSchema,
   rechazarPagoSchema,
+  regenerarCodigosTotpSchema,
+  renovarPolizaSchema,
   respuestaPaginadaSchema,
+  restablecerContrasenaSchema,
+  resultadoValidacionCargaSchema,
+  saldoOperadoraSchema,
+  solicitarRecuperacionSchema,
+  TIPOS_IMPORTACION,
+  usuarioSchema,
+  usuarioSesionSchema,
+  validarCargaSchema,
   validarPagoSchema,
+  verificarTotpLoginSchema,
 } from '@oasis/shared';
 
 /**
@@ -714,5 +731,253 @@ describe('saldoOperadoraSchema (HU-42, D17)', () => {
         actualizadoEn: '2026-10-24T05:10:00.000Z',
       }).success,
     ).toBe(false);
+  });
+});
+
+describe('HU-50: pagos notificados por la aseguradora', () => {
+  const filaValida = {
+    identificacionCliente: '1710034065',
+    ramo: 'Vehículos',
+    fechaCobro: '2026-10-15',
+    monto: '150.00',
+    referencia: 'LIQ-2026-001',
+  };
+
+  it('incluye PAGOS_ASEGURADORA en TIPOS_IMPORTACION y VALIDAR_CARGA en ACCIONES_AUDITORIA', () => {
+    expect(TIPOS_IMPORTACION).toContain('PAGOS_ASEGURADORA');
+    expect(ACCIONES_AUDITORIA).toContain('VALIDAR_CARGA');
+  });
+
+  it('rechaza una fila sin referencia o con referencia en blanco', () => {
+    const sinReferencia = filaPagoAseguradoraSchema.safeParse({
+      ...filaValida,
+      referencia: '   ',
+    });
+    expect(sinReferencia.success).toBe(false);
+    expect(sinReferencia.error?.issues[0]?.path).toEqual(['referencia']);
+  });
+
+  it('convierte fechaCobro desde número de serie de Excel a ISO y acepta candidatas RN-23', () => {
+    const resultado = filaPagoAseguradoraSchema.safeParse({
+      ...filaValida,
+      fechaCobro: 46053,
+      candidatas: [
+        {
+          id: POLIZA_ID,
+          numero: 'POL-2026-00001',
+          fechaInicio: '2026-01-01',
+          fechaFin: '2027-01-01',
+          primaTotal: '500.00',
+        },
+      ],
+    });
+    expect(resultado.success).toBe(true);
+    if (resultado.success) {
+      expect(resultado.data.fechaCobro).toBe('2026-01-31');
+      expect(resultado.data.candidatas).toHaveLength(1);
+    }
+  });
+
+  it('valida confirmarImportacionSchema, validarCargaSchema y resultadoValidacionCargaSchema', () => {
+    expect(
+      confirmarImportacionSchema.safeParse({
+        aseguradoraId: ASEGURADORA_ID,
+        resoluciones: { '2': POLIZA_ID },
+      }).success,
+    ).toBe(true);
+    expect(validarCargaSchema.safeParse({ confirmado: true }).success).toBe(true);
+    expect(validarCargaSchema.safeParse({ confirmado: false }).success).toBe(false);
+    expect(
+      resultadoValidacionCargaSchema.safeParse({
+        validados: [{ pagoId: POLIZA_ID, reciboId: CLIENTE_ID, codigo: 'RC-001' }],
+        fallidos: [{ pagoId: RAMO_ID, motivo: 'REGLA_NEGOCIO', mensaje: 'Ya validado' }],
+      }).success,
+    ).toBe(true);
+  });
+});
+
+describe('HU-31: recuperación de contraseña y política de 12 caracteres', () => {
+  it('incluye recuperar-contrasena en PLANTILLAS_CORREO y RESTABLECER en ACCIONES_AUDITORIA', () => {
+    expect(PLANTILLAS_CORREO).toContain('recuperar-contrasena');
+    expect(ACCIONES_AUDITORIA).toContain('RESTABLECER');
+  });
+
+  it('valida solicitarRecuperacionSchema normalizando el correo', () => {
+    const ok = solicitarRecuperacionSchema.safeParse({ email: '  Ana@Oasis.COM ' });
+    expect(ok.success && ok.data.email).toBe('ana@oasis.com');
+    expect(solicitarRecuperacionSchema.safeParse({ email: 'no-es-correo' }).success).toBe(false);
+  });
+
+  it('rechaza token vacío y nuevaContrasena de 11 caracteres en restablecerContrasenaSchema', () => {
+    const sinToken = restablecerContrasenaSchema.safeParse({
+      token: '   ',
+      nuevaContrasena: 'ClaveSegura12',
+    });
+    expect(sinToken.success).toBe(false);
+    expect(sinToken.error?.issues[0]?.path).toEqual(['token']);
+
+    const corta = restablecerContrasenaSchema.safeParse({
+      token: 'tok-valido-123',
+      nuevaContrasena: '12345678901',
+    });
+    expect(corta.success).toBe(false);
+    expect(corta.error?.issues[0]?.path).toEqual(['nuevaContrasena']);
+
+    expect(
+      restablecerContrasenaSchema.safeParse({
+        token: 'tok-valido-123',
+        nuevaContrasena: '123456789012',
+      }).success,
+    ).toBe(true);
+  });
+
+  it('exige 12 caracteres en cambiarContrasenaSchema sin restringir loginSchema', () => {
+    expect(
+      cambiarContrasenaSchema.safeParse({ actual: 'Secreta1', nueva: '12345678901' }).success,
+    ).toBe(false);
+    expect(loginSchema.safeParse({ email: 'a@b.com', password: 'secreto1' }).success).toBe(true);
+  });
+});
+
+describe('HU-52: 2FA TOTP para ADMIN y avisos de seguridad', () => {
+  it('incluye acciones de auditoría y plantillas de correo de seguridad', () => {
+    expect(ACCIONES_AUDITORIA).toEqual(
+      expect.arrayContaining(['ACTIVAR_TOTP', 'DESACTIVAR_TOTP', 'REGENERAR_CODIGOS_TOTP']),
+    );
+    expect(PLANTILLAS_CORREO).toEqual(
+      expect.arrayContaining(['aviso-cambio-contrasena', 'aviso-cambio-rol', 'aviso-cambio-totp']),
+    );
+  });
+
+  it('valida confirmarTotpSchema (6 dígitos válido, 5 dígitos error)', () => {
+    expect(confirmarTotpSchema.safeParse({ codigo: '123456' }).success).toBe(true);
+    expect(confirmarTotpSchema.safeParse({ codigo: '12345' }).success).toBe(false);
+    expect(confirmarTotpSchema.safeParse({ codigo: '12345a' }).success).toBe(false);
+  });
+
+  it('valida verificarTotpLoginSchema, desactivarTotpSchema y regenerarCodigosTotpSchema', () => {
+    expect(
+      verificarTotpLoginSchema.safeParse({ desafioTotp: 'jwt-desafio', codigo: '123456' }).success,
+    ).toBe(true);
+    expect(verificarTotpLoginSchema.safeParse({ desafioTotp: '', codigo: '123456' }).success).toBe(
+      false,
+    );
+    expect(
+      desactivarTotpSchema.safeParse({ contrasenaActual: 'ClaveSegura12', codigo: '123456' })
+        .success,
+    ).toBe(true);
+    expect(
+      regenerarCodigosTotpSchema.safeParse({
+        contrasenaActual: 'ClaveSegura12',
+        codigo: 'ABCD-1234',
+      }).success,
+    ).toBe(true);
+  });
+
+  it('admite totpActivo opcional en usuarioSesionSchema', () => {
+    const base = {
+      id: CLIENTE_ID,
+      email: 'admin@oasis.com',
+      rol: 'ADMIN',
+      nombre: 'Admin',
+    };
+    expect(usuarioSesionSchema.safeParse(base).success).toBe(true);
+    const conTotp = usuarioSesionSchema.safeParse({ ...base, totpActivo: true });
+    expect(conTotp.success && conTotp.data.totpActivo).toBe(true);
+  });
+});
+
+describe('HU-62: último ingreso y ordenamiento de usuarios', () => {
+  it('acepta ordenarPor: ultimoIngresoEn y direccion: desc en filtros de personal y clientes', () => {
+    const filtroPersonal = listarUsuariosQuerySchema.safeParse({
+      ordenarPor: 'ultimoIngresoEn',
+      direccion: 'desc',
+    });
+    expect(filtroPersonal.success).toBe(true);
+    if (filtroPersonal.success) {
+      expect(filtroPersonal.data.ordenarPor).toBe('ultimoIngresoEn');
+      expect(filtroPersonal.data.direccion).toBe('desc');
+    }
+
+    const filtroClientes = listarCuentasClienteQuerySchema.safeParse({
+      ordenarPor: 'ultimoIngresoEn',
+      direccion: 'desc',
+    });
+    expect(filtroClientes.success).toBe(true);
+    if (filtroClientes.success) {
+      expect(filtroClientes.data.ordenarPor).toBe('ultimoIngresoEn');
+      expect(filtroClientes.data.direccion).toBe('desc');
+    }
+  });
+
+  it('admite ultimoIngresoEn nullable u opcional en usuarioSchema', () => {
+    const base = {
+      id: CLIENTE_ID,
+      email: 'op@oasis.com',
+      nombre: 'Operador',
+      rol: 'OPERADOR',
+      activo: true,
+      createdAt: '2026-10-05T12:00:00.000Z',
+      updatedAt: '2026-10-05T12:00:00.000Z',
+    };
+    expect(usuarioSchema.safeParse(base).success).toBe(true);
+    expect(usuarioSchema.safeParse({ ...base, ultimoIngresoEn: null }).success).toBe(true);
+    expect(
+      usuarioSchema.safeParse({ ...base, ultimoIngresoEn: '2026-10-06T08:00:00.000Z' }).success,
+    ).toBe(true);
+  });
+});
+
+describe('HU-68: renovar póliza', () => {
+  const renovacionValida = {
+    primaTotal: '1650.00',
+    fechaInicio: '2027-10-05',
+    fechaFin: '2028-10-04',
+  };
+
+  it('incluye RENOVAR en ACCIONES_AUDITORIA', () => {
+    expect(ACCIONES_AUDITORIA).toContain('RENOVAR');
+  });
+
+  it('rechaza fechaFin <= fechaInicio y acepta fechas válidas', () => {
+    expect(
+      renovarPolizaSchema.safeParse({
+        ...renovacionValida,
+        fechaFin: renovacionValida.fechaInicio,
+      }).success,
+    ).toBe(false);
+    expect(
+      renovarPolizaSchema.safeParse({
+        ...renovacionValida,
+        fechaFin: '2027-10-04',
+      }).success,
+    ).toBe(false);
+    expect(renovarPolizaSchema.safeParse(renovacionValida).success).toBe(true);
+  });
+
+  it('acepta polizaAnterior y renovacion en polizaSchema', () => {
+    const respuesta = {
+      id: POLIZA_ID,
+      numero: 'POL-2027-00002',
+      clienteId: CLIENTE_ID,
+      aseguradoraId: ASEGURADORA_ID,
+      ramoId: RAMO_ID,
+      ramo: 'Vehículos',
+      ramoCodigo: 'VEHICULOS',
+      primaTotal: '1650.00',
+      saldo: '1650.00',
+      fechaInicio: '2027-10-05',
+      fechaFin: '2028-10-04',
+      cobertura: null,
+      condiciones: null,
+      estado: 'VIGENTE',
+      tienePagosValidados: false,
+      enMora: false,
+      polizaAnterior: { id: CLIENTE_ID, numero: 'POL-2026-00001' },
+      renovacion: null,
+      createdAt: '2027-10-05T12:00:00.000Z',
+      updatedAt: '2027-10-05T12:00:00.000Z',
+    };
+    expect(polizaSchema.safeParse(respuesta).success).toBe(true);
   });
 });

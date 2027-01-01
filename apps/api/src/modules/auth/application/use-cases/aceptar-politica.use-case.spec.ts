@@ -36,6 +36,7 @@ function crearDependencias(usuario: UsuarioCredenciales | null) {
     buscarPorId: jest.fn().mockResolvedValue(usuario),
     actualizarPasswordHash: jest.fn(),
     actualizarPerfil: jest.fn(),
+    registrarUltimoIngreso: jest.fn(),
   };
   const aceptaciones: AceptacionPoliticaRepositoryPort = {
     registrar: jest.fn().mockResolvedValue(undefined),

@@ -87,7 +87,7 @@ describe('Plan de cuotas y vencimiento (e2e)', () => {
         ramoId: ramo.id,
         primaTotal: '300.00',
         fechaInicio: '2026-01-31',
-        fechaFin: '2026-12-31',
+        fechaFin: '2027-12-31',
       })
       .expect(201);
 
@@ -504,18 +504,18 @@ describe('Plan de cuotas y vencimiento (e2e)', () => {
     it('editar la vigencia de una póliza con pagos aplicados → 200 y conserva lo pagado (D13)', async () => {
       const polizaId = await crearPolizaDePrueba(prisma, {
         prima: '100.00',
-        fechaInicio: '2026-12-01',
-        fechaFin: '2027-11-30',
+        fechaInicio: '2027-12-01',
+        fechaFin: '2028-11-30',
       });
       await validar(await registrar(polizaId, '30.00')).expect(200);
 
       const editada = await como(tokenOperador, 'patch', `/api/v1/polizas/${polizaId}`)
-        .send({ fechaInicio: '2026-12-15', fechaFin: '2027-12-14' })
+        .send({ fechaInicio: '2027-12-15', fechaFin: '2028-12-14' })
         .expect(200);
 
-      expect(editada.body).toMatchObject({ fechaInicio: '2026-12-15', fechaFin: '2027-12-14' });
+      expect(editada.body).toMatchObject({ fechaInicio: '2027-12-15', fechaFin: '2028-12-14' });
       const [cuota] = await cuotasDe(polizaId);
-      expect(cuota.fechaVencimiento.toISOString().slice(0, 10)).toBe('2026-12-15');
+      expect(cuota.fechaVencimiento.toISOString().slice(0, 10)).toBe('2027-12-15');
       expect(cuota.valorPagado.toFixed(2)).toBe('30.00');
       expect(cuota.estado).toBe('PARCIAL');
       expect(await prisma.aplicacionPago.count({ where: { cuotaId: cuota.id } })).toBe(1);

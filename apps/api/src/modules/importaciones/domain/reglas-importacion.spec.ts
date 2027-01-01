@@ -1,7 +1,16 @@
-import type { FilaClienteImportacion, FilaPolizaImportacion } from '@oasis/shared';
+import type {
+  FilaClienteImportacion,
+  FilaPagoAseguradora,
+  FilaPolizaImportacion,
+} from '@oasis/shared';
 
-import type { FilaValidada, ReferenciasImportacion } from './importacion';
-import { resolverClientes, resolverPolizas } from './reglas-importacion';
+import type {
+  FilaValidada,
+  PolizaReferenciaPago,
+  ReferenciasImportacion,
+  ReferenciasPagosAseguradora,
+} from './importacion';
+import { resolverClientes, resolverPagosAseguradora, resolverPolizas } from './reglas-importacion';
 
 function referencias(parcial: Partial<ReferenciasImportacion> = {}): ReferenciasImportacion {
   return {
@@ -149,6 +158,214 @@ describe('resolverPolizas (HU-34, D10)', () => {
       [4, 'identificacionCliente'],
       [4, 'rucAseguradora'],
       [4, 'ramo'],
+    ]);
+  });
+});
+
+describe('resolverPagosAseguradora (HU-50, D2)', () => {
+  const HOY = '2026-06-20';
+  const ASEGURADORA_ID = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
+  const POLIZA_1: PolizaReferenciaPago = {
+    id: '11111111-1111-4111-8111-111111111111',
+    numero: 'POL-2026-00001',
+    clienteId: 'cliente-1',
+    aseguradoraId: ASEGURADORA_ID,
+    ramoId: 'ramo-vida',
+    estado: 'VIGENTE',
+    fechaInicio: '2026-01-01',
+    fechaFin: '2026-12-31',
+    primaTotal: '1000.00',
+    saldo: '300.00',
+  };
+  const POLIZA_2: PolizaReferenciaPago = {
+    id: '22222222-2222-4222-8222-222222222222',
+    numero: 'POL-2026-00002',
+    clienteId: 'cliente-1',
+    aseguradoraId: ASEGURADORA_ID,
+    ramoId: 'ramo-vida',
+    estado: 'VIGENTE',
+    fechaInicio: '2026-02-01',
+    fechaFin: '2026-12-31',
+    primaTotal: '500.00',
+    saldo: '500.00',
+  };
+
+  function refsPagos(
+    parcial: Partial<ReferenciasPagosAseguradora> = {},
+  ): ReferenciasPagosAseguradora {
+    return {
+      aseguradoraExiste: true,
+      aseguradoraActiva: true,
+      clientesPorIdentificacion: new Map([['1710034065', { id: 'cliente-1', activo: true }]]),
+      ramosPorCodigoONombre: new Map([
+        ['vida', 'ramo-vida'],
+        ['salud', 'ramo-salud'],
+      ]),
+      polizasDeAseguradora: [POLIZA_1],
+      polizasOtrasAseguradorasPorClienteRamo: new Set(),
+      referenciasExistentesPorPoliza: new Map(),
+      metodoDebitoBancarioId: 'metodo-debito',
+      ...parcial,
+    };
+  }
+
+  function filaPago(
+    fila: number,
+    datos: Partial<FilaPagoAseguradora> = {},
+  ): FilaValidada<FilaPagoAseguradora> {
+    return {
+      fila,
+      datos: {
+        identificacionCliente: '1710034065',
+        ramo: 'VIDA',
+        fechaCobro: '2026-06-15',
+        monto: '100.00',
+        referencia: `REF-${fila}`,
+        ...datos,
+      },
+    };
+  }
+
+  it('marca error RN-23 cuando la póliza del cliente/ramo pertenece a otra aseguradora', () => {
+    const resuelto = resolverPagosAseguradora(
+      [filaPago(2, { ramo: 'SALUD' })],
+      refsPagos({
+        polizasOtrasAseguradorasPorClienteRamo: new Set(['cliente-1:ramo-salud']),
+      }),
+      HOY,
+    );
+
+    expect(resuelto.pagos).toEqual([]);
+    expect(resuelto.validas).toEqual([]);
+    expect(resuelto.errores).toEqual([
+      expect.objectContaining({
+        fila: 2,
+        columna: 'ramo',
+        mensaje: expect.stringContaining('aseguradora'),
+      }),
+    ]);
+  });
+
+  it('marca error RN-01 cuando la póliza está vencida o cancelada', () => {
+    const resuelto = resolverPagosAseguradora(
+      [filaPago(2)],
+      refsPagos({
+        polizasDeAseguradora: [{ ...POLIZA_1, fechaFin: '2026-06-19' }],
+      }),
+      HOY,
+    );
+
+    expect(resuelto.pagos).toEqual([]);
+    expect(resuelto.errores).toEqual([
+      expect.objectContaining({
+        fila: 2,
+        columna: 'ramo',
+        mensaje: expect.stringContaining('RN-01'),
+      }),
+    ]);
+  });
+
+  it('devuelve candidatas en vista previa cuando hay >1 pólizas vigentes y las resuelve con resoluciones al confirmar (RN-23)', () => {
+    const refs = refsPagos({ polizasDeAseguradora: [POLIZA_1, POLIZA_2] });
+
+    const vistaPrevia = resolverPagosAseguradora([filaPago(2)], refs, HOY);
+    expect(vistaPrevia.errores).toEqual([]);
+    expect(vistaPrevia.validas).toHaveLength(1);
+    expect(vistaPrevia.validas[0].datos.candidatas).toEqual([
+      {
+        id: POLIZA_1.id,
+        numero: POLIZA_1.numero,
+        fechaInicio: POLIZA_1.fechaInicio,
+        fechaFin: POLIZA_1.fechaFin,
+        primaTotal: POLIZA_1.primaTotal,
+      },
+      {
+        id: POLIZA_2.id,
+        numero: POLIZA_2.numero,
+        fechaInicio: POLIZA_2.fechaInicio,
+        fechaFin: POLIZA_2.fechaFin,
+        primaTotal: POLIZA_2.primaTotal,
+      },
+    ]);
+
+    const sinResolver = resolverPagosAseguradora([filaPago(2)], refs, HOY, {
+      exigirResolucion: true,
+    });
+    expect(sinResolver.pagos).toEqual([]);
+    expect(sinResolver.errores).toEqual([
+      expect.objectContaining({
+        fila: 2,
+        columna: 'ramo',
+        mensaje: expect.stringContaining('RN-23'),
+      }),
+    ]);
+
+    const resuelta = resolverPagosAseguradora([filaPago(2)], refs, HOY, {
+      exigirResolucion: true,
+      resoluciones: { '2': POLIZA_2.id },
+    });
+    expect(resuelta.errores).toEqual([]);
+    expect(resuelta.pagos).toEqual([
+      expect.objectContaining({ fila: 2, polizaId: POLIZA_2.id, monto: '100.00' }),
+    ]);
+
+    const resolucionInvalida = resolverPagosAseguradora([filaPago(2)], refs, HOY, {
+      exigirResolucion: true,
+      resoluciones: { '2': '99999999-9999-4999-8999-999999999999' },
+    });
+    expect(resolucionInvalida.pagos).toEqual([]);
+    expect(resolucionInvalida.errores).toEqual([
+      expect.objectContaining({ fila: 2, columna: 'ramo' }),
+    ]);
+  });
+
+  it('marca error RN-02 en la segunda fila cuando dos filas de la misma póliza superan juntas el saldo', () => {
+    const resuelto = resolverPagosAseguradora(
+      [
+        filaPago(2, { monto: '200.00', referencia: 'REF-1' }),
+        filaPago(3, { monto: '150.00', referencia: 'REF-2' }),
+      ],
+      refsPagos(),
+      HOY,
+    );
+
+    expect(resuelto.pagos).toEqual([expect.objectContaining({ fila: 2, monto: '200.00' })]);
+    expect(resuelto.errores).toEqual([
+      expect.objectContaining({
+        fila: 3,
+        columna: 'monto',
+        mensaje: expect.stringContaining('RN-02'),
+      }),
+    ]);
+  });
+
+  it('marca error RN-22 si la referencia ya existe en BD o se repite en el archivo para la misma póliza', () => {
+    const resuelto = resolverPagosAseguradora(
+      [
+        filaPago(2, { monto: '50.00', referencia: 'YA-EN-BD' }),
+        filaPago(3, { monto: '50.00', referencia: 'DUP-ARCHIVO' }),
+        filaPago(4, { monto: '50.00', referencia: 'DUP-ARCHIVO' }),
+      ],
+      refsPagos({
+        referenciasExistentesPorPoliza: new Map([[POLIZA_1.id, new Set(['YA-EN-BD'])]]),
+      }),
+      HOY,
+    );
+
+    expect(resuelto.pagos).toEqual([
+      expect.objectContaining({ fila: 3, referencia: 'DUP-ARCHIVO' }),
+    ]);
+    expect(resuelto.errores).toEqual([
+      expect.objectContaining({
+        fila: 2,
+        columna: 'referencia',
+        mensaje: expect.stringContaining('RN-22'),
+      }),
+      expect.objectContaining({
+        fila: 4,
+        columna: 'referencia',
+        mensaje: expect.stringContaining('RN-22'),
+      }),
     ]);
   });
 });

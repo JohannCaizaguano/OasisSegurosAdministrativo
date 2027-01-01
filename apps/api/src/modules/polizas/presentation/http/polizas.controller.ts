@@ -5,6 +5,7 @@ import type {
   MisPoliza,
   OrdenPoliza,
   Poliza as PolizaRespuesta,
+  RenovarPolizaInput,
 } from '@oasis/shared';
 import {
   actualizarPolizaSchema,
@@ -12,6 +13,7 @@ import {
   crearPolizaSchema,
   idUuidParamSchema,
   listarPolizasQuerySchema,
+  renovarPolizaSchema,
 } from '@oasis/shared';
 import { Controller, Get, Header, HttpCode, Patch, Post } from '@nestjs/common';
 import { ApiOperation, ApiTags } from '@nestjs/swagger';
@@ -28,6 +30,7 @@ import {
   ListarPolizasUseCase,
   ObtenerPolizaDeClienteUseCase,
   ObtenerPolizaUseCase,
+  RenovarPolizaUseCase,
 } from '../../application/use-cases/polizas.use-cases';
 import type { Poliza } from '../../domain/poliza';
 
@@ -55,6 +58,8 @@ function aRespuesta(poliza: Poliza): PolizaRespuesta {
     tienePagosValidados: poliza.tienePagosValidados,
     enMora: poliza.enMora,
     diasParaVencer: poliza.diasParaVencer,
+    polizaAnterior: poliza.polizaAnterior,
+    renovacion: poliza.renovacion,
     createdAt: poliza.createdAt,
     updatedAt: poliza.updatedAt,
   };
@@ -70,6 +75,7 @@ export class PolizasController {
     private readonly obtenerPoliza: ObtenerPolizaUseCase,
     private readonly actualizarPoliza: ActualizarPolizaUseCase,
     private readonly cambiarEstadoPoliza: CambiarEstadoPolizaUseCase,
+    private readonly renovarPoliza: RenovarPolizaUseCase,
   ) {}
 
   @Post()
@@ -177,6 +183,18 @@ export class PolizasController {
     @ZodBody(cambiarEstadoPolizaSchema) datos: CambiarEstadoPolizaInput,
   ) {
     return aRespuesta(await this.cambiarEstadoPoliza.ejecutar(params.id, datos.estado));
+  }
+
+  @Post(':id/renovar')
+  @Auditar('RENOVAR', 'Poliza')
+  @ApiOperation({
+    summary: 'Renueva una póliza vigente o vencida creando una nueva vinculada (HU-68)',
+  })
+  async renovar(
+    @ZodParam(idUuidParamSchema) params: { id: string },
+    @ZodBody(renovarPolizaSchema) datos: RenovarPolizaInput,
+  ) {
+    return aRespuesta(await this.renovarPoliza.ejecutar(params.id, datos));
   }
 }
 

@@ -5,20 +5,23 @@ import type { ConfirmarImportacionUseCase } from '../../application/use-cases/co
 import type { ExportarErroresImportacionUseCase } from '../../application/use-cases/exportar-errores-importacion.use-case';
 import type { GenerarPlantillaUseCase } from '../../application/use-cases/generar-plantilla.use-case';
 import type { ListarImportacionesUseCase } from '../../application/use-cases/listar-importaciones.use-case';
+import type { ValidarCargaUseCase } from '../../application/use-cases/validar-carga.use-case';
 import type { VistaPreviaImportacionUseCase } from '../../application/use-cases/vista-previa-importacion.use-case';
 import { ImportacionesController } from './importaciones.controller';
 
 const ID = '11111111-1111-4111-8111-111111111111';
 
 function crear(exportar: jest.Mock, listar = jest.fn().mockResolvedValue({ items: [], total: 0 })) {
+  const validarCarga = jest.fn().mockResolvedValue({ validados: [], fallidos: [] });
   const controlador = new ImportacionesController(
     { ejecutar: jest.fn() } as unknown as VistaPreviaImportacionUseCase,
     { ejecutar: jest.fn() } as unknown as ConfirmarImportacionUseCase,
+    { ejecutar: validarCarga } as unknown as ValidarCargaUseCase,
     { ejecutar: jest.fn() } as unknown as GenerarPlantillaUseCase,
     { ejecutar: listar } as unknown as ListarImportacionesUseCase,
     { ejecutar: exportar } as unknown as ExportarErroresImportacionUseCase,
   );
-  return { controlador, listar };
+  return { controlador, listar, validarCarga };
 }
 
 async function leer(archivo: StreamableFile): Promise<string> {

@@ -60,6 +60,8 @@ export interface DatosCrearPoliza {
   bienAsegurado?: string;
   beneficiarios?: string;
   deducible?: string;
+  /** HU-68: enlace a la póliza origen cuando se crea por renovación. */
+  polizaAnteriorId?: string;
 }
 
 /**
@@ -148,6 +150,7 @@ export interface PolizasRepositoryPort {
   actualizar(id: string, datos: DatosActualizarPoliza, cuotas?: CuotaDelPlan[]): Promise<Poliza>;
   cambiarEstado(id: string, estado: EstadoPoliza): Promise<Poliza>;
   buscarClienteParaPoliza(id: string): Promise<{ activo: boolean } | null>;
+  buscarAseguradoraParaPoliza(id: string): Promise<{ activo: boolean } | null>;
   existeAseguradora(id: string): Promise<boolean>;
   buscarRamoActivoPorId(id: string): Promise<RamoResumen | null>;
   listarRamosActivos(): Promise<RamoResumen[]>;

@@ -1,3 +1,4 @@
+import type { ColaNotificacionesPort } from '../../../notificaciones/application/ports/cola-notificaciones.port';
 import { ErrorDependenciaExterna } from '../../../../shared-kernel/domain-error';
 import type { UsuarioCredenciales } from '../../domain/usuario-credenciales';
 import { UsuarioCredenciales as UsuarioCredencialesClase } from '../../domain/usuario-credenciales';
@@ -30,6 +31,7 @@ function crearDependencias(usuario: UsuarioCredenciales | null, actualValida = t
     buscarPorId: jest.fn().mockResolvedValue(usuario),
     actualizarPasswordHash: jest.fn().mockResolvedValue(undefined),
     actualizarPerfil: jest.fn(),
+    registrarUltimoIngreso: jest.fn(),
   };
   const hasher: HasherPort = {
     hashear: jest.fn().mockResolvedValue('hash-nuevo'),
@@ -147,5 +149,44 @@ describe('CambiarContrasenaUseCase', () => {
       codigo: 'NO_ENCONTRADO',
     });
     expect(deps.sesiones.cerrarDemas).not.toHaveBeenCalled();
+  });
+
+  it('rechaza contraseñas débiles del personal con 422 CONTRASENA_DEBIL (HU-52)', async () => {
+    const deps = crearDependencias(crearUsuario());
+    const caso = new CambiarContrasenaUseCase(
+      deps.usuarios,
+      deps.hasher,
+      deps.sesiones,
+      deps.emisor,
+    );
+
+    await expect(
+      caso.ejecutar(USUARIO_ID, SID, 'Actual.123', 'contrasena123456'),
+    ).rejects.toMatchObject({
+      codigo: 'REGLA_NEGOCIO',
+      detalles: { campo: 'nuevaContrasena', motivo: 'CONTRASENA_DEBIL' },
+    });
+    expect(deps.usuarios.actualizarPasswordHash).not.toHaveBeenCalled();
+  });
+
+  it('encola aviso-cambio-contrasena tras cambiar la contraseña (HU-52)', async () => {
+    const deps = crearDependencias(crearUsuario());
+    const cola: ColaNotificacionesPort = { encolar: jest.fn().mockResolvedValue(undefined) };
+    const caso = new CambiarContrasenaUseCase(
+      deps.usuarios,
+      deps.hasher,
+      deps.sesiones,
+      deps.emisor,
+      cola,
+    );
+
+    await caso.ejecutar(USUARIO_ID, SID, 'Actual.123', 'K9#mP2$vL8qX!4');
+
+    expect(cola.encolar).toHaveBeenCalledWith(
+      expect.objectContaining({
+        plantilla: 'aviso-cambio-contrasena',
+        para: 'admin@oasis.com',
+      }),
+    );
   });
 });

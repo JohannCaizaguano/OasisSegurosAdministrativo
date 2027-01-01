@@ -34,18 +34,29 @@ interface IssueValidacion {
   message?: unknown;
 }
 
-/** Mensaje del API para el campo `actual`, si la validación señala ese campo. */
-function mensajeDeActual(detalles: unknown): string | null {
-  if (!Array.isArray(detalles)) {
+/** Mensaje del API para el campo `actual` o `nueva`, si la validación o regla de negocio señala ese campo. */
+function errorPorCampo(error: ApiError): { campo: 'actual' | 'nueva'; mensaje: string } | null {
+  const detalles = error.details;
+  if (Array.isArray(detalles)) {
+    for (const issue of detalles as IssueValidacion[]) {
+      if (Array.isArray(issue.path) && typeof issue.message === 'string') {
+        if (issue.path[0] === 'actual') {
+          return { campo: 'actual', mensaje: issue.message };
+        }
+        if (issue.path[0] === 'nueva' || issue.path[0] === 'nuevaContrasena') {
+          return { campo: 'nueva', mensaje: issue.message };
+        }
+      }
+    }
     return null;
   }
-  for (const issue of detalles as IssueValidacion[]) {
-    if (
-      Array.isArray(issue.path) &&
-      issue.path[0] === 'actual' &&
-      typeof issue.message === 'string'
-    ) {
-      return issue.message;
+  if (detalles && typeof detalles === 'object') {
+    const { campo, motivo } = detalles as { campo?: unknown; motivo?: unknown };
+    if (campo === 'actual') {
+      return { campo: 'actual', mensaje: error.message };
+    }
+    if (campo === 'nueva' || campo === 'nuevaContrasena' || motivo === 'CONTRASENA_DEBIL') {
+      return { campo: 'nueva', mensaje: error.message };
     }
   }
   return null;
@@ -138,9 +149,13 @@ export function FormularioContrasena() {
           formulario.reset();
         },
         onError: (error) => {
-          const mensaje = error instanceof ApiError ? mensajeDeActual(error.details) : null;
-          if (mensaje) {
-            formulario.setError('actual', { message: mensaje }, { shouldFocus: true });
+          const errorCampo = error instanceof ApiError ? errorPorCampo(error) : null;
+          if (errorCampo) {
+            formulario.setError(
+              errorCampo.campo,
+              { message: errorCampo.mensaje },
+              { shouldFocus: true },
+            );
           } else {
             toast.error(
               error instanceof ApiError ? error.message : 'No fue posible cambiar la contraseña',

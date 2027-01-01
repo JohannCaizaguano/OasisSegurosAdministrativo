@@ -1,6 +1,7 @@
 import type {
   CorregirCorreoInput,
   ListarCuentasClienteQuery,
+  ListarUsuariosQuery,
   Usuario as UsuarioRespuesta,
 } from '@oasis/shared';
 import {
@@ -9,6 +10,7 @@ import {
   crearUsuarioSchema,
   idUuidParamSchema,
   listarCuentasClienteQuerySchema,
+  listarUsuariosQuerySchema,
   paginacionQuerySchema,
 } from '@oasis/shared';
 import { Controller, Get, HttpCode, Optional, Patch, Post, Req } from '@nestjs/common';
@@ -36,6 +38,9 @@ import type { Usuario } from '../../domain/usuario';
 
 type ParamsId = { id: string };
 
+const listarPersonalQuerySchema = paginacionQuerySchema.extend(listarUsuariosQuerySchema.shape);
+type ListarPersonalQuery = { page: number; pageSize: number } & ListarUsuariosQuery;
+
 @ApiTags('usuarios')
 @Controller('usuarios')
 @Roles('ADMIN')
@@ -57,10 +62,12 @@ export class UsuariosController {
 
   @Get()
   @ApiOperation({ summary: 'Lista las cuentas del personal (ADMIN)' })
-  async listar(@ZodQuery(paginacionQuerySchema) query: { page: number; pageSize: number }) {
+  async listar(@ZodQuery(listarPersonalQuerySchema) query: ListarPersonalQuery) {
     const pagina = await this.listarUsuarios.ejecutar({
       pagina: query.page,
       porPagina: query.pageSize,
+      ordenarPor: query.ordenarPor,
+      direccion: query.direccion,
     });
     return {
       data: pagina.items.map((usuario) => this.aRespuesta(usuario)),
@@ -94,6 +101,8 @@ export class UsuariosController {
       porPagina: query.pageSize,
       q: query.q,
       activo: query.activo,
+      ordenarPor: query.ordenarPor,
+      direccion: query.direccion,
     });
     return {
       data: pagina.items,
@@ -211,6 +220,7 @@ export class UsuariosController {
       cargo: usuario.cargo,
       rol: usuario.rol,
       activo: usuario.activo,
+      ultimoIngresoEn: usuario.ultimoIngresoEn,
       createdAt: usuario.createdAt,
       updatedAt: usuario.updatedAt,
     };

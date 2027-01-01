@@ -19,7 +19,16 @@ async function bootstrap(): Promise<void> {
   // del contenedor `web` y el throttler agrupa a todos los clientes en un cubo.
   app.set('trust proxy', 1);
 
-  app.use(helmet());
+  // D5 (HT-08): Helmet alineado con Caddy; CSP desactivado aquí porque es API JSON y Caddy
+  // emite la política para la SPA en el mismo origen.
+  app.use(
+    helmet({
+      contentSecurityPolicy: false,
+      crossOriginOpenerPolicy: { policy: 'same-origin' },
+      crossOriginResourcePolicy: { policy: 'same-origin' },
+      referrerPolicy: { policy: 'strict-origin-when-cross-origin' },
+    }),
+  );
   app.use(cookieParser());
 
   // Mismo origen en producción (Caddy hace de reverse proxy): CORS solo en dev.

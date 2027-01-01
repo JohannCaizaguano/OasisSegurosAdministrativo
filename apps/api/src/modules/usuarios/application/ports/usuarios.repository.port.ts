@@ -1,4 +1,9 @@
-import type { CuentaClienteItem, RolPersonal } from '@oasis/shared';
+import type {
+  CuentaClienteItem,
+  DireccionOrden,
+  OrdenarUsuariosPor,
+  RolPersonal,
+} from '@oasis/shared';
 
 import type { Usuario } from '../../domain/usuario';
 
@@ -7,6 +12,8 @@ export const USUARIOS_REPOSITORY = Symbol('UsuariosRepositoryPort');
 export interface FiltrosUsuarios {
   pagina: number;
   porPagina: number;
+  ordenarPor?: OrdenarUsuariosPor;
+  direccion?: DireccionOrden;
 }
 
 export interface PaginaUsuarios {
@@ -19,6 +26,8 @@ export interface FiltrosCuentasCliente {
   porPagina: number;
   q?: string;
   activo?: boolean;
+  ordenarPor?: OrdenarUsuariosPor;
+  direccion?: DireccionOrden;
 }
 
 export interface PaginaCuentasCliente {

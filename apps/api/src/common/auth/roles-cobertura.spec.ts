@@ -1,10 +1,13 @@
 import { rutasDeclaradas } from '../../../test/rutas-declaradas';
 
-/** Únicas rutas sin JWT (ADR-015). La recuperación de contraseña se sumará con HU-31. */
+/** Únicas rutas sin JWT (ADR-015 + HU-31 + HU-52). */
 const PUBLICAS = [
   'AuthController.cerrarSesion',
   'AuthController.iniciarSesion',
   'AuthController.refrescarSesion',
+  'AuthController.restablecerContrasena',
+  'AuthController.solicitarRecuperacion',
+  'AuthController.verificarTotpLogin',
   'HealthController.check',
   'MetricsController.obtener',
 ];
@@ -115,5 +118,16 @@ describe('cobertura de @Roles', () => {
     expect(roles('MisSolicitudesController.listar')).toEqual(['CLIENTE']);
     expect(roles('SistemaController.estado')).toEqual(['ADMIN']);
     expect(roles('SistemaController.ejecutarTarea')).toEqual(['ADMIN']);
+  });
+
+  it('rutas de S8: TOTP solo ADMIN, renovación de pólizas y validación de carga para el personal (HU-31, HU-50, HU-52 y HU-68)', () => {
+    const roles = (clave: string) =>
+      [...(rutasDeclaradas().find((ruta) => ruta.clave === clave)?.roles ?? [])].sort();
+    expect(roles('AuthController.iniciarTotp')).toEqual(['ADMIN']);
+    expect(roles('AuthController.confirmarTotp')).toEqual(['ADMIN']);
+    expect(roles('AuthController.desactivarTotp')).toEqual(['ADMIN']);
+    expect(roles('AuthController.regenerarCodigosTotp')).toEqual(['ADMIN']);
+    expect(roles('PolizasController.renovar')).toEqual(['ADMIN', 'OPERADOR']);
+    expect(roles('ImportacionesController.validarPagos')).toEqual(['ADMIN', 'OPERADOR']);
   });
 });

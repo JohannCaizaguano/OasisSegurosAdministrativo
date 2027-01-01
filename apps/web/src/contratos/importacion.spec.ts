@@ -37,9 +37,9 @@ function fechaDeEntrada(fechaInicio: unknown) {
   return resultado.success ? resultado.data.fechaInicio : resultado.error?.issues;
 }
 
-describe('TIPOS_IMPORTACION (HU-34, D9)', () => {
-  it('son clientes y pólizas; HU-50 sumará los pagos de la aseguradora', () => {
-    expect(TIPOS_IMPORTACION).toEqual(['CLIENTES', 'POLIZAS']);
+describe('TIPOS_IMPORTACION (HU-34, D9, HU-50)', () => {
+  it('incluye clientes, pólizas y pagos notificados por la aseguradora', () => {
+    expect(TIPOS_IMPORTACION).toEqual(['CLIENTES', 'POLIZAS', 'PAGOS_ASEGURADORA']);
   });
 });
 
@@ -242,11 +242,23 @@ describe('resumenImportacionSchema (HU-34, D10)', () => {
     ).toBe(true);
   });
 
-  it('exige el tipo y los conteos', () => {
+  it('exige un tipo válido y los conteos', () => {
     expect(
       resumenImportacionSchema.safeParse({
         id: ID,
         tipo: 'PAGOS_ASEGURADORA',
+        archivoNombre: 'x.xlsx',
+        totalFilas: 1,
+        importadas: 1,
+        conError: 0,
+        creadoEn: '2026-11-20T10:00:00.000Z',
+        resumen: {},
+      }).success,
+    ).toBe(true);
+    expect(
+      resumenImportacionSchema.safeParse({
+        id: ID,
+        tipo: 'DESCONOCIDO',
         archivoNombre: 'x.xlsx',
         totalFilas: 1,
         importadas: 1,

@@ -25,6 +25,13 @@ export type CorreoAEnviar =
       datos: Omit<DatosPlantilla<'contrasena-restablecida'>, 'enlaceInicioSesion'>;
     }
   | {
+      plantilla: 'recuperar-contrasena';
+      para: string;
+      datos: Omit<DatosPlantilla<'recuperar-contrasena'>, 'enlaceRecuperacion'> & {
+        token: string;
+      };
+    }
+  | {
       plantilla: 'pago-validado';
       para: string;
       datos: Omit<DatosPlantilla<'pago-validado'>, 'enlaceVerificacion'>;
@@ -35,7 +42,22 @@ export type CorreoAEnviar =
       para: string;
       datos: Omit<DatosPlantilla<'recordatorio-cuota'>, 'enlacePortal'>;
     }
-  | { plantilla: 'aviso-personal'; para: string; datos: DatosPlantilla<'aviso-personal'> };
+  | { plantilla: 'aviso-personal'; para: string; datos: DatosPlantilla<'aviso-personal'> }
+  | {
+      plantilla: 'aviso-cambio-contrasena';
+      para: string;
+      datos: DatosPlantilla<'aviso-cambio-contrasena'>;
+    }
+  | {
+      plantilla: 'aviso-cambio-rol';
+      para: string;
+      datos: DatosPlantilla<'aviso-cambio-rol'>;
+    }
+  | {
+      plantilla: 'aviso-cambio-totp';
+      para: string;
+      datos: DatosPlantilla<'aviso-cambio-totp'>;
+    };
 
 const ENTIDADES: Record<string, string> = {
   '&': '&amp;',

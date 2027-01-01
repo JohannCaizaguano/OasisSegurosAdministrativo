@@ -2,7 +2,13 @@ import type {
   AceptarPoliticaInput,
   ActualizarMiPerfilPersonalInput,
   CambiarContrasenaInput,
+  ConfirmarTotpInput,
+  DesactivarTotpInput,
   LoginInput,
+  RegenerarCodigosTotpInput,
+  RestablecerContrasenaInput,
+  SolicitarRecuperacionInput,
+  VerificarTotpLoginInput,
 } from '@oasis/shared';
 import { AVISO_INACTIVIDAD_MS, INACTIVIDAD_SESION_MS, LATIDO_SESION_MS } from '@oasis/shared';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
@@ -31,6 +37,68 @@ const ESCRITURA_ACTIVIDAD_MS = 5_000;
 export function useLogin() {
   return useMutation({
     mutationFn: (datos: LoginInput) => authApi.login(datos),
+  });
+}
+
+/** HU-52: completa el inicio de sesión de un ADMIN con código TOTP o código de recuperación. */
+export function useVerificarTotpLogin() {
+  return useMutation({
+    mutationFn: (datos: VerificarTotpLoginInput) => authApi.verificarTotpLogin(datos),
+  });
+}
+
+/** HU-31: solicita un enlace de recuperación de contraseña por correo. */
+export function useSolicitarRecuperacion() {
+  return useMutation({
+    mutationFn: (datos: SolicitarRecuperacionInput) => authApi.solicitarRecuperacion(datos),
+  });
+}
+
+/** HU-31: restablece la contraseña con un token de recuperación. */
+export function useRestablecerContrasena() {
+  return useMutation({
+    mutationFn: (datos: RestablecerContrasenaInput) => authApi.restablecerContrasena(datos),
+  });
+}
+
+/** HU-52: inicia la activación del segundo factor TOTP (genera secreto y QR). */
+export function useIniciarTotp() {
+  return useMutation({
+    mutationFn: () => authApi.iniciarTotp(),
+  });
+}
+
+/** HU-52: confirma el código de 6 dígitos, activa 2FA y devuelve 8 códigos de recuperación. */
+export function useConfirmarTotp() {
+  const actualizarUsuario = useAuthStore((estado) => estado.actualizarUsuario);
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (datos: ConfirmarTotpInput) => authApi.confirmarTotp(datos),
+    onSuccess: () => {
+      actualizarUsuario({ totpActivo: true });
+      void queryClient.invalidateQueries({ queryKey: ['sesion'] });
+    },
+  });
+}
+
+/** HU-52: desactiva el segundo factor TOTP de una cuenta ADMIN. */
+export function useDesactivarTotp() {
+  const actualizarUsuario = useAuthStore((estado) => estado.actualizarUsuario);
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (datos: DesactivarTotpInput) => authApi.desactivarTotp(datos),
+    onSuccess: () => {
+      actualizarUsuario({ totpActivo: false });
+      toast.success('Segundo factor desactivado');
+      void queryClient.invalidateQueries({ queryKey: ['sesion'] });
+    },
+  });
+}
+
+/** HU-52: regenera los 8 códigos de recuperación de una cuenta ADMIN con TOTP activo. */
+export function useRegenerarCodigosTotp() {
+  return useMutation({
+    mutationFn: (datos: RegenerarCodigosTotpInput) => authApi.regenerarCodigosTotp(datos),
   });
 }
 

@@ -1,0 +1,16 @@
+# Reglas de OWASP ZAP Baseline (`zap-baseline.py -c reglas.tsv`) para Oasis Seguros.
+#
+# Formato TSV (tres columnas separadas por tabulador):
+#   <ID_REGLA>\t<ACCION>\t<DESCRIPCION_O_EXPRESION_REGULAR>
+#
+# Acciones válidas:
+#   IGNORE  - Silencia la regla (prohibido para alertas reales).
+#   INFO    - Registra como informativa sin fallar el escaneo.
+#   WARN    - Emite advertencia (código de salida 2).
+#   FAIL    - Falla el escaneo (código de salida 1).
+#
+# Política (S8 D8/T9): no se ignoran alertas reales. Cualquier excepción por falso
+# positivo debe justificar aquí el motivo y quedar registrada en docs/seguridad/asvs-5.0-l2.md.
+#
+# Ejemplo comentado de formato (sin reglas activas anulando alertas):
+# 10096	INFO	Timestamp Disclosure - Unix (ejemplo comentado; no silenciar alertas reales)

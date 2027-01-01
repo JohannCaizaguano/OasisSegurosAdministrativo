@@ -102,4 +102,18 @@ describe('CrearUsuarioUseCase', () => {
     expect(deps.usuarios.crear).not.toHaveBeenCalled();
     expect(deps.generador.generar).not.toHaveBeenCalled();
   });
+
+  it('rechaza con 422 CONTRASENA_DEBIL si la contraseña generada para personal es débil (HU-52)', async () => {
+    const deps = crearDobles();
+    jest.mocked(deps.generador.generar).mockReturnValue('contrasena123456');
+    const caso = new CrearUsuarioUseCase(deps.usuarios, deps.generador, deps.hasher);
+
+    await expect(
+      caso.ejecutar({ email: 'admin@oasis.com', nombre: 'Admin Oasis', rol: 'ADMIN' }),
+    ).rejects.toMatchObject({
+      codigo: 'REGLA_NEGOCIO',
+      detalles: { campo: 'contrasena', motivo: 'CONTRASENA_DEBIL' },
+    });
+    expect(deps.usuarios.crear).not.toHaveBeenCalled();
+  });
 });

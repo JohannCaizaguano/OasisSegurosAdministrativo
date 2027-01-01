@@ -8,6 +8,14 @@ ignore:
   - vulnerability: CVE-2026-5450
     package:
       name: libc-bin
+  # Debian 12 (Bookworm) aún no publica parche para perl-base 5.36.0-7+deb12u4 (paquete
+  # Essential de la imagen base node:24-bookworm-slim); ni el API ni el migrador ejecutan perl.
+  - vulnerability: CVE-2026-151128
+    package:
+      name: perl-base
+  - vulnerability: CVE-2026-151129
+    package:
+      name: perl-base
   # Dependencias transitivas de desarrollo presentes solo en la imagen `migrator` (que copia /repo
   # para ejecutar únicamente `prisma migrate deploy`) y aviso solo-Windows de cross-spawn.
   # Ninguna se ejecuta en producción; se actualizan en S8 al descongelar v1.0.0.

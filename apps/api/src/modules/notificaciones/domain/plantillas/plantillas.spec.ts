@@ -193,3 +193,85 @@ describe('componerCorreo (aviso interno al personal)', () => {
     expect(correo.texto).toContain(`${APP}/sistema`);
   });
 });
+
+describe('componerCorreo (recuperar contraseña — HU-31)', () => {
+  const correo = componerCorreo(
+    {
+      plantilla: 'recuperar-contrasena',
+      para: 'usuario@oasis.ec',
+      datos: {
+        nombre: 'Sofía <Andrade>',
+        token: 'tok_abc123XYZ',
+        expiraEnMinutos: 30,
+      },
+    },
+    APP,
+  );
+
+  it('arma el enlace con el token en el fragmento #token= y escapa el nombre', () => {
+    expect(correo.asunto).toBe('Restablezca su contraseña de Oasis Seguros');
+    expect(correo.html).toContain('Sofía &lt;Andrade&gt;');
+    expect(correo.html).not.toContain('<Andrade>');
+    expect(correo.html).toContain(`${APP}/restablecer#token=tok_abc123XYZ`);
+    expect(correo.html).toContain('30 minutos');
+    expect(correo.texto).toContain(`${APP}/restablecer#token=tok_abc123XYZ`);
+    expect(correo.texto).not.toContain('<a');
+  });
+});
+
+describe('componerCorreo (avisos de seguridad — HU-52)', () => {
+  it('renderiza aviso-cambio-contrasena escapando HTML', () => {
+    const correo = componerCorreo(
+      {
+        plantilla: 'aviso-cambio-contrasena',
+        para: 'admin@oasis.ec',
+        datos: {
+          nombre: 'Carlos <Ruiz>',
+          fechaHora: '01/01/2027 16:30',
+          origen: 'Recuperación de contraseña',
+        },
+      },
+      APP,
+    );
+    expect(correo.asunto).toContain('contraseña');
+    expect(correo.html).toContain('Carlos &lt;Ruiz&gt;');
+    expect(correo.html).toContain('01/01/2027 16:30');
+    expect(correo.html).toContain('Recuperación de contraseña');
+    expect(correo.texto).toContain('Origen: Recuperación de contraseña');
+  });
+
+  it('renderiza aviso-cambio-rol con rol anterior y nuevo', () => {
+    const correo = componerCorreo(
+      {
+        plantilla: 'aviso-cambio-rol',
+        para: 'op@oasis.ec',
+        datos: {
+          nombre: 'Laura',
+          rolAnterior: 'OPERADOR',
+          rolNuevo: 'ADMIN',
+          fechaHora: '01/01/2027 16:35',
+        },
+      },
+      APP,
+    );
+    expect(correo.asunto).toContain('rol');
+    expect(correo.html).toContain('OPERADOR');
+    expect(correo.html).toContain('ADMIN');
+    expect(correo.texto).toContain('Rol nuevo: ADMIN');
+  });
+
+  it('renderiza aviso-cambio-totp para las tres acciones', () => {
+    for (const accion of ['ACTIVADO', 'DESACTIVADO', 'CODIGOS_REGENERADOS'] as const) {
+      const correo = componerCorreo(
+        {
+          plantilla: 'aviso-cambio-totp',
+          para: 'admin@oasis.ec',
+          datos: { nombre: 'Admin', accion, fechaHora: '01/01/2027 16:40' },
+        },
+        APP,
+      );
+      expect(correo.html).toContain('01/01/2027 16:40');
+      expect(correo.texto).toContain('01/01/2027 16:40');
+    }
+  });
+});

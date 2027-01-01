@@ -270,6 +270,24 @@ const PANTALLAS: Pantalla[] = [
     lista: (page) =>
       page.getByRole('link', { name: /^Sistema/ }).and(page.locator('[aria-current]')),
   },
+  {
+    nombre: 'recuperar contraseña',
+    ruta: '/recuperar',
+    rol: null,
+    lista: titulo('Recuperar contraseña'),
+  },
+  {
+    nombre: 'restablecer contraseña',
+    ruta: '/restablecer#token=token-diseno-e2e-123456',
+    rol: null,
+    lista: titulo('Nueva contraseña'),
+  },
+  {
+    nombre: 'cargar notificación de aseguradora',
+    ruta: '/pagos/cargar-aseguradora',
+    rol: 'OPERADOR',
+    lista: titulo('Cargar notificación de pagos'),
+  },
 ];
 
 /** Un pago REGISTRADO de una póliza propia del cliente del seed, para abrir su detalle (D19). */

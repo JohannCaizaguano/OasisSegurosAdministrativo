@@ -2,12 +2,12 @@ import type { ActualizarUsuarioInput, CorregirCorreoInput, CrearUsuarioInput } f
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
 
-import { usuariosApi, type FiltrosCuentasCliente } from './api';
+import { usuariosApi, type FiltrosCuentasCliente, type OrdenUsuarios } from './api';
 
-export function useUsuarios(pagina: number) {
+export function useUsuarios(pagina: number, orden?: OrdenUsuarios) {
   return useQuery({
-    queryKey: ['usuarios', pagina],
-    queryFn: () => usuariosApi.listar(pagina, 8),
+    queryKey: ['usuarios', pagina, orden?.ordenarPor ?? null, orden?.direccion ?? null],
+    queryFn: () => usuariosApi.listar(pagina, 8, orden),
   });
 }
 

@@ -1,9 +1,11 @@
 import type {
   ImportacionResumen,
   ListarImportacionesQuery,
+  ResultadoValidacionCarga,
   ResumenImportacion,
   RespuestaPaginada,
   TipoImportacion,
+  ValidarCargaInput,
   VistaPreviaImportacion,
 } from '@oasis/shared';
 import {
@@ -11,6 +13,7 @@ import {
   listarImportacionesQuerySchema,
   TIPOS_IMPORTACION,
   tipoImportacionSchema,
+  validarCargaSchema,
 } from '@oasis/shared';
 import {
   Controller,
@@ -18,12 +21,14 @@ import {
   HttpCode,
   HttpStatus,
   Post,
+  Req,
   StreamableFile,
   UploadedFile,
   UseInterceptors,
 } from '@nestjs/common';
 import { FileInterceptor } from '@nestjs/platform-express';
 import { ApiBody, ApiConsumes, ApiOperation, ApiTags } from '@nestjs/swagger';
+import type { Request } from 'express';
 import { z } from 'zod';
 
 import { Auditar } from '../../../../common/auditoria/auditar.decorator';
@@ -40,14 +45,22 @@ import { ConfirmarImportacionUseCase } from '../../application/use-cases/confirm
 import { ExportarErroresImportacionUseCase } from '../../application/use-cases/exportar-errores-importacion.use-case';
 import { GenerarPlantillaUseCase } from '../../application/use-cases/generar-plantilla.use-case';
 import { ListarImportacionesUseCase } from '../../application/use-cases/listar-importaciones.use-case';
+import { ValidarCargaUseCase } from '../../application/use-cases/validar-carga.use-case';
 import { VistaPreviaImportacionUseCase } from '../../application/use-cases/vista-previa-importacion.use-case';
 import { MAX_BYTES_ARCHIVO } from '../../domain/limites';
 import type { FormatoPlantilla } from '../../domain/plantilla';
 
-const vistaPreviaBodySchema = z.object({ tipo: tipoImportacionSchema });
+const vistaPreviaBodySchema = z.object({
+  tipo: tipoImportacionSchema,
+  aseguradoraId: z.preprocess(
+    (valor) => (valor === '' || valor === null ? undefined : valor),
+    z.uuid().optional(),
+  ),
+});
 const vistaPreviaIdParamSchema = z.object({ vistaPreviaId: z.uuid() });
 const confirmarBodySchema = z.object({
   confirmado: z.literal(true, { error: 'Debe confirmar la importación para continuar' }),
+  resoluciones: z.record(z.string(), z.uuid()).optional(),
 });
 
 /** Lo mínimo que se usa del archivo que multer deja en memoria. */
@@ -78,6 +91,7 @@ export class ImportacionesController {
   constructor(
     private readonly vistaPrevia: VistaPreviaImportacionUseCase,
     private readonly confirmar: ConfirmarImportacionUseCase,
+    private readonly validarCarga: ValidarCargaUseCase,
     private readonly generarPlantilla: GenerarPlantillaUseCase,
     private readonly listarImportaciones: ListarImportacionesUseCase,
     private readonly exportarErrores: ExportarErroresImportacionUseCase,
@@ -94,13 +108,14 @@ export class ImportacionesController {
       properties: {
         archivo: { type: 'string', format: 'binary' },
         tipo: { type: 'string', enum: [...TIPOS_IMPORTACION] },
+        aseguradoraId: { type: 'string', format: 'uuid' },
       },
     },
   })
   @ApiOperation({ summary: 'Valida un archivo y devuelve la vista previa de la importación' })
   async previsualizar(
     @UploadedFile() archivo: ArchivoSubido | undefined,
-    @ZodBody(vistaPreviaBodySchema) cuerpo: { tipo: TipoImportacion },
+    @ZodBody(vistaPreviaBodySchema) cuerpo: { tipo: TipoImportacion; aseguradoraId?: string },
     @UsuarioActual() usuario: UsuarioAutenticado,
   ): Promise<VistaPreviaImportacion> {
     if (!archivo) {
@@ -110,6 +125,7 @@ export class ImportacionesController {
     }
     return this.vistaPrevia.ejecutar({
       tipo: cuerpo.tipo,
+      aseguradoraId: cuerpo.aseguradoraId,
       usuarioId: usuario.id,
       archivo: { nombre: nombreDeArchivo(archivo.originalname), contenido: archivo.buffer },
     });
@@ -121,10 +137,33 @@ export class ImportacionesController {
   @ApiOperation({ summary: 'Confirma una vista previa e importa sus filas válidas' })
   async confirmarImportacion(
     @ZodParam(vistaPreviaIdParamSchema) params: { vistaPreviaId: string },
-    @ZodBody(confirmarBodySchema) _cuerpo: { confirmado: true },
+    @ZodBody(confirmarBodySchema)
+    cuerpo: { confirmado: true; resoluciones?: Record<string, string> },
     @UsuarioActual() usuario: UsuarioAutenticado,
   ): Promise<ResumenImportacion> {
-    return this.confirmar.ejecutar(params.vistaPreviaId, usuario.id);
+    return this.confirmar.ejecutar(params.vistaPreviaId, usuario.id, {
+      resoluciones: cuerpo.resoluciones,
+    });
+  }
+
+  @Post(':id/validar-pagos')
+  @Auditar('VALIDAR_CARGA', 'Importacion')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({
+    summary: 'Valida todos los pagos REGISTRADO de una carga de aseguradora (HU-50)',
+  })
+  async validarPagos(
+    @ZodParam(idUuidParamSchema) params: { id: string },
+    @ZodBody(validarCargaSchema) _cuerpo: ValidarCargaInput,
+    @UsuarioActual() usuario: UsuarioAutenticado,
+    @Req() req: Request & { id?: string | number },
+  ): Promise<ResultadoValidacionCarga> {
+    return this.validarCarga.ejecutar({
+      importacionId: params.id,
+      usuarioId: usuario.id,
+      ip: req.ip ?? null,
+      requestId: req.id ? String(req.id) : null,
+    });
   }
 
   @Get('plantillas/:tipo')

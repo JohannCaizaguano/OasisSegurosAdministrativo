@@ -17,21 +17,33 @@ import type { Request, Response } from 'express';
 import type {
   ActualizarMiPerfilPersonalInput,
   CambiarContrasenaInput,
+  ConfirmarTotpInput,
+  DesactivarTotpInput,
   LoginInput,
   LoginResponse,
+  RegenerarCodigosTotpInput,
+  RestablecerContrasenaInput,
   SesionActiva,
   SesionActual,
+  SolicitarRecuperacionInput,
   UsuarioSesion,
+  VerificarTotpLoginInput,
 } from '@oasis/shared';
 import {
   actualizarMiPerfilPersonalSchema,
   cambiarContrasenaSchema,
+  confirmarTotpSchema,
+  desactivarTotpSchema,
   loginSchema,
+  regenerarCodigosTotpSchema,
+  restablecerContrasenaSchema,
   ROLES,
+  solicitarRecuperacionSchema,
+  verificarTotpLoginSchema,
 } from '@oasis/shared';
 
 import { NoAutorizadoError } from '../../../../shared-kernel/domain-error';
-import { limitesThrottle } from '../../../../config/throttle';
+import { LIMITE_RECUPERAR, LIMITE_RESTABLECER, limitesThrottle } from '../../../../config/throttle';
 import { Auditar } from '../../../../common/auditoria/auditar.decorator';
 import {
   PermitirConCambioPendiente,
@@ -50,11 +62,20 @@ import { CambiarContrasenaUseCase } from '../../application/use-cases/cambiar-co
 import { LoginUseCase } from '../../application/use-cases/login.use-case';
 import { ObtenerSesionUseCase } from '../../application/use-cases/obtener-sesion.use-case';
 import { RefrescarSesionUseCase } from '../../application/use-cases/refrescar-sesion.use-case';
+import { RestablecerContrasenaUseCase } from '../../application/use-cases/restablecer-contrasena.use-case';
 import {
   CerrarOtrasSesionesUseCase,
   CerrarSesionPorSidUseCase,
   ListarSesionesActivasUseCase,
 } from '../../application/use-cases/sesiones.use-cases';
+import { SolicitarRecuperacionUseCase } from '../../application/use-cases/solicitar-recuperacion.use-case';
+import {
+  ConfirmarTotpUseCase,
+  DesactivarTotpUseCase,
+  IniciarTotpUseCase,
+  RegenerarCodigosTotpUseCase,
+  VerificarTotpLoginUseCase,
+} from '../../application/use-cases/totp.use-cases';
 import type { UsuarioCredenciales } from '../../domain/usuario-credenciales';
 import { escribirCookieRefresh, limpiarCookieRefresh, leerCookieRefresh } from './refresh-cookie';
 
@@ -79,6 +100,13 @@ export class AuthController {
     private readonly listarSesionesActivas: ListarSesionesActivasUseCase,
     private readonly cerrarOtrasSesiones: CerrarOtrasSesionesUseCase,
     private readonly cerrarSesionPorSid: CerrarSesionPorSidUseCase,
+    private readonly solicitarRecuperacionUseCase: SolicitarRecuperacionUseCase,
+    private readonly restablecerContrasenaUseCase: RestablecerContrasenaUseCase,
+    private readonly iniciarTotpUseCase: IniciarTotpUseCase,
+    private readonly confirmarTotpUseCase: ConfirmarTotpUseCase,
+    private readonly desactivarTotpUseCase: DesactivarTotpUseCase,
+    private readonly regenerarCodigosTotpUseCase: RegenerarCodigosTotpUseCase,
+    private readonly verificarTotpLoginUseCase: VerificarTotpLoginUseCase,
     @Optional() private readonly eventosSeguridad?: EventosSeguridadService,
   ) {}
 
@@ -92,12 +120,135 @@ export class AuthController {
     @Body(new ZodValidationPipe(loginSchema)) input: LoginInput,
     @Req() peticion: Request & { id?: string | number },
     @Res({ passthrough: true }) respuesta: Response,
-  ): Promise<LoginResponse> {
+  ): Promise<LoginResponse | { requiereTotp: true; desafioTotp: string }> {
     try {
-      const { usuario, tokens } = await this.login.ejecutar(input.email, input.password, {
+      const resultado = await this.login.ejecutar(input.email, input.password, {
         ipRed: truncarIp(peticion.ip),
         dispositivo: resumirDispositivo(peticion.get('user-agent')),
       });
+      if (resultado.requiereTotp) {
+        return { requiereTotp: true, desafioTotp: resultado.desafioTotp };
+      }
+      const { usuario, tokens } = resultado;
+      escribirCookieRefresh(peticion, respuesta, tokens.refreshToken, tokens.familia.expiraEn);
+      return { accessToken: tokens.accessToken, usuario: this.aSesion(usuario) };
+    } catch (error: unknown) {
+      if (error instanceof NoAutorizadoError) {
+        this.eventosSeguridad?.registrar({
+          tipo: 'LOGIN_FALLIDO',
+          requestId: peticion.id ? String(peticion.id) : null,
+          ruta: peticion.originalUrl ?? peticion.url,
+          metodo: peticion.method,
+          ip: peticion.ip,
+        });
+      }
+      throw error;
+    }
+  }
+
+  @Public()
+  @Throttle({ default: LIMITE_RECUPERAR })
+  @Post('recuperar')
+  @HttpCode(202)
+  @ApiOperation({ summary: 'Solicita un enlace de recuperación de contraseña por correo (HU-31)' })
+  async solicitarRecuperacion(
+    @ZodBody(solicitarRecuperacionSchema) input: SolicitarRecuperacionInput,
+  ): Promise<{ mensaje: string }> {
+    return this.solicitarRecuperacionUseCase.ejecutar(input.email);
+  }
+
+  @Public()
+  @Throttle({ default: LIMITE_RESTABLECER })
+  @Post('restablecer')
+  @HttpCode(200)
+  @ApiOperation({ summary: 'Restablece la contraseña usando un token de recuperación (HU-31)' })
+  async restablecerContrasena(
+    @ZodBody(restablecerContrasenaSchema) input: RestablecerContrasenaInput,
+    @Req() peticion: Request & { id?: string | number },
+  ): Promise<{ mensaje: string }> {
+    return this.restablecerContrasenaUseCase.ejecutar(
+      input.token,
+      input.nuevaContrasena,
+      peticion.ip ?? null,
+      peticion.id ? String(peticion.id) : null,
+    );
+  }
+
+  @Roles('ADMIN')
+  @Post('totp/iniciar')
+  @HttpCode(200)
+  @ApiOperation({ summary: 'Genera un secreto TOTP pendiente de confirmación para ADMIN (HU-52)' })
+  async iniciarTotp(
+    @UsuarioActual() usuario: UsuarioAutenticado,
+  ): Promise<{ secreto: string; otpauthUrl: string }> {
+    return this.iniciarTotpUseCase.ejecutar(usuario.id);
+  }
+
+  @Roles('ADMIN')
+  @Post('totp/confirmar')
+  @Auditar('ACTIVAR_TOTP', 'Usuario')
+  @HttpCode(200)
+  @ApiOperation({
+    summary: 'Confirma el código TOTP, activa 2FA y entrega códigos de recuperación',
+  })
+  async confirmarTotp(
+    @UsuarioActual() usuario: UsuarioAutenticado,
+    @ZodBody(confirmarTotpSchema) input: ConfirmarTotpInput,
+  ): Promise<{ codigosRecuperacion: string[] }> {
+    return this.confirmarTotpUseCase.ejecutar(usuario.id, input.codigo);
+  }
+
+  @Roles('ADMIN')
+  @Post('totp/desactivar')
+  @Auditar('DESACTIVAR_TOTP', 'Usuario')
+  @HttpCode(200)
+  @ApiOperation({ summary: 'Desactiva el segundo factor TOTP de una cuenta ADMIN (HU-52)' })
+  async desactivarTotp(
+    @UsuarioActual() usuario: UsuarioAutenticado,
+    @ZodBody(desactivarTotpSchema) input: DesactivarTotpInput,
+  ): Promise<{ totpActivo: false }> {
+    await this.desactivarTotpUseCase.ejecutar(usuario.id, input.contrasenaActual, input.codigo);
+    return { totpActivo: false };
+  }
+
+  @Roles('ADMIN')
+  @Post('totp/regenerar-codigos')
+  @Auditar('REGENERAR_CODIGOS_TOTP', 'Usuario')
+  @HttpCode(200)
+  @ApiOperation({ summary: 'Regenera los 8 códigos de recuperación TOTP de un ADMIN (HU-52)' })
+  async regenerarCodigosTotp(
+    @UsuarioActual() usuario: UsuarioAutenticado,
+    @ZodBody(regenerarCodigosTotpSchema) input: RegenerarCodigosTotpInput,
+  ): Promise<{ codigosRecuperacion: string[] }> {
+    return this.regenerarCodigosTotpUseCase.ejecutar(
+      usuario.id,
+      input.contrasenaActual,
+      input.codigo,
+    );
+  }
+
+  @Public()
+  @Throttle({ default: { limit: limitesThrottle().login, ttl: 60_000 } })
+  @Post('totp/verificar-login')
+  @Auditar('INICIAR_SESION', 'Usuario')
+  @HttpCode(200)
+  @ApiOperation({
+    summary: 'Completa el inicio de sesión de un ADMIN con código TOTP o recuperación',
+  })
+  async verificarTotpLogin(
+    @ZodBody(verificarTotpLoginSchema) input: VerificarTotpLoginInput,
+    @Req() peticion: Request & { id?: string | number },
+    @Res({ passthrough: true }) respuesta: Response,
+  ): Promise<LoginResponse> {
+    try {
+      const { usuario, tokens } = await this.verificarTotpLoginUseCase.ejecutar(
+        input.desafioTotp,
+        input.codigo,
+        {
+          ipRed: truncarIp(peticion.ip),
+          dispositivo: resumirDispositivo(peticion.get('user-agent')),
+        },
+      );
       escribirCookieRefresh(peticion, respuesta, tokens.refreshToken, tokens.familia.expiraEn);
       return { accessToken: tokens.accessToken, usuario: this.aSesion(usuario) };
     } catch (error: unknown) {
@@ -237,6 +388,7 @@ export class AuthController {
       nombre: usuario.nombre,
       cargo: usuario.cargo,
       clienteId: usuario.clienteId,
+      totpActivo: usuario.totpActivo,
     };
   }
 }

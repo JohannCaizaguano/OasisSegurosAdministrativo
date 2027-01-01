@@ -51,9 +51,12 @@ import { UsuariosController } from './presentation/http/usuarios.controller';
     },
     {
       provide: EditarUsuarioUseCase,
-      inject: [USUARIOS_REPOSITORY, ALMACEN_SESIONES],
-      useFactory: (repo: PrismaUsuariosRepository, sesiones: AlmacenSesionesPort) =>
-        new EditarUsuarioUseCase(repo, sesiones),
+      inject: [USUARIOS_REPOSITORY, ALMACEN_SESIONES, COLA_NOTIFICACIONES_PORT],
+      useFactory: (
+        repo: PrismaUsuariosRepository,
+        sesiones: AlmacenSesionesPort,
+        cola: ColaNotificacionesPort,
+      ) => new EditarUsuarioUseCase(repo, sesiones, cola),
     },
     {
       provide: DesactivarUsuarioUseCase,

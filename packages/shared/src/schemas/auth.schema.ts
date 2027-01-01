@@ -15,6 +15,7 @@ export const usuarioSesionSchema = z.object({
   nombre: z.string().min(1),
   cargo: z.string().trim().max(60).nullable().optional(),
   clienteId: z.uuid().nullish(),
+  totpActivo: z.boolean().optional(),
 });
 
 export type UsuarioSesion = z.infer<typeof usuarioSesionSchema>;
@@ -38,11 +39,50 @@ export const loginResponseSchema = z.object({
 
 export type LoginResponse = z.infer<typeof loginResponseSchema>;
 
-/** Política de contraseñas (HU-06): el backlog exige 8 caracteres; 128 acota el costo de argon2. */
+/** Política de contraseñas (HU-06, HU-31): mínimo 12 caracteres; 128 acota el costo de argon2. */
 export const contrasenaSchema = z
   .string()
-  .min(8, 'La contraseña debe tener al menos 8 caracteres')
+  .min(12, 'La contraseña debe tener al menos 12 caracteres')
   .max(128, 'La contraseña admite como máximo 128 caracteres');
+
+export const contrasenaPoliticaSchema = contrasenaSchema;
+
+export const solicitarRecuperacionSchema = z.object({
+  email: z.string().trim().toLowerCase().pipe(z.email('Correo electrónico inválido')),
+});
+export type SolicitarRecuperacionInput = z.infer<typeof solicitarRecuperacionSchema>;
+
+export const restablecerContrasenaSchema = z.object({
+  token: z.string().trim().min(1, 'El token es obligatorio'),
+  nuevaContrasena: contrasenaPoliticaSchema,
+});
+export type RestablecerContrasenaInput = z.infer<typeof restablecerContrasenaSchema>;
+
+export const verificarTotpLoginSchema = z.object({
+  desafioTotp: z.string().min(1, 'El desafío TOTP es obligatorio'),
+  codigo: z.string().trim().min(6, 'Ingrese el código de verificación').max(32),
+});
+export type VerificarTotpLoginInput = z.infer<typeof verificarTotpLoginSchema>;
+
+export const confirmarTotpSchema = z.object({
+  codigo: z
+    .string()
+    .trim()
+    .regex(/^\d{6}$/, 'El código debe tener 6 dígitos'),
+});
+export type ConfirmarTotpInput = z.infer<typeof confirmarTotpSchema>;
+
+export const desactivarTotpSchema = z.object({
+  contrasenaActual: z.string().min(1, 'Ingrese su contraseña actual').max(128),
+  codigo: z.string().trim().min(6, 'Ingrese el código de verificación').max(32),
+});
+export type DesactivarTotpInput = z.infer<typeof desactivarTotpSchema>;
+
+export const regenerarCodigosTotpSchema = z.object({
+  contrasenaActual: z.string().min(1, 'Ingrese su contraseña actual').max(128),
+  codigo: z.string().trim().min(6, 'Ingrese el código de verificación').max(32),
+});
+export type RegenerarCodigosTotpInput = z.infer<typeof regenerarCodigosTotpSchema>;
 
 export const cambiarContrasenaSchema = z
   .object({

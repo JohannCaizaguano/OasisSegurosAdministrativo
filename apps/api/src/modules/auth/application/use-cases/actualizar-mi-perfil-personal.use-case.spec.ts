@@ -28,6 +28,7 @@ describe('ActualizarMiPerfilPersonalUseCase', () => {
       buscarPorId: jest.fn().mockResolvedValue(actualizado),
       actualizarPasswordHash: jest.fn(),
       actualizarPerfil: jest.fn().mockResolvedValue(actualizado),
+      registrarUltimoIngreso: jest.fn(),
     };
     const caso = new ActualizarMiPerfilPersonalUseCase(usuarios);
 
@@ -54,6 +55,7 @@ describe('ActualizarMiPerfilPersonalUseCase', () => {
       buscarPorId: jest.fn().mockResolvedValue(actualizado),
       actualizarPasswordHash: jest.fn(),
       actualizarPerfil: jest.fn().mockResolvedValue(actualizado),
+      registrarUltimoIngreso: jest.fn(),
     };
     const caso = new ActualizarMiPerfilPersonalUseCase(usuarios);
 
@@ -72,6 +74,7 @@ describe('ActualizarMiPerfilPersonalUseCase', () => {
       buscarPorId: jest.fn().mockResolvedValue(null),
       actualizarPasswordHash: jest.fn(),
       actualizarPerfil: jest.fn(),
+      registrarUltimoIngreso: jest.fn(),
     };
     const caso = new ActualizarMiPerfilPersonalUseCase(usuarios);
 

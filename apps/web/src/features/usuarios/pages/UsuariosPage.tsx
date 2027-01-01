@@ -1,5 +1,14 @@
-import type { Usuario } from '@oasis/shared';
-import { KeyRound, MoreHorizontal, Pencil, Plus, UserCheck, UserX } from 'lucide-react';
+import type { DireccionOrden, OrdenarUsuariosPor, Usuario } from '@oasis/shared';
+import {
+  ArrowDown,
+  ArrowUp,
+  KeyRound,
+  MoreHorizontal,
+  Pencil,
+  Plus,
+  UserCheck,
+  UserX,
+} from 'lucide-react';
 import { useState } from 'react';
 import { toast } from 'sonner';
 
@@ -35,10 +44,18 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
+import { Label } from '@/components/ui/label';
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select';
 import { haceTiempo } from '@/features/admin/hace-tiempo';
 import { ApiError } from '@/lib/api-client';
 import { useAuthStore } from '@/lib/auth-store';
-import { formatearSoloFecha } from '@/lib/format';
+import { formatearFecha, formatearSoloFecha } from '@/lib/format';
 
 import { CuentasClientesTab } from '../components/CuentasClientesTab';
 import { DialogoContrasenaTemporal } from '../components/DialogoContrasenaTemporal';
@@ -77,6 +94,7 @@ const CONFIRMACIONES: Record<
 const COLUMNAS: ColumnaLista[] = [
   { clave: 'rol', encabezado: 'Rol', oculta: 'medio' },
   { clave: 'estado', encabezado: 'Estado' },
+  { clave: 'ultimoIngreso', encabezado: 'Último ingreso', oculta: 'medio' },
   { clave: 'alta', encabezado: 'Alta', oculta: 'escritorio' },
   { clave: 'acciones', encabezado: 'Acciones', alineacion: 'derecha' },
 ];
@@ -145,6 +163,8 @@ function AccionesUsuario({ usuario, esPropia, alEditar, alConfirmar }: AccionesP
 export function UsuariosPage({ incrustada = false }: { incrustada?: boolean }) {
   const [vista, setVista] = useState<'personal' | 'clientes'>('personal');
   const [pagina, setPagina] = useState(1);
+  const [ordenarPor, setOrdenarPor] = useState<OrdenarUsuariosPor>('createdAt');
+  const [direccion, setDireccion] = useState<DireccionOrden>('desc');
   const [formularioAbierto, setFormularioAbierto] = useState(false);
   const [usuarioEnEdicion, setUsuarioEnEdicion] = useState<Usuario | null>(null);
   const [contrasenaTemporal, setContrasenaTemporal] = useState<string | null>(null);
@@ -153,7 +173,7 @@ export function UsuariosPage({ incrustada = false }: { incrustada?: boolean }) {
     accion: AccionConfirmada;
   } | null>(null);
 
-  const consulta = useUsuarios(pagina);
+  const consulta = useUsuarios(pagina, { ordenarPor, direccion });
   const actor = useAuthStore((estado) => estado.usuario);
   const desactivar = useDesactivarUsuario();
   const reactivar = useReactivarUsuario();
@@ -219,10 +239,27 @@ export function UsuariosPage({ incrustada = false }: { incrustada?: boolean }) {
       apoyo: usuario.cargo ? `${usuario.email} · ${usuario.cargo}` : usuario.email,
     },
     // En el teléfono la fila conserva identidad, estado y acción; la antigüedad va en palabras.
-    resumen: <span>Alta {haceTiempo(usuario.createdAt)}</span>,
+    resumen: (
+      <span>
+        Último ingreso:{' '}
+        {usuario.ultimoIngresoEn ? (
+          <span className="cifra">{formatearFecha(usuario.ultimoIngresoEn)}</span>
+        ) : (
+          'Nunca'
+        )}
+      </span>
+    ),
     celdas: [
       <EtiquetaRol rol={usuario.rol} />,
       <EstadoInsignia dominio="cuenta" estado={usuario.activo ? 'ACTIVA' : 'DESACTIVADA'} />,
+      usuario.ultimoIngresoEn ? (
+        <span className="grid text-caption text-muted-foreground">
+          <span className="cifra text-foreground">{formatearFecha(usuario.ultimoIngresoEn)}</span>
+          <span>{haceTiempo(usuario.ultimoIngresoEn)}</span>
+        </span>
+      ) : (
+        <span className="text-caption text-muted-foreground">Nunca</span>
+      ),
       <span className="grid text-caption text-muted-foreground">
         <span className="cifra text-foreground">Alta {formatearSoloFecha(usuario.createdAt)}</span>
         <span>{haceTiempo(usuario.createdAt)}</span>
@@ -271,19 +308,69 @@ export function UsuariosPage({ incrustada = false }: { incrustada?: boolean }) {
       ) : (
         <>
           <Card className="min-w-0">
-            <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-3 p-5 pb-3">
-              <div className="grid gap-0.5">
-                <h2 className="text-title font-bold" aria-live="polite">
-                  {meta
-                    ? `${meta.total} ${meta.total === 1 ? 'cuenta' : 'cuentas'} del personal`
-                    : 'Cuentas del personal'}
-                </h2>
-                <p className="text-caption text-muted-foreground">
-                  El correo identifica la cuenta; desactivar cierra sus sesiones sin borrar su
-                  historial.
-                </p>
+            <div className="grid gap-4 p-5 pb-3">
+              <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-3">
+                <div className="grid gap-0.5">
+                  <h2 className="text-title font-bold" aria-live="polite">
+                    {meta
+                      ? `${meta.total} ${meta.total === 1 ? 'cuenta' : 'cuentas'} del personal`
+                      : 'Cuentas del personal'}
+                  </h2>
+                  <p className="text-caption text-muted-foreground">
+                    El correo identifica la cuenta; desactivar cierra sus sesiones sin borrar su
+                    historial.
+                  </p>
+                </div>
+                {incrustada ? botonNuevo : null}
               </div>
-              {incrustada ? botonNuevo : null}
+
+              <div className="flex flex-wrap items-end gap-3">
+                <div className="grid w-full gap-1.5 sm:w-52">
+                  <Label htmlFor="ordenar-usuarios-personal">Ordenar por</Label>
+                  <Select
+                    value={ordenarPor}
+                    onValueChange={(valor) => {
+                      setOrdenarPor(valor as OrdenarUsuariosPor);
+                      setPagina(1);
+                    }}
+                  >
+                    <SelectTrigger id="ordenar-usuarios-personal">
+                      <SelectValue placeholder="Ordenar por" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="createdAt">Fecha de alta</SelectItem>
+                      <SelectItem value="ultimoIngresoEn">Último ingreso</SelectItem>
+                      <SelectItem value="nombre">Nombre</SelectItem>
+                    </SelectContent>
+                  </Select>
+                </div>
+                <Button
+                  type="button"
+                  variant="secondary"
+                  aria-label={
+                    direccion === 'asc'
+                      ? 'Orden ascendente; cambiar a descendente'
+                      : 'Orden descendente; cambiar a ascendente'
+                  }
+                  data-testid="boton-direccion-personal"
+                  onClick={() => {
+                    setDireccion((actual) => (actual === 'asc' ? 'desc' : 'asc'));
+                    setPagina(1);
+                  }}
+                >
+                  {direccion === 'asc' ? (
+                    <>
+                      <ArrowUp aria-hidden="true" />
+                      Ascendente
+                    </>
+                  ) : (
+                    <>
+                      <ArrowDown aria-hidden="true" />
+                      Descendente
+                    </>
+                  )}
+                </Button>
+              </div>
             </div>
             <div className="px-3 pb-3 riel:px-5 riel:pb-4">
               {consulta.isLoading ? (

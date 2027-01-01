@@ -3,6 +3,8 @@ import {
   normalizarBusqueda,
   ROLES_PERSONAL,
   type CuentaClienteItem,
+  type DireccionOrden,
+  type OrdenarUsuariosPor,
   type Rol,
 } from '@oasis/shared';
 
@@ -34,6 +36,7 @@ interface FilaUsuario {
   activo: boolean;
   clienteId: string | null;
   debeCambiarContrasena: boolean;
+  ultimoIngresoEn?: Date | null;
   createdAt: Date;
   updatedAt: Date;
 }
@@ -44,6 +47,7 @@ interface FilaCuentaCliente {
   nombre: string;
   activo: boolean;
   debeCambiarContrasena: boolean;
+  ultimoIngresoEn?: Date | null;
   createdAt: Date;
   cliente: {
     id: string;
@@ -75,7 +79,7 @@ export class PrismaUsuariosRepository implements UsuariosRepositoryPort {
     const [filas, total] = await this.prisma.$transaction([
       this.prisma.usuario.findMany({
         where,
-        orderBy: { createdAt: 'desc' },
+        orderBy: this.ordenarPor(filtros.ordenarPor, filtros.direccion),
         skip: (filtros.pagina - 1) * filtros.porPagina,
         take: filtros.porPagina,
       }),
@@ -109,7 +113,7 @@ export class PrismaUsuariosRepository implements UsuariosRepositoryPort {
       this.prisma.usuario.findMany({
         where,
         include: { cliente: { select: SELECCION_CLIENTE } },
-        orderBy: { createdAt: 'desc' },
+        orderBy: this.ordenarPor(filtros.ordenarPor, filtros.direccion),
         skip: (filtros.pagina - 1) * filtros.porPagina,
         take: filtros.porPagina,
       }),
@@ -243,8 +247,8 @@ export class PrismaUsuariosRepository implements UsuariosRepositoryPort {
     id: string,
     datos: DatosActualizarUsuario & { activo?: boolean },
   ): Promise<'ok' | 'ultimo-admin'> {
-    // ponytail: dos ADMIN que se desactivan a la vez pueden ganar la carrera; techo aceptable con
-    // pocos administradores. Salida: SELECT … FOR UPDATE sobre los ADMIN activos.
+    // D7(a): bloqueamos los ADMIN activos con FOR UPDATE para serializar desactivaciones o
+    // degradaciones concurrentes y garantizar que siempre quede al menos un ADMIN activo.
     return this.prisma.$transaction(async (tx) => {
       const usuario = await tx.usuario.findUniqueOrThrow({ where: { id } });
       const saleDeAdminActivo =
@@ -252,8 +256,9 @@ export class PrismaUsuariosRepository implements UsuariosRepositoryPort {
         usuario.activo &&
         (datos.rol === 'OPERADOR' || datos.activo === false);
       if (saleDeAdminActivo) {
-        const activos = await tx.usuario.count({ where: { rol: 'ADMIN', activo: true } });
-        if (activos <= 1) {
+        const adminsActivos = await tx.$queryRaw<Array<{ id: string }>>`
+          SELECT "id" FROM "usuario" WHERE "rol" = 'ADMIN' AND "activo" = true FOR UPDATE`;
+        if (adminsActivos.length <= 1) {
           return 'ultimo-admin';
         }
       }
@@ -272,6 +277,19 @@ export class PrismaUsuariosRepository implements UsuariosRepositoryPort {
     });
   }
 
+  private ordenarPor(
+    ordenarPor?: OrdenarUsuariosPor,
+    direccion?: DireccionOrden,
+  ): Prisma.UsuarioOrderByWithRelationInput {
+    if (ordenarPor === 'ultimoIngresoEn') {
+      return { ultimoIngresoEn: { sort: direccion ?? 'desc', nulls: 'last' } };
+    }
+    if (ordenarPor === 'nombre') {
+      return { nombre: direccion ?? 'asc' };
+    }
+    return { createdAt: direccion ?? 'desc' };
+  }
+
   private mapear(fila: FilaUsuario): Usuario {
     return Usuario.reconstituir({
       id: fila.id,
@@ -282,6 +300,7 @@ export class PrismaUsuariosRepository implements UsuariosRepositoryPort {
       activo: fila.activo,
       clienteId: fila.clienteId,
       debeCambiarContrasena: fila.debeCambiarContrasena,
+      ultimoIngresoEn: fila.ultimoIngresoEn ? fila.ultimoIngresoEn.toISOString() : null,
       createdAt: fila.createdAt.toISOString(),
       updatedAt: fila.updatedAt.toISOString(),
     });
@@ -304,6 +323,7 @@ export class PrismaUsuariosRepository implements UsuariosRepositoryPort {
       clienteNombre: clienteNombre || fila.nombre,
       clienteIdentificacion: fila.cliente.identificacion,
       clienteActivo: fila.cliente.activo,
+      ultimoIngresoEn: fila.ultimoIngresoEn ? fila.ultimoIngresoEn.toISOString() : null,
       createdAt: fila.createdAt.toISOString(),
     };
   }

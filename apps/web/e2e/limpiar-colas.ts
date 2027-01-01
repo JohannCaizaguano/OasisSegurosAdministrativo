@@ -43,10 +43,17 @@ function credenciales(): Credenciales {
   if (ruta) {
     env = readFileSync(ruta, 'utf8');
   }
+  const tieneClaveEnEnv = /^REDIS_PASSWORD=/m.test(env);
+  const password =
+    process.env.REDIS_PASSWORD !== undefined
+      ? process.env.REDIS_PASSWORD || undefined
+      : tieneClaveEnEnv
+        ? valorDe(env, 'REDIS_PASSWORD')
+        : 'dev_redis_password';
   return {
     host: process.env.REDIS_HOST ?? valorDe(env, 'REDIS_HOST') ?? '127.0.0.1',
     port: Number(process.env.REDIS_PORT ?? valorDe(env, 'REDIS_PORT') ?? 6379),
-    password: process.env.REDIS_PASSWORD ?? valorDe(env, 'REDIS_PASSWORD') ?? 'dev_redis_password',
+    password,
     entorno: process.env.NODE_ENV ?? valorDe(env, 'NODE_ENV'),
   };
 }

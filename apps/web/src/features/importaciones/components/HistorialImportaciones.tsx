@@ -15,6 +15,7 @@ const PAGE_SIZE = 8;
 const ETIQUETAS_TIPO: Record<ImportacionResumen['tipo'], string> = {
   CLIENTES: 'Clientes',
   POLIZAS: 'Pólizas',
+  PAGOS_ASEGURADORA: 'Pagos de aseguradora',
 };
 
 /** HU-80: lo importado queda en un historial con el reporte de errores descargable. */

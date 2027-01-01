@@ -6,6 +6,7 @@ import {
   CircleX,
   Clock,
   Download,
+  FileSpreadsheet,
   FileText,
   MoreHorizontal,
   Pencil,
@@ -437,6 +438,12 @@ export function PagosPage() {
         >
           <Download aria-hidden="true" />
           {exportarCsv.isPending ? 'Exportando…' : 'Exportar CSV'}
+        </Button>
+        <Button asChild variant="secondary" data-testid="boton-cargar-notificacion">
+          <Link viewTransition to="/pagos/cargar-aseguradora">
+            <FileSpreadsheet aria-hidden="true" />
+            Cargar notificación
+          </Link>
         </Button>
         <Button data-testid="boton-nuevo-pago" onClick={() => setRegistrando(true)}>
           <Plus aria-hidden="true" />

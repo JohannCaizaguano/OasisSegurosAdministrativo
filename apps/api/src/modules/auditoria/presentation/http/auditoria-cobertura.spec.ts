@@ -7,6 +7,12 @@ import { rutasDeclaradas } from '../../../../../test/rutas-declaradas';
 const EXENTOS = new Set([
   'AuthController.refrescarSesion',
   'AuthController.cerrarSesion',
+  // HU-31 (D4): no revela existencia de cuenta ni muta datos de negocio directamente.
+  'AuthController.solicitarRecuperacion',
+  // HU-31 (D4): RestablecerContrasenaUseCase audita RESTABLECER/Usuario internamente con el usuario del token.
+  'AuthController.restablecerContrasena',
+  // HU-52: iniciarTotp solo genera un secreto pendiente hasta que el ADMIN confirma con código.
+  'AuthController.iniciarTotp',
   // D9 de S6: la vista previa solo valida el archivo y lo guarda en Redis; no toca la base.
   'ImportacionesController.previsualizar',
   // HU-71: `ValidarPagosLoteUseCase` escribe una fila individual VALIDAR/Pago por cada pago validado.
@@ -22,6 +28,10 @@ const METODOS_MUTACION = [
 
 const ESPERADAS: Record<string, { accion: string; entidad: string }> = {
   'AuthController.iniciarSesion': { accion: 'INICIAR_SESION', entidad: 'Usuario' },
+  'AuthController.verificarTotpLogin': { accion: 'INICIAR_SESION', entidad: 'Usuario' },
+  'AuthController.confirmarTotp': { accion: 'ACTIVAR_TOTP', entidad: 'Usuario' },
+  'AuthController.desactivarTotp': { accion: 'DESACTIVAR_TOTP', entidad: 'Usuario' },
+  'AuthController.regenerarCodigosTotp': { accion: 'REGENERAR_CODIGOS_TOTP', entidad: 'Usuario' },
   'AuthController.cambiarContrasena': { accion: 'MODIFICAR', entidad: 'Usuario' },
   'AuthController.actualizarMiPerfil': { accion: 'MODIFICAR', entidad: 'Usuario' },
   'AuthController.revocarOtrasSesiones': { accion: 'DESACTIVAR', entidad: 'Usuario' },
@@ -49,6 +59,7 @@ const ESPERADAS: Record<string, { accion: string; entidad: string }> = {
   'PolizasController.crear': { accion: 'CREAR', entidad: 'Poliza' },
   'PolizasController.actualizar': { accion: 'MODIFICAR', entidad: 'Poliza' },
   'PolizasController.cambiarEstado': { accion: 'CAMBIAR_ESTADO', entidad: 'Poliza' },
+  'PolizasController.renovar': { accion: 'RENOVAR', entidad: 'Poliza' },
   'RamosController.crear': { accion: 'CREAR', entidad: 'Poliza' },
   'RamosController.actualizar': { accion: 'MODIFICAR', entidad: 'Poliza' },
   'RamosController.desactivar': { accion: 'DESACTIVAR', entidad: 'Poliza' },
@@ -72,6 +83,7 @@ const ESPERADAS: Record<string, { accion: string; entidad: string }> = {
   'RecibosController.anular': { accion: 'ANULAR', entidad: 'Recibo' },
   'RecibosController.reenviar': { accion: 'MODIFICAR', entidad: 'Recibo' },
   'ImportacionesController.confirmarImportacion': { accion: 'IMPORTAR', entidad: 'Importacion' },
+  'ImportacionesController.validarPagos': { accion: 'VALIDAR_CARGA', entidad: 'Importacion' },
   'SolicitudesTitularController.crear': { accion: 'CREAR', entidad: 'SolicitudTitular' },
   'SolicitudesTitularController.resolver': { accion: 'RESOLVER', entidad: 'SolicitudTitular' },
   'MisSolicitudesController.crear': { accion: 'CREAR', entidad: 'SolicitudTitular' },

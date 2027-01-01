@@ -17,4 +17,12 @@ export interface UsuarioAuthRepositoryPort {
     debeCambiarContrasena?: boolean,
   ): Promise<void>;
   actualizarPerfil(id: string, datos: DatosPerfilPersonal): Promise<UsuarioCredenciales>;
+  registrarUltimoIngreso(id: string, fecha: Date): Promise<void>;
+  guardarSecretoTotpPendiente?(id: string, secreto: string): Promise<void>;
+  activarTotp?(id: string, codigosRecuperacionHashes: string[]): Promise<void>;
+  desactivarTotp?(id: string): Promise<void>;
+  actualizarCodigosRecuperacionTotp?(
+    id: string,
+    codigosRecuperacionHashes: string[],
+  ): Promise<void>;
 }

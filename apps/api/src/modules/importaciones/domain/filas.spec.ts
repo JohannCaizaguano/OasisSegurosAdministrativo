@@ -187,4 +187,48 @@ describe('mapearYValidar (HU-34, D9)', () => {
       });
     },
   );
+
+  it('parsea filas de PAGOS_ASEGURADORA con fechas Excel/dd-mm-aaaa y reporta errores por fila (HU-50)', () => {
+    const resultado = mapearYValidar(
+      hoja(
+        ['identificacionCliente', 'ramo', 'fechaCobro', 'monto', 'referencia'],
+        [
+          ['1710034065', 'VIDA', '15/06/2026', '100.50', 'DEB-001'],
+          ['1710034065', 'SALUD', '46053', '1.250,00', 'DEB-002'],
+          ['1710034065', 'VIDA', '15/06/2026', '50.00', ''],
+        ],
+      ),
+      'PAGOS_ASEGURADORA',
+    );
+
+    expect(resultado.tipo).toBe('PAGOS_ASEGURADORA');
+    expect(resultado.total).toBe(3);
+    if (resultado.tipo !== 'PAGOS_ASEGURADORA') throw new Error('tipo inesperado');
+    expect(resultado.faltantes).toEqual([]);
+    expect(resultado.filas).toEqual([
+      {
+        fila: 2,
+        datos: {
+          identificacionCliente: '1710034065',
+          ramo: 'VIDA',
+          fechaCobro: '2026-06-15',
+          monto: '100.50',
+          referencia: 'DEB-001',
+        },
+      },
+      {
+        fila: 3,
+        datos: {
+          identificacionCliente: '1710034065',
+          ramo: 'SALUD',
+          fechaCobro: '2026-01-31',
+          monto: '1250.00',
+          referencia: 'DEB-002',
+        },
+      },
+    ]);
+    expect(resultado.errores).toEqual([
+      expect.objectContaining({ fila: 4, columna: 'referencia' }),
+    ]);
+  });
 });

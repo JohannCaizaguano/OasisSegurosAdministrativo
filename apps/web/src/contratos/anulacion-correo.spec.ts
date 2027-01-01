@@ -95,15 +95,19 @@ describe('reciboDetalleSchema con la anulación (D17)', () => {
   });
 });
 
-describe('PLANTILLAS_CORREO y sus datos (D15, D16, HU-60)', () => {
-  it('incluye las seis plantillas vigentes, en orden', () => {
+describe('PLANTILLAS_CORREO y sus datos (D15, D16, HU-60, HU-31, HU-52)', () => {
+  it('incluye las diez plantillas vigentes, en orden', () => {
     expect(PLANTILLAS_CORREO).toEqual([
       'cuenta-creada',
       'contrasena-restablecida',
+      'recuperar-contrasena',
       'pago-validado',
       'pago-rechazado',
       'recordatorio-cuota',
       'aviso-personal',
+      'aviso-cambio-contrasena',
+      'aviso-cambio-rol',
+      'aviso-cambio-totp',
     ]);
   });
 
@@ -146,10 +150,14 @@ describe('PLANTILLAS_CORREO y sus datos (D15, D16, HU-60)', () => {
     expectTypeOf<PlantillaCorreo>().toEqualTypeOf<
       | 'cuenta-creada'
       | 'contrasena-restablecida'
+      | 'recuperar-contrasena'
       | 'pago-validado'
       | 'pago-rechazado'
       | 'recordatorio-cuota'
       | 'aviso-personal'
+      | 'aviso-cambio-contrasena'
+      | 'aviso-cambio-rol'
+      | 'aviso-cambio-totp'
     >();
   });
 });

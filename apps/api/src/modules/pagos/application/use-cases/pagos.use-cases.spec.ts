@@ -59,7 +59,7 @@ function rechazar(deps: ReturnType<typeof crearDobles>) {
 describe('CrearPagoUseCase (RN-01)', () => {
   it('404 si la póliza no existe (D14)', async () => {
     const deps = crearDobles(null);
-    const caso = new CrearPagoUseCase(deps.pagos);
+    const caso = new CrearPagoUseCase(deps.pagos, deps.clock);
 
     await expect(caso.ejecutar(DATOS_PAGO)).rejects.toMatchObject({ codigo: 'NO_ENCONTRADO' });
     expect(deps.pagos.buscarMetodoPago).not.toHaveBeenCalled();
@@ -68,7 +68,7 @@ describe('CrearPagoUseCase (RN-01)', () => {
 
   it('422 POLIZA_NO_VIGENTE si la póliza está VENCIDA (D14)', async () => {
     const deps = crearDobles('VENCIDA');
-    const caso = new CrearPagoUseCase(deps.pagos);
+    const caso = new CrearPagoUseCase(deps.pagos, deps.clock);
 
     await expect(caso.ejecutar(DATOS_PAGO)).rejects.toMatchObject({
       codigo: 'REGLA_NEGOCIO',
@@ -109,7 +109,7 @@ describe('CrearPagoUseCase (RN-01)', () => {
 
   it('crea el pago con el método resuelto si la póliza está VIGENTE', async () => {
     const deps = crearDobles();
-    const caso = new CrearPagoUseCase(deps.pagos);
+    const caso = new CrearPagoUseCase(deps.pagos, deps.clock);
 
     await caso.ejecutar(DATOS_PAGO);
 
@@ -127,7 +127,7 @@ describe('CrearPagoUseCase (RN-01)', () => {
 describe('CrearPagoUseCase (RN-02, D7)', () => {
   it('422 MONTO_SUPERA_SALDO con el saldo si el monto lo supera', async () => {
     const deps = crearDobles('VIGENTE', '518.40');
-    const caso = new CrearPagoUseCase(deps.pagos);
+    const caso = new CrearPagoUseCase(deps.pagos, deps.clock);
 
     await expect(caso.ejecutar({ ...DATOS_PAGO, monto: '518.41' })).rejects.toMatchObject({
       codigo: 'REGLA_NEGOCIO',
@@ -138,7 +138,7 @@ describe('CrearPagoUseCase (RN-02, D7)', () => {
 
   it('acepta un monto exactamente igual al saldo', async () => {
     const deps = crearDobles('VIGENTE', '518.40');
-    const caso = new CrearPagoUseCase(deps.pagos);
+    const caso = new CrearPagoUseCase(deps.pagos, deps.clock);
 
     await caso.ejecutar({ ...DATOS_PAGO, monto: '518.4' });
 
@@ -147,7 +147,7 @@ describe('CrearPagoUseCase (RN-02, D7)', () => {
 
   it('exige RN-01 antes que RN-02', async () => {
     const deps = crearDobles('VENCIDA');
-    const caso = new CrearPagoUseCase(deps.pagos);
+    const caso = new CrearPagoUseCase(deps.pagos, deps.clock);
 
     await expect(caso.ejecutar(DATOS_PAGO)).rejects.toMatchObject({
       detalles: { motivo: 'POLIZA_NO_VIGENTE' },
