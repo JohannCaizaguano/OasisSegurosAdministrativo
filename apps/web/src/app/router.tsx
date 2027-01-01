@@ -57,6 +57,21 @@ export const rutas: RouteObject[] = [
     element: <SoloInvitados />,
     children: [{ path: '/login', element: <LoginPage /> }],
   },
+  // HU-31: rutas públicas de recuperación y restablecimiento de contraseña por correo.
+  {
+    path: '/recuperar',
+    lazy: () =>
+      import('@/features/auth/pages/RecuperarContrasenaPage').then((m) => ({
+        Component: m.RecuperarContrasenaPage,
+      })),
+  },
+  {
+    path: '/restablecer',
+    lazy: () =>
+      import('@/features/auth/pages/RestablecerPage').then((m) => ({
+        Component: m.RestablecerPage,
+      })),
+  },
   {
     element: <RutaProtegida />,
     children: [
@@ -115,6 +130,14 @@ export const rutas: RouteObject[] = [
                 lazy: () =>
                   import('@/features/pagos/pages/PagosPage').then((m) => ({
                     Component: m.PagosPage,
+                  })),
+              },
+              {
+                // HU-50: carga masiva de pagos notificados por la aseguradora.
+                path: '/pagos/cargar-aseguradora',
+                lazy: () =>
+                  import('@/features/pagos/pages/CargaAseguradoraPage').then((m) => ({
+                    Component: m.CargaAseguradoraPage,
                   })),
               },
               {

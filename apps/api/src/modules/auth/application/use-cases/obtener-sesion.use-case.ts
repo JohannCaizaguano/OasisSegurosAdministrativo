@@ -19,6 +19,7 @@ export class ObtenerSesionUseCase {
       nombre: usuario.nombre,
       cargo: usuario.cargo,
       clienteId: usuario.clienteId,
+      totpActivo: usuario.totpActivo,
       debeCambiarContrasena: usuario.debeCambiarContrasena,
       politicaPendiente: usuario.politicaPendiente,
       politicaAceptadaEn: usuario.politicaAceptadaEn,

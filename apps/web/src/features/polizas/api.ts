@@ -10,6 +10,7 @@ import type {
   OrdenPoliza,
   Poliza,
   Ramo,
+  RenovarPolizaInput,
   ReprogramarCuotasInput,
   RespuestaPaginada,
 } from '@oasis/shared';
@@ -43,6 +44,8 @@ export const polizasApi = {
     api.patch<Poliza>(`/polizas/${id}`, datos),
   cambiarEstado: (id: string, datos: CambiarEstadoPolizaInput) =>
     api.post<Poliza>(`/polizas/${id}/estado`, datos),
+  renovar: (id: string, datos: RenovarPolizaInput) =>
+    api.post<Poliza>(`/polizas/${id}/renovar`, datos),
   aseguradoras: () => api.get<RespuestaPaginada<Aseguradora>>('/aseguradoras?page=1&pageSize=100'),
   cuotas: (id: string) => api.get<Cuota[]>(`/polizas/${id}/cuotas`),
   definirCuotas: (id: string, datos: DefinirPlanCuotasInput) =>

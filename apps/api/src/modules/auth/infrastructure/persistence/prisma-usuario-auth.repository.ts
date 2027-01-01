@@ -19,6 +19,9 @@ interface FilaUsuario {
   debeCambiarContrasena: boolean;
   politicaVersion: string | null;
   politicaAceptadaEn: Date | null;
+  totpActivo?: boolean;
+  totpSecreto?: string | null;
+  totpCodigosRecuperacion?: string[];
 }
 
 @Injectable()
@@ -57,6 +60,44 @@ export class PrismaUsuarioAuthRepository implements UsuarioAuthRepositoryPort {
     return this.mapear(fila);
   }
 
+  async registrarUltimoIngreso(id: string, fecha: Date): Promise<void> {
+    await this.prisma.usuario.update({
+      where: { id },
+      data: { ultimoIngresoEn: fecha },
+    });
+  }
+
+  async guardarSecretoTotpPendiente(id: string, secreto: string): Promise<void> {
+    await this.prisma.usuario.update({
+      where: { id },
+      data: { totpSecreto: secreto, totpActivo: false },
+    });
+  }
+
+  async activarTotp(id: string, codigosRecuperacionHashes: string[]): Promise<void> {
+    await this.prisma.usuario.update({
+      where: { id },
+      data: { totpActivo: true, totpCodigosRecuperacion: codigosRecuperacionHashes },
+    });
+  }
+
+  async desactivarTotp(id: string): Promise<void> {
+    await this.prisma.usuario.update({
+      where: { id },
+      data: { totpActivo: false, totpSecreto: null, totpCodigosRecuperacion: [] },
+    });
+  }
+
+  async actualizarCodigosRecuperacionTotp(
+    id: string,
+    codigosRecuperacionHashes: string[],
+  ): Promise<void> {
+    await this.prisma.usuario.update({
+      where: { id },
+      data: { totpCodigosRecuperacion: codigosRecuperacionHashes },
+    });
+  }
+
   private mapear(fila: FilaUsuario): UsuarioCredenciales {
     return UsuarioCredenciales.reconstituir({
       id: fila.id,
@@ -70,6 +111,9 @@ export class PrismaUsuarioAuthRepository implements UsuarioAuthRepositoryPort {
       debeCambiarContrasena: fila.debeCambiarContrasena,
       politicaVersion: fila.politicaVersion,
       politicaAceptadaEn: fila.politicaAceptadaEn?.toISOString() ?? null,
+      totpActivo: fila.totpActivo ?? false,
+      totpSecreto: fila.totpSecreto ?? null,
+      totpCodigosRecuperacion: fila.totpCodigosRecuperacion ?? [],
     });
   }
 }

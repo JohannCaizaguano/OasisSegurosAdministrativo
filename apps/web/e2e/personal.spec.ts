@@ -54,7 +54,7 @@ test('el personal gestiona usuarios y clientes entre dos contextos', async ({ br
 
   // La cuenta del personal nace con el cambio de contraseña obligatorio (D2).
   await expect(paginaOperador).toHaveURL(/\/cambiar-contrasena$/);
-  const passwordOperador = 'Operador.Pw21';
+  const passwordOperador = 'K9#mP2$vL8!qR4@xW7';
   await paginaOperador.getByLabel('Contraseña actual', { exact: true }).fill(contrasenaTemporal);
   await paginaOperador.getByLabel('Nueva contraseña', { exact: true }).fill(passwordOperador);
   await paginaOperador

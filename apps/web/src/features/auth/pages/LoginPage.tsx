@@ -1,9 +1,11 @@
-import { loginSchema, type LoginInput } from '@oasis/shared';
+import { loginSchema, type LoginInput, type LoginResponse } from '@oasis/shared';
 import { zodResolver } from '@hookform/resolvers/zod';
 import {
+  ArrowLeft,
   ArrowRight,
   Check,
   CircleAlert,
+  CircleCheck,
   Headset,
   Info,
   LoaderCircle,
@@ -11,102 +13,25 @@ import {
   Mail,
   ShieldCheck,
 } from 'lucide-react';
-import { useEffect, useState, type CSSProperties } from 'react';
+import { useState, type CSSProperties } from 'react';
 import { useForm } from 'react-hook-form';
+import { Link, useLocation } from 'react-router-dom';
 import { toast } from 'sonner';
+import { z } from 'zod';
 
-import isologo from '@/assets/isologo-oasis.webp';
-import fotoOasis from '@/assets/oasis.webp';
 import { CampoContrasena } from '@/components/CampoContrasena';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { ApiError } from '@/lib/api-client';
 import { useAuthStore } from '@/lib/auth-store';
-import { cn } from '@/lib/utils';
 
-import { useLogin } from '../hooks';
-
-/** Bienvenida sobre la fotografía del oasis (DESIGN.md, signature) y formulario de 480 px. */
-function Bienvenida() {
-  // La foto se acerca de 1,06 a 1 una sola vez; con movimiento reducido el cambio es inmediato.
-  const [fotoLista, setFotoLista] = useState(false);
-  useEffect(() => {
-    const cuadro = requestAnimationFrame(() => setFotoLista(true));
-    return () => cancelAnimationFrame(cuadro);
-  }, []);
-
-  return (
-    <section
-      aria-label="Oasis Seguros"
-      className="relative flex min-h-[340px] flex-[1_1_480px] flex-col items-center justify-center overflow-hidden bg-sidebar px-4 pt-8 pb-16 text-center sm:min-h-[480px] sm:px-6 min-[920px]:min-h-[560px] min-[920px]:justify-start min-[920px]:pt-[clamp(48px,10vh,120px)] min-[920px]:pb-16"
-    >
-      <img
-        src={fotoOasis}
-        alt=""
-        width={960}
-        height={960}
-        draggable={false}
-        className={cn(
-          'absolute inset-0 size-full object-cover transition-transform duration-[1200ms] ease-out-fuerte',
-          fotoLista ? 'scale-100' : 'scale-[1.06]',
-        )}
-      />
-      <div aria-hidden="true" className="absolute inset-0 bg-[image:var(--velo-foto)]" />
-      <div className="relative isolate flex max-w-[680px] flex-col items-center">
-        <div
-          aria-hidden="true"
-          className="absolute -inset-x-[12%] top-[34%] -bottom-[36%] -z-10 bg-[image:var(--velo-texto)]"
-        />
-        <img
-          src={isologo}
-          alt="Oasis Seguros"
-          width={236}
-          height={236}
-          draggable={false}
-          className="aspect-square w-[104px] animate-pop [filter:var(--sombra-isologo)] sm:w-[clamp(150px,17vw,236px)]"
-        />
-        <p className="mt-4 animate-rise font-heading [animation-delay:450ms] text-display font-bold text-balance text-sidebar-foreground [text-shadow:var(--sombra-texto-foto)] sm:mt-[clamp(28px,5vh,56px)]">
-          Bienvenido a Oasis Seguros
-        </p>
-        <p className="mt-3 animate-rise-tarde text-title [animation-delay:600ms] text-sidebar-foreground [text-shadow:var(--sombra-texto-foto)]">
-          Sus pólizas, cuotas y recibos en un solo lugar.
-        </p>
-        <span
-          aria-hidden="true"
-          className="mt-5 h-[3px] w-20 animate-crecer-x rounded-full bg-[image:var(--gold-gradient)] [animation-delay:800ms]"
-        />
-      </div>
-    </section>
-  );
-}
+import { esDesafioTotp } from '../api';
+import { LayoutAuth } from '../components/LayoutAuth';
+import { useLogin, useVerificarTotpLogin } from '../hooks';
+import { sacudirFormulario } from '../sacudir';
 
 const PAUSA_EXITO_MS = 450;
-
-function prefiereMenosMovimiento(): boolean {
-  return (
-    typeof window.matchMedia !== 'function' ||
-    window.matchMedia('(prefers-reduced-motion: reduce)').matches
-  );
-}
-
-/** Un temblor corto y único del formulario ante un error; solo `transform`, nunca con movimiento reducido. */
-function sacudir(elemento: Element | null) {
-  if (!elemento || typeof elemento.animate !== 'function' || prefiereMenosMovimiento()) {
-    return;
-  }
-  elemento.animate(
-    [
-      { transform: 'translateX(0)' },
-      { transform: 'translateX(-6px)' },
-      { transform: 'translateX(5px)' },
-      { transform: 'translateX(-3px)' },
-      { transform: 'translateX(2px)' },
-      { transform: 'translateX(0)' },
-    ],
-    { duration: 360, easing: 'cubic-bezier(0.23, 1, 0.32, 1)' },
-  );
-}
 
 const CONFIANZA = [
   { icono: ShieldCheck, texto: 'Recibos verificables' },
@@ -114,48 +39,206 @@ const CONFIANZA = [
   { icono: Headset, texto: 'Soporte de Oasis Seguros' },
 ];
 
+const formularioTotpSchema = z.object({
+  codigo: z.string().trim().min(6, 'Ingrese el código de verificación').max(32),
+});
+
+type FormularioTotpInput = z.infer<typeof formularioTotpSchema>;
+
 export function LoginPage() {
+  const ubicacion = useLocation();
+  const avisoRecuperacion = (ubicacion.state as { avisoRecuperacion?: string } | null)
+    ?.avisoRecuperacion;
   const motivoCierre = useAuthStore((estado) => estado.motivoCierre);
   const establecerSesion = useAuthStore((estado) => estado.establecerSesion);
   const login = useLogin();
+  const verificarTotp = useVerificarTotpLogin();
   const [errorApi, setErrorApi] = useState<string | null>(null);
   const [exito, setExito] = useState(false);
+  const [desafioTotp, setDesafioTotp] = useState<string | null>(null);
 
   const formulario = useForm<LoginInput>({
     resolver: zodResolver(loginSchema),
     defaultValues: { email: '', password: '' },
   });
 
+  const formularioTotp = useForm<FormularioTotpInput>({
+    resolver: zodResolver(formularioTotpSchema),
+    defaultValues: { codigo: '' },
+  });
+
+  function completarIngreso(sesion: LoginResponse) {
+    setExito(true);
+    // El check se ve un instante antes de que la ruta cambie al panel.
+    window.setTimeout(() => {
+      establecerSesion(sesion);
+      toast.success('Bienvenido a Oasis Seguros');
+    }, PAUSA_EXITO_MS);
+  }
+
   const enviar = formulario.handleSubmit(
     (datos, evento) => {
       const formularioHtml = evento?.target instanceof Element ? evento.target : null;
       setErrorApi(null);
       login.mutate(datos, {
-        onSuccess: (sesion) => {
-          setExito(true);
-          // El check se ve un instante antes de que la ruta cambie al panel.
-          window.setTimeout(() => {
-            establecerSesion(sesion);
-            toast.success('Bienvenido a Oasis Seguros');
-          }, PAUSA_EXITO_MS);
+        onSuccess: (respuesta) => {
+          if (esDesafioTotp(respuesta)) {
+            setDesafioTotp(respuesta.desafioTotp);
+            formularioTotp.reset({ codigo: '' });
+            return;
+          }
+          completarIngreso(respuesta);
         },
         onError: (error) => {
           setErrorApi(error instanceof ApiError ? error.message : 'No fue posible iniciar sesión');
-          sacudir(formularioHtml);
+          sacudirFormulario(formularioHtml);
         },
       });
     },
-    (_errores, evento) => sacudir(evento?.target instanceof Element ? evento.target : null),
+    (_errores, evento) =>
+      sacudirFormulario(evento?.target instanceof Element ? evento.target : null),
+  );
+
+  const enviarTotp = formularioTotp.handleSubmit(
+    (datos, evento) => {
+      if (!desafioTotp) {
+        return;
+      }
+      const formularioHtml = evento?.target instanceof Element ? evento.target : null;
+      setErrorApi(null);
+      verificarTotp.mutate(
+        { desafioTotp, codigo: datos.codigo },
+        {
+          onSuccess: (sesion) => {
+            completarIngreso(sesion);
+          },
+          onError: (error) => {
+            setErrorApi(
+              error instanceof ApiError ? error.message : 'No fue posible verificar el código',
+            );
+            sacudirFormulario(formularioHtml);
+          },
+        },
+      );
+    },
+    (_errores, evento) =>
+      sacudirFormulario(evento?.target instanceof Element ? evento.target : null),
   );
 
   const errores = formulario.formState.errors;
-  const ocupado = login.isPending || exito;
+  const erroresTotp = formularioTotp.formState.errors;
+  const ocupado = login.isPending || verificarTotp.isPending || exito;
 
   return (
-    <div className="flex min-h-dvh flex-wrap bg-background">
-      <Bienvenida />
-      {/* Apilado (bajo 920 px), el formulario sube sobre la foto como una hoja y queda a la vista. */}
-      <main className="relative z-10 -mt-6 grid flex-[1_1_440px] place-items-center rounded-t-xl bg-background px-4 pt-9 pb-11 min-[920px]:mt-0 min-[920px]:rounded-none min-[920px]:pt-11 min-[920px]:pb-20">
+    <LayoutAuth>
+      {desafioTotp ? (
+        <form
+          className="flex w-full max-w-[480px] flex-col gap-5"
+          onSubmit={enviarTotp}
+          noValidate
+          data-testid="formulario-totp-login"
+        >
+          <div
+            style={{ '--i': 1 } as CSSProperties}
+            className="flex animate-fila flex-col gap-2 escalonado"
+          >
+            <h1 className="text-display font-bold">Verificación en dos pasos</h1>
+            <p className="text-base text-muted-foreground">
+              Ingrese el código de 6 dígitos de su aplicación de autenticación o uno de sus códigos
+              de recuperación.
+            </p>
+          </div>
+
+          {errorApi && (
+            <p
+              role="alert"
+              data-testid="error-totp-login"
+              className="flex animate-aviso items-start gap-2.5 rounded-md bg-estado-error-fondo px-3.5 py-3 font-medium text-estado-error"
+            >
+              <CircleAlert className="mt-0.5 size-5 shrink-0" aria-hidden="true" />
+              {errorApi}
+            </p>
+          )}
+
+          <div
+            style={{ '--i': 2 } as CSSProperties}
+            className="flex animate-fila flex-col gap-1.5 escalonado"
+          >
+            <Label htmlFor="codigo-totp-login">Código de verificación</Label>
+            <Input
+              id="codigo-totp-login"
+              type="text"
+              autoComplete="one-time-code"
+              autoCapitalize="characters"
+              placeholder="000000 o XXXX-XXXX"
+              className="cifra h-[60px] text-center font-heading text-[26px] tracking-[0.25em] placeholder:font-sans placeholder:text-base placeholder:tracking-normal"
+              aria-invalid={erroresTotp.codigo ? true : undefined}
+              aria-describedby={
+                erroresTotp.codigo
+                  ? 'codigo-totp-login-ayuda codigo-totp-login-error'
+                  : 'codigo-totp-login-ayuda'
+              }
+              {...formularioTotp.register('codigo')}
+            />
+            <p id="codigo-totp-login-ayuda" className="text-caption text-muted-foreground">
+              Puede usar un código de 6 dígitos o un código de recuperación en formato XXXX-XXXX.
+            </p>
+            {erroresTotp.codigo && (
+              <p
+                id="codigo-totp-login-error"
+                role="alert"
+                className="animate-aviso text-caption font-medium text-destructive"
+              >
+                {erroresTotp.codigo.message}
+              </p>
+            )}
+          </div>
+
+          <div style={{ '--i': 3 } as CSSProperties} className="grid animate-fila gap-3 escalonado">
+            <Button
+              type="submit"
+              size="login"
+              disabled={ocupado}
+              aria-live="polite"
+              data-testid="boton-verificar-totp"
+              className="group/boton disabled:opacity-100"
+            >
+              {exito ? (
+                <>
+                  <Check aria-hidden="true" className="animate-menu" />
+                  Listo
+                </>
+              ) : verificarTotp.isPending ? (
+                <>
+                  <LoaderCircle aria-hidden="true" className="animate-spin" />
+                  Verificando…
+                </>
+              ) : (
+                <>
+                  Verificar código
+                  <ArrowRight
+                    aria-hidden="true"
+                    className="transition-transform duration-150 group-hover/boton:translate-x-0.5"
+                  />
+                </>
+              )}
+            </Button>
+            <Button
+              type="button"
+              variant="quiet"
+              disabled={ocupado}
+              onClick={() => {
+                setDesafioTotp(null);
+                setErrorApi(null);
+                formularioTotp.reset({ codigo: '' });
+              }}
+            >
+              <ArrowLeft aria-hidden="true" />
+              Volver al inicio de sesión
+            </Button>
+          </div>
+        </form>
+      ) : (
         <form
           className="flex w-full max-w-[480px] flex-col gap-5"
           onSubmit={enviar}
@@ -171,6 +254,17 @@ export function LoginPage() {
               Personal de Oasis Seguros y clientes asegurados.
             </p>
           </div>
+
+          {avisoRecuperacion && (
+            <p
+              role="status"
+              data-testid="aviso-recuperacion"
+              className="flex animate-aviso items-start gap-2.5 rounded-md bg-estado-exito-fondo px-3.5 py-3 font-medium text-estado-exito"
+            >
+              <CircleCheck className="mt-0.5 size-5 shrink-0" aria-hidden="true" />
+              {avisoRecuperacion}
+            </p>
+          )}
 
           {motivoCierre && (
             <p
@@ -232,7 +326,16 @@ export function LoginPage() {
             style={{ '--i': 3 } as CSSProperties}
             className="flex animate-fila flex-col gap-1.5 escalonado"
           >
-            <Label htmlFor="password">Contraseña</Label>
+            <div className="flex items-center justify-between gap-2">
+              <Label htmlFor="password">Contraseña</Label>
+              <Link
+                viewTransition
+                to="/recuperar"
+                className="text-caption font-semibold text-link underline underline-offset-3 hover:decoration-2"
+              >
+                ¿Olvidó su contraseña?
+              </Link>
+            </div>
             <div className="group relative">
               <LockKeyhole
                 aria-hidden="true"
@@ -314,11 +417,7 @@ export function LoginPage() {
             ))}
           </ul>
         </form>
-        <footer className="mt-7 grid w-full max-w-[480px] gap-1 border-t border-border pt-4 text-caption text-muted-foreground">
-          <p>© 2026 Oasis Seguros · Quito, Ecuador</p>
-          <p>Sus datos se usan solo para la gestión de pólizas, cuotas y recibos.</p>
-        </footer>
-      </main>
-    </div>
+      )}
+    </LayoutAuth>
   );
 }

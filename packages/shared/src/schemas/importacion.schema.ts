@@ -6,6 +6,7 @@ import { normalizarMontoImportado } from '../validacion/montos';
 import { crearClienteSchema } from './cliente.schema';
 import { montoPositivoSchema, paginacionQuerySchema } from './common.schema';
 import { MAX_CUOTAS_PLAN } from './cuota.schema';
+import { validarPagosLoteRespuestaSchema } from './pago.schema';
 import { crearPolizaSchema, validarFechas } from './poliza.schema';
 
 export const tipoImportacionSchema = z.enum(TIPOS_IMPORTACION);
@@ -111,10 +112,40 @@ export const filaPolizaImportacionSchema = z
   .superRefine(validarFechas);
 export type FilaPolizaImportacion = z.infer<typeof filaPolizaImportacionSchema>;
 
-/** Una fila válida de la vista previa: el API envía las de clientes o las de pólizas según el tipo. */
+/** HU-50 (RN-23): pólizas candidatas cuando la fila de pago coincide con más de una póliza. */
+export const polizaCandidataImportacionSchema = z.object({
+  id: z.uuid(),
+  numero: z.string(),
+  fechaInicio: z.string(),
+  fechaFin: z.string(),
+  primaTotal: z.string(),
+});
+export type PolizaCandidataImportacion = z.infer<typeof polizaCandidataImportacionSchema>;
+
+/** HU-50: fila de pagos notificados por la aseguradora. */
+export const filaPagoAseguradoraSchema = z.object({
+  identificacionCliente: z
+    .string()
+    .trim()
+    .min(1, 'La identificación del cliente es obligatoria')
+    .max(20, 'Identificación demasiado larga'),
+  ramo: ramoImportadoSchema,
+  fechaCobro: fechaImportada,
+  monto: montoImportado,
+  referencia: z
+    .string()
+    .trim()
+    .min(1, 'La referencia es obligatoria')
+    .max(100, 'La referencia no puede superar los 100 caracteres'),
+  candidatas: z.array(polizaCandidataImportacionSchema).optional(),
+});
+export type FilaPagoAseguradora = z.infer<typeof filaPagoAseguradoraSchema>;
+
+/** Una fila válida de la vista previa: el API envía clientes, pólizas o pagos de aseguradora. */
 export const filaImportacionSchema = z.union([
   filaClienteImportacionSchema,
   filaPolizaImportacionSchema,
+  filaPagoAseguradoraSchema,
 ]);
 export type FilaImportacion = z.infer<typeof filaImportacionSchema>;
 
@@ -127,14 +158,42 @@ export const errorImportacionSchema = z.object({
 });
 export type ErrorImportacion = z.infer<typeof errorImportacionSchema>;
 
-/** D9: respuesta de `POST /importaciones/vista-previa`; el id se confirma dentro de 30 minutos. */
+/** D9 y HU-50: respuesta de `POST /importaciones/vista-previa`; el id se confirma dentro de 30 minutos. */
 export const vistaPreviaImportacionSchema = z.object({
   id: z.uuid(),
   total: z.number().int().nonnegative(),
   validas: z.array(filaImportacionSchema),
   errores: z.array(errorImportacionSchema),
+  aseguradoraId: z.uuid().optional(),
+  resoluciones: z.record(z.string(), z.uuid()).optional(),
 });
 export type VistaPreviaImportacion = z.infer<typeof vistaPreviaImportacionSchema>;
+
+/** HU-50: parámetros opcionales al solicitar la vista previa de importación. */
+export const vistaPreviaImportacionQuerySchema = z.object({
+  tipo: tipoImportacionSchema,
+  aseguradoraId: z.uuid().optional(),
+});
+export type VistaPreviaImportacionQuery = z.infer<typeof vistaPreviaImportacionQuerySchema>;
+
+/** HU-50: cuerpo de confirmación de importación, con aseguradora y resoluciones RN-23 opcionales. */
+export const confirmarImportacionSchema = z.object({
+  aseguradoraId: z.uuid().optional(),
+  resoluciones: z.record(z.string(), z.uuid()).optional(),
+});
+export type ConfirmarImportacionInput = z.infer<typeof confirmarImportacionSchema>;
+
+/** HU-50: confirmación explícita para validar en bloque los pagos de una carga importada. */
+export const validarCargaSchema = z.object({
+  confirmado: z.literal(true, {
+    error: 'Debe confirmar la validación de la carga para continuar',
+  }),
+});
+export type ValidarCargaInput = z.infer<typeof validarCargaSchema>;
+
+/** HU-50: alineado con `validarPagosLoteRespuestaSchema` de `pago.schema.ts`. */
+export const resultadoValidacionCargaSchema = validarPagosLoteRespuestaSchema;
+export type ResultadoValidacionCarga = z.infer<typeof resultadoValidacionCargaSchema>;
 
 /** D10: la importación confirmada, con sus conteos y el resumen libre que guarda la tabla. */
 export const resumenImportacionSchema = z.object({

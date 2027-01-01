@@ -60,10 +60,24 @@ export const usuarioSchema = z.object({
   rol: rolSchema,
   cargo: cargoSchema,
   activo: z.boolean(),
+  ultimoIngresoEn: z.string().nullable().optional(),
   createdAt: z.iso.datetime(),
   updatedAt: z.iso.datetime(),
 });
 export type Usuario = z.infer<typeof usuarioSchema>;
+
+export const ORDENAR_USUARIOS_POR = ['nombre', 'ultimoIngresoEn', 'createdAt'] as const;
+export type OrdenarUsuariosPor = (typeof ORDENAR_USUARIOS_POR)[number];
+
+export const DIRECCIONES_ORDEN = ['asc', 'desc'] as const;
+export type DireccionOrden = (typeof DIRECCIONES_ORDEN)[number];
+
+/** HU-62: filtros de ordenamiento para el listado de usuarios del personal. */
+export const listarUsuariosQuerySchema = z.object({
+  ordenarPor: z.enum(ORDENAR_USUARIOS_POR).optional(),
+  direccion: z.enum(DIRECCIONES_ORDEN).optional(),
+});
+export type ListarUsuariosQuery = z.infer<typeof listarUsuariosQuerySchema>;
 
 export const usuarioCreadoSchema = z.object({
   usuario: usuarioSchema,
@@ -103,10 +117,12 @@ const booleanoQuerySchema = z.preprocess((valor) => {
   return valor;
 }, z.boolean().optional());
 
-/** HU-60: listado paginado de cuentas de clientes (solo ADMIN). */
+/** HU-60 / HU-62: listado paginado de cuentas de clientes (solo ADMIN). */
 export const listarCuentasClienteQuerySchema = paginacionQuerySchema.extend({
   q: z.preprocess(vacioComoAusente, z.string().trim().min(1).max(120).optional()),
   activo: booleanoQuerySchema,
+  ordenarPor: z.enum(ORDENAR_USUARIOS_POR).optional(),
+  direccion: z.enum(DIRECCIONES_ORDEN).optional(),
 });
 export type ListarCuentasClienteQuery = z.infer<typeof listarCuentasClienteQuerySchema>;
 
@@ -120,6 +136,7 @@ export const cuentaClienteItemSchema = z.object({
   clienteNombre: z.string().min(1),
   clienteIdentificacion: z.string().min(1),
   clienteActivo: z.boolean(),
+  ultimoIngresoEn: z.string().nullable().optional(),
   createdAt: z.iso.datetime(),
 });
 export type CuentaClienteItem = z.infer<typeof cuentaClienteItemSchema>;

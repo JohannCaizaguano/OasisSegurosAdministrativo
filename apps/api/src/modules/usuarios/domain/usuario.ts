@@ -12,6 +12,8 @@ export interface PropsUsuario {
   clienteId: string | null;
   /** D2 de S6: la cuenta nace con una contraseña temporal por cambiar. */
   debeCambiarContrasena?: boolean;
+  /** HU-62: fecha/hora del último inicio de sesión exitoso, o null si nunca ingresó. */
+  ultimoIngresoEn?: string | null;
   createdAt: string;
   updatedAt: string;
 }
@@ -51,6 +53,10 @@ export class Usuario extends Entity<PropsUsuario> {
 
   get debeCambiarContrasena(): boolean {
     return this.props.debeCambiarContrasena ?? false;
+  }
+
+  get ultimoIngresoEn(): string | null {
+    return this.props.ultimoIngresoEn ?? null;
   }
 
   get createdAt(): string {

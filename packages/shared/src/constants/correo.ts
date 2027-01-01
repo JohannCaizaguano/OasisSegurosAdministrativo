@@ -2,10 +2,14 @@
 export const PLANTILLAS_CORREO = [
   'cuenta-creada',
   'contrasena-restablecida',
+  'recuperar-contrasena',
   'pago-validado',
   'pago-rechazado',
   'recordatorio-cuota',
   'aviso-personal',
+  'aviso-cambio-contrasena',
+  'aviso-cambio-rol',
+  'aviso-cambio-totp',
 ] as const;
 export type PlantillaCorreo = (typeof PLANTILLAS_CORREO)[number];
 
@@ -22,6 +26,11 @@ export interface DatosPlantillas {
     email: string;
     contrasenaTemporal: string;
     enlaceInicioSesion: string;
+  };
+  'recuperar-contrasena': {
+    nombre: string;
+    enlaceRecuperacion: string;
+    expiraEnMinutos: number;
   };
   'pago-validado': {
     nombre: string;
@@ -51,6 +60,22 @@ export interface DatosPlantillas {
     titulo: string;
     mensaje: string;
     enlace?: string;
+  };
+  'aviso-cambio-contrasena': {
+    nombre: string;
+    fechaHora: string;
+    origen?: string;
+  };
+  'aviso-cambio-rol': {
+    nombre: string;
+    rolAnterior: string;
+    rolNuevo: string;
+    fechaHora: string;
+  };
+  'aviso-cambio-totp': {
+    nombre: string;
+    accion: 'ACTIVADO' | 'DESACTIVADO' | 'CODIGOS_REGENERADOS';
+    fechaHora: string;
   };
 }
 

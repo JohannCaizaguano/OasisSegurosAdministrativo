@@ -92,10 +92,11 @@ enum EstadoRecibo {
   @@map("estado_recibo")
 }
 
-/// HU-34 (D10): solo CLIENTES y POLIZAS; HU-50 sumará PAGOS_ASEGURADORA.
+/// HU-34 (D10): CLIENTES y POLIZAS; HU-50 suma PAGOS_ASEGURADORA.
 enum TipoImportacion {
   CLIENTES
   POLIZAS
+  PAGOS_ASEGURADORA
 
   @@map("tipo_importacion")
 }
@@ -130,25 +131,32 @@ model Usuario {
   // Contraseña temporal pendiente de cambio (D2 de S6): la emite HU-04 y HU-05.
   debeCambiarContrasena Boolean              @default(false) @map("debe_cambiar_contrasena")
   // Aceptación de la política de tratamiento de datos (HU-33).
-  politicaAceptadaEn    DateTime?            @map("politica_aceptada_en") @db.Timestamptz(3)
-  politicaVersion       String?              @map("politica_version")
-  cliente               Cliente?             @relation(fields: [clienteId], references: [id], onDelete: Restrict, map: "fk_usuario_cliente")
-  pagosRegistrados      Pago[]               @relation("PagoRegistradoPor")
-  pagosValidados        Pago[]               @relation("PagoValidadoPor")
-  pagosRechazados       Pago[]               @relation("PagoRechazadoPor")
-  tokensRecuperacion    TokenRecuperacion[]
-  bitacora              BitacoraAuditoria[]
-  aceptacionesPolitica  AceptacionPolitica[]
-  solicitudesResueltas  SolicitudTitular[]   @relation("SolicitudResueltaPor")
-  importaciones         Importacion[]
-  recibosAnulados       Recibo[]             @relation("ReciboAnuladoPor")
-  documentosPoliza      DocumentoPoliza[]    @relation("DocumentoPolizaCreadoPor")
-  notasCliente          NotaCliente[]        @relation("NotaClienteCreadoPor")
-  gestionesCobranza     GestionCobranza[]    @relation("GestionCobranzaCreadoPor")
-  createdAt             DateTime             @default(now()) @map("created_at") @db.Timestamptz(3)
-  updatedAt             DateTime             @updatedAt @map("updated_at") @db.Timestamptz(3)
+  politicaAceptadaEn       DateTime?            @map("politica_aceptada_en") @db.Timestamptz(3)
+  politicaVersion          String?              @map("politica_version")
+  // HU-62: último inicio de sesión exitoso.
+  ultimoIngresoEn          DateTime?            @map("ultimo_ingreso_en") @db.Timestamptz(3)
+  // HU-52: segundo factor TOTP y códigos de recuperación.
+  totpSecreto              String?              @map("totp_secreto")
+  totpActivo               Boolean              @default(false) @map("totp_activo")
+  totpCodigosRecuperacion  String[]             @default([]) @map("totp_codigos_recuperacion")
+  cliente                  Cliente?             @relation(fields: [clienteId], references: [id], onDelete: Restrict, map: "fk_usuario_cliente")
+  pagosRegistrados         Pago[]               @relation("PagoRegistradoPor")
+  pagosValidados           Pago[]               @relation("PagoValidadoPor")
+  pagosRechazados          Pago[]               @relation("PagoRechazadoPor")
+  tokensRecuperacion       TokenRecuperacion[]
+  bitacora                 BitacoraAuditoria[]
+  aceptacionesPolitica     AceptacionPolitica[]
+  solicitudesResueltas     SolicitudTitular[]   @relation("SolicitudResueltaPor")
+  importaciones            Importacion[]
+  recibosAnulados          Recibo[]             @relation("ReciboAnuladoPor")
+  documentosPoliza         DocumentoPoliza[]    @relation("DocumentoPolizaCreadoPor")
+  notasCliente             NotaCliente[]        @relation("NotaClienteCreadoPor")
+  gestionesCobranza        GestionCobranza[]    @relation("GestionCobranzaCreadoPor")
+  createdAt                DateTime             @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt                DateTime             @updatedAt @map("updated_at") @db.Timestamptz(3)
 
   @@index([rol], map: "idx_usuario_rol")
+  @@index([ultimoIngresoEn], map: "idx_usuario_ultimo_ingreso_en")
   @@map("usuario")
 }
 
@@ -176,6 +184,7 @@ model TokenRecuperacion {
   usuario   Usuario   @relation(fields: [usuarioId], references: [id], onDelete: Restrict, map: "fk_token_recuperacion_usuario")
 
   @@index([usuarioId], map: "idx_token_recuperacion_usuario_id")
+  @@index([usuarioId, usadoEn], map: "idx_token_recuperacion_usuario_usado")
   @@map("token_recuperacion")
 }
 
@@ -249,13 +258,14 @@ model NotaCliente {
 }
 
 model Aseguradora {
-  id        String   @id(map: "pk_aseguradora") @default(uuid()) @db.Uuid
-  nombre    String
-  ruc       String   @unique(map: "uq_aseguradora_ruc")
-  activo    Boolean  @default(true)
-  polizas   Poliza[]
-  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
-  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+  id            String        @id(map: "pk_aseguradora") @default(uuid()) @db.Uuid
+  nombre        String
+  ruc           String        @unique(map: "uq_aseguradora_ruc")
+  activo        Boolean       @default(true)
+  polizas       Poliza[]
+  importaciones Importacion[]
+  createdAt     DateTime      @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt     DateTime      @updatedAt @map("updated_at") @db.Timestamptz(3)
 
   @@map("aseguradora")
 }
@@ -301,19 +311,23 @@ model Poliza {
   fechaFin      DateTime     @map("fecha_fin") @db.Date
   estado        EstadoPoliza @default(VIGENTE)
   // HU-51 (D17): textos libres de hasta 2 000 caracteres, validados en `@oasis/shared`.
-  cobertura     String?
-  condiciones   String?
-  bienAsegurado String?           @map("bien_asegurado")
-  beneficiarios String?
-  deducible     String?
-  cliente       Cliente           @relation(fields: [clienteId], references: [id], onDelete: Restrict, map: "fk_poliza_cliente")
-  aseguradora   Aseguradora       @relation(fields: [aseguradoraId], references: [id], onDelete: Restrict, map: "fk_poliza_aseguradora")
-  ramo          Ramo              @relation(fields: [ramoId], references: [id], onDelete: Restrict, map: "fk_poliza_ramo")
-  cuotas        Cuota[]
-  pagos         Pago[]
-  documentos    DocumentoPoliza[]
-  createdAt     DateTime          @default(now()) @map("created_at") @db.Timestamptz(3)
-  updatedAt     DateTime          @updatedAt @map("updated_at") @db.Timestamptz(3)
+  cobertura        String?
+  condiciones      String?
+  bienAsegurado    String?           @map("bien_asegurado")
+  beneficiarios    String?
+  deducible        String?
+  // HU-68: auto-relación 1:1 para trazabilidad de renovaciones.
+  polizaAnteriorId String?           @unique(map: "uq_poliza_anterior") @map("poliza_anterior_id") @db.Uuid
+  polizaAnterior   Poliza?           @relation("PolizaRenovacion", fields: [polizaAnteriorId], references: [id], onDelete: Restrict, map: "fk_poliza_anterior")
+  renovacion       Poliza?           @relation("PolizaRenovacion")
+  cliente          Cliente           @relation(fields: [clienteId], references: [id], onDelete: Restrict, map: "fk_poliza_cliente")
+  aseguradora      Aseguradora       @relation(fields: [aseguradoraId], references: [id], onDelete: Restrict, map: "fk_poliza_aseguradora")
+  ramo             Ramo              @relation(fields: [ramoId], references: [id], onDelete: Restrict, map: "fk_poliza_ramo")
+  cuotas           Cuota[]
+  pagos            Pago[]
+  documentos       DocumentoPoliza[]
+  createdAt        DateTime          @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt        DateTime          @updatedAt @map("updated_at") @db.Timestamptz(3)
 
   @@index([clienteId], map: "idx_poliza_cliente_id")
   @@index([aseguradoraId], map: "idx_poliza_aseguradora_id")
@@ -422,8 +436,11 @@ model Pago {
   // Nota de auditoría del operador al validar (ampliación del proyecto; es
   // interna: nunca entra al payload canónico del recibo ni a la blockchain).
   nota            String?
+  // HU-50: referencia opcional a la importación masiva de pagos de aseguradora.
+  importacionId   String?          @map("importacion_id") @db.Uuid
   poliza          Poliza           @relation(fields: [polizaId], references: [id], onDelete: Restrict, map: "fk_pago_poliza")
   metodoPago      MetodoPago       @relation(fields: [metodoPagoId], references: [id], onDelete: Restrict, map: "fk_pago_metodo_pago")
+  importacion     Importacion?     @relation(fields: [importacionId], references: [id], onDelete: Restrict, map: "fk_pago_importacion")
   registradoPor   Usuario?         @relation("PagoRegistradoPor", fields: [registradoPorId], references: [id], onDelete: Restrict, map: "fk_pago_registrado_por")
   validadoPor     Usuario?         @relation("PagoValidadoPor", fields: [validadoPorId], references: [id], onDelete: Restrict, map: "fk_pago_validado_por")
   rechazadoPor    Usuario?         @relation("PagoRechazadoPor", fields: [rechazadoPorId], references: [id], onDelete: Restrict, map: "fk_pago_rechazado_por")
@@ -439,6 +456,7 @@ model Pago {
   @@index([polizaId], map: "idx_pago_poliza_id")
   @@index([polizaId, estado], map: "idx_pago_poliza_estado")
   @@index([metodoPagoId], map: "idx_pago_metodo_pago_id")
+  @@index([importacionId], map: "idx_pago_importacion_id")
   @@index([estado], map: "idx_pago_estado")
   @@index([registradoPorId], map: "idx_pago_registrado_por_id")
   @@index([validadoPorId], map: "idx_pago_validado_por_id")
@@ -526,10 +544,14 @@ model Importacion {
   conError      Int             @default(0) @map("con_error")
   resumen       Json?
   usuarioId     String          @map("usuario_id") @db.Uuid
+  aseguradoraId String?         @map("aseguradora_id") @db.Uuid
   creadoEn      DateTime        @default(now()) @map("creado_en") @db.Timestamptz(3)
   usuario       Usuario         @relation(fields: [usuarioId], references: [id], onDelete: Restrict, map: "fk_importacion_usuario")
+  aseguradora   Aseguradora?    @relation(fields: [aseguradoraId], references: [id], onDelete: Restrict, map: "fk_importacion_aseguradora")
+  pagos         Pago[]
 
   @@index([usuarioId, creadoEn], map: "idx_importacion_usuario_creado_en")
+  @@index([aseguradoraId], map: "idx_importacion_aseguradora_id")
   @@map("importacion")
 }
 

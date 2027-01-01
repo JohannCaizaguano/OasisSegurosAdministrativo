@@ -145,5 +145,6 @@ import { MisPagosController, PagosController } from './presentation/http/pagos.c
       useFactory: (repo: PrismaPagosRepository) => new CambiarEstadoMetodoPagoUseCase(repo),
     },
   ],
+  exports: [ValidarPagoUseCase],
 })
 export class PagosModule {}

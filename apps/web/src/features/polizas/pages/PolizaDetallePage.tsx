@@ -1,8 +1,17 @@
 import type { Cuota, Poliza } from '@oasis/shared';
 import { fechaEnGuayaquil, sumarMontos } from '@oasis/shared';
-import { Check, ChevronDown, CalendarRange, HandCoins, ListOrdered, Pencil } from 'lucide-react';
+import {
+  Check,
+  ChevronDown,
+  CalendarRange,
+  HandCoins,
+  Link2,
+  ListOrdered,
+  Pencil,
+  RefreshCw,
+} from 'lucide-react';
 import { useState, type CSSProperties, type ReactNode } from 'react';
-import { Link, useParams } from 'react-router-dom';
+import { Link, useNavigate, useParams } from 'react-router-dom';
 
 import { AvisoError, EsqueletoTabla } from '@/components/DataState';
 import { EstadoInsignia } from '@/components/EstadoInsignia';
@@ -31,6 +40,7 @@ import { cn } from '@/lib/utils';
 import { DocumentosPolizaCard } from '../components/DocumentosPolizaCard';
 import { FormularioPoliza } from '../components/FormularioPoliza';
 import { PlanCuotasDialog } from '../components/PlanCuotasDialog';
+import { RenovarPolizaDialog } from '../components/RenovarPolizaDialog';
 import { useCuotas, usePoliza } from '../hooks';
 import { resumirPoliza } from '../resumen-poliza';
 
@@ -84,9 +94,35 @@ function ResumenPoliza({ poliza, cuotas }: { poliza: Poliza; cuotas: Cuota[] | u
       <div aria-hidden="true" className="absolute inset-0 -z-10 bg-[image:var(--night-glow)]" />
 
       <div className="flex flex-wrap items-start justify-between gap-3">
-        <p className="font-heading text-title font-bold">
-          Póliza <span className="cifra">{poliza.numero}</span>
-        </p>
+        <div className="grid gap-1">
+          <p className="font-heading text-title font-bold">
+            Póliza <span className="cifra">{poliza.numero}</span>
+          </p>
+          {poliza.polizaAnterior || poliza.renovacion ? (
+            <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-caption">
+              {poliza.polizaAnterior ? (
+                <Link
+                  viewTransition
+                  to={`/polizas/${poliza.polizaAnterior.id}`}
+                  className="inline-flex items-center gap-1.5 font-semibold text-sidebar-primary underline underline-offset-3"
+                >
+                  <Link2 aria-hidden="true" className="size-3.5" />
+                  Renovación de <span className="cifra">{poliza.polizaAnterior.numero}</span>
+                </Link>
+              ) : null}
+              {poliza.renovacion ? (
+                <Link
+                  viewTransition
+                  to={`/polizas/${poliza.renovacion.id}`}
+                  className="inline-flex items-center gap-1.5 font-semibold text-sidebar-primary underline underline-offset-3"
+                >
+                  <Link2 aria-hidden="true" className="size-3.5" />
+                  Renovada por <span className="cifra">{poliza.renovacion.numero}</span>
+                </Link>
+              ) : null}
+            </div>
+          ) : null}
+        </div>
         <div className="flex flex-wrap items-center gap-2">
           <EstadoInsignia dominio="poliza" estado={poliza.estado} />
           {poliza.enMora ? <EstadoInsignia dominio="poliza" estado="EN_MORA" /> : null}
@@ -415,11 +451,13 @@ function Datos({ poliza }: { poliza: Poliza }) {
 /** `/polizas/:id` (D17 y ADR-034): resumen de noche, cuotas, pagos, cobertura y condiciones. */
 export function PolizaDetallePage() {
   const { id } = useParams<{ id: string }>();
+  const navegar = useNavigate();
   const consulta = usePoliza(id);
   const poliza = consulta.data;
   const cuotas = useCuotas(poliza?.id);
   const [verCuotas, setVerCuotas] = useState(false);
   const [editando, setEditando] = useState(false);
+  const [renovando, setRenovando] = useState(false);
 
   if (consulta.isLoading) {
     return (
@@ -442,6 +480,8 @@ export function PolizaDetallePage() {
 
   const { icono: IconoRamo } = iconoDeRamo(poliza.ramoCodigo);
   const esVigente = poliza.estado === 'VIGENTE';
+  const puedeRenovar =
+    (poliza.estado === 'VIGENTE' || poliza.estado === 'VENCIDA') && !poliza.renovacion;
 
   return (
     <div className="grid gap-5">
@@ -481,6 +521,17 @@ export function PolizaDetallePage() {
           <Button type="button" variant="secondary" onClick={() => setEditando(true)}>
             <Pencil aria-hidden="true" />
             Editar
+          </Button>
+        ) : null}
+        {puedeRenovar ? (
+          <Button
+            type="button"
+            variant={esVigente ? 'secondary' : 'primary'}
+            onClick={() => setRenovando(true)}
+            data-testid="boton-renovar-poliza"
+          >
+            <RefreshCw aria-hidden="true" />
+            Renovar póliza
           </Button>
         ) : null}
       </Encabezado>
@@ -527,6 +578,17 @@ export function PolizaDetallePage() {
           <FormularioPoliza poliza={poliza} alGuardar={() => setEditando(false)} />
         </DialogContent>
       </Dialog>
+      {renovando ? (
+        <RenovarPolizaDialog
+          poliza={poliza}
+          abierto
+          alCambiarAbierto={(abierto) => !abierto && setRenovando(false)}
+          alRenovar={(nueva) => {
+            setRenovando(false);
+            navegar(`/polizas/${nueva.id}`, { viewTransition: true });
+          }}
+        />
+      ) : null}
     </div>
   );
 }

@@ -2,6 +2,7 @@ import { z } from 'zod';
 import {
   errorImportacionSchema,
   filaClienteImportacionSchema,
+  filaPagoAseguradoraSchema,
   filaPolizaImportacionSchema,
 } from '@oasis/shared';
 
@@ -35,6 +36,12 @@ export const vistaPreviaGuardadaSchema = z.discriminatedUnion('tipo', [
     tipo: z.literal('POLIZAS'),
     ...datosComunes,
     validas: z.array(filaValidada(filaPolizaImportacionSchema)),
+  }),
+  z.object({
+    tipo: z.literal('PAGOS_ASEGURADORA'),
+    ...datosComunes,
+    aseguradoraId: z.uuid(),
+    validas: z.array(filaValidada(filaPagoAseguradoraSchema)),
   }),
 ]);
 

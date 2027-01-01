@@ -20,6 +20,10 @@ vi.mock('@/features/auth/api', () => ({
     sesiones: vi.fn(),
     cerrarSesionActiva: vi.fn(),
     cerrarOtrasSesiones: vi.fn(),
+    iniciarTotp: vi.fn(),
+    confirmarTotp: vi.fn(),
+    desactivarTotp: vi.fn(),
+    regenerarCodigosTotp: vi.fn(),
   },
 }));
 
@@ -29,17 +33,18 @@ vi.mock('sonner', () => ({
 
 const cambiarContrasena = vi.mocked(authApi.cambiarContrasena);
 
-function montar(cargo?: string | null) {
+function montar(cargo?: string | null, rol: 'OPERADOR' | 'ADMIN' = 'OPERADOR') {
   useAuthStore.setState({
     accessToken: 'token',
     autenticado: true,
     usuario: {
       id: '11111111-1111-1111-1111-111111111111',
-      email: 'operador@oasis.com',
-      rol: 'OPERADOR',
-      nombre: 'Ana Operadora',
+      email: rol === 'ADMIN' ? 'admin@oasis.com' : 'operador@oasis.com',
+      rol,
+      nombre: rol === 'ADMIN' ? 'Admin Oasis' : 'Ana Operadora',
       cargo: cargo ?? null,
       clienteId: null,
+      totpActivo: false,
     },
   });
   const cliente = new QueryClient({
@@ -171,7 +176,7 @@ describe('MiCuentaPage · cambio de contraseña', () => {
     fireEvent.submit(screen.getByTestId('formulario-contrasena'));
 
     expect(
-      await screen.findByText('La nueva contraseña debe cumplir los tres requisitos'),
+      await screen.findByText('La contraseña debe tener al menos 12 caracteres'),
     ).toBeInTheDocument();
     expect(cambiarContrasena).not.toHaveBeenCalled();
   });
@@ -280,5 +285,15 @@ describe('MiCuentaPage · cargo, edición de perfil y sesiones (HU-55, HU-63, HU
   it('integra la tarjeta de sesiones activas', async () => {
     montar();
     expect(await screen.findByRole('heading', { name: 'Sesiones activas' })).toBeInTheDocument();
+  });
+
+  it('muestra la sección Segundo factor (TOTP) solo para cuentas ADMIN (HU-52)', () => {
+    montar(null, 'OPERADOR');
+    expect(screen.queryByTestId('tarjeta-segundo-factor')).not.toBeInTheDocument();
+    cleanup();
+
+    montar(null, 'ADMIN');
+    expect(screen.getByTestId('tarjeta-segundo-factor')).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Segundo factor (TOTP)' })).toBeInTheDocument();
   });
 });

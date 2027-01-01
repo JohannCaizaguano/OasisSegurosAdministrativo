@@ -230,6 +230,70 @@ jobs:
       - run: pnpm --filter @oasis/web run test
       - run: pnpm --filter @oasis/web run build
 
+  playwright:
+    name: Playwright (Chromium, Firefox, WebKit)
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_USER: oasis
+          POSTGRES_PASSWORD: oasis
+          POSTGRES_DB: oasis
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd "pg_isready -U oasis" --health-interval 5s --health-timeout 5s
+          --health-retries 10
+      redis:
+        image: redis:7-alpine
+        ports: ['6379:6379']
+        options: >-
+          --health-cmd "redis-cli ping" --health-interval 5s --health-timeout 5s
+          --health-retries 10
+      mailpit:
+        image: axllent/mailpit:v1.34.1
+        ports: ['1025:1025', '8025:8025']
+        options: >-
+          --health-cmd "/mailpit readyz" --health-interval 5s --health-timeout 5s
+          --health-retries 10
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@fc06bc1257f339d1d5d8b3a19a8cae5388b55320 # v4.4.0
+      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5.0.0
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: Compilar paquetes compartidos, contratos y API
+        run: |
+          pnpm --filter @oasis/shared build
+          pnpm --filter @oasis/contracts build
+          pnpm --filter @oasis/api build
+      - name: Migrar y sembrar la base de datos
+        working-directory: apps/api
+        run: |
+          cp ../../.env.example .env
+          sed -i 's/^REDIS_PASSWORD=.*/REDIS_PASSWORD=/' .env
+          pnpm exec prisma migrate deploy
+          pnpm run seed
+      - name: Nodo Hardhat y contrato local
+        run: |
+          pnpm --filter @oasis/contracts exec hardhat node --hostname 127.0.0.1 > /tmp/hardhat.log 2>&1 &
+          for i in $(seq 1 30); do
+            curl -sf -X POST http://127.0.0.1:8545 -H 'Content-Type: application/json' \
+              -d '{"jsonrpc":"2.0","method":"eth_chainId","params":[],"id":1}' > /dev/null && break
+            sleep 1
+          done
+          pnpm dev:chain
+      - name: Instalar navegadores de Playwright
+        run: pnpm --filter @oasis/web exec playwright install --with-deps chromium firefox webkit
+      - name: Pruebas e2e de Playwright (HT-09)
+        run: pnpm --filter @oasis/web test:e2e
+
   docker:
     name: Imágenes Docker (sin publicar)
     runs-on: ubuntu-latest

@@ -2,6 +2,10 @@ import type { CrearUsuarioInput } from '@oasis/shared';
 
 import { ConflictoError } from '../../../../shared-kernel/domain-error';
 import type { HasherPort } from '../../../auth/application/ports/hasher.port';
+import {
+  ValidadorContrasenaFuerte,
+  esRolPersonal,
+} from '../../../auth/domain/validador-contrasena-fuerte';
 import type { Usuario } from '../../domain/usuario';
 import type { GeneradorContrasenaPort } from '../ports/generador-contrasena.port';
 import type { UsuariosRepositoryPort } from '../ports/usuarios.repository.port';
@@ -16,6 +20,7 @@ export class CrearUsuarioUseCase {
     private readonly usuarios: UsuariosRepositoryPort,
     private readonly generador: GeneradorContrasenaPort,
     private readonly hasher: HasherPort,
+    private readonly validadorContrasena: ValidadorContrasenaFuerte = new ValidadorContrasenaFuerte(),
   ) {}
 
   async ejecutar(datos: CrearUsuarioInput): Promise<UsuarioCreado> {
@@ -27,6 +32,9 @@ export class CrearUsuarioUseCase {
       });
     }
     const contrasenaTemporal = this.generador.generar();
+    if (esRolPersonal(datos.rol)) {
+      this.validadorContrasena.validar(contrasenaTemporal, [email, datos.nombre], 'contrasena');
+    }
     const passwordHash = await this.hasher.hashear(contrasenaTemporal);
     const cargo = datos.cargo?.trim() ? datos.cargo.trim() : null;
     const usuario = await this.usuarios.crear({

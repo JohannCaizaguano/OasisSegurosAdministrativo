@@ -2,10 +2,21 @@ import {
   corregirCorreoSchema,
   type CorregirCorreoInput,
   type CuentaClienteItem,
+  type DireccionOrden,
   type EstadoCuenta,
+  type OrdenarUsuariosPor,
 } from '@oasis/shared';
 import { zodResolver } from '@hookform/resolvers/zod';
-import { KeyRound, Mail, MoreHorizontal, Search, UserCheck, UserX } from 'lucide-react';
+import {
+  ArrowDown,
+  ArrowUp,
+  KeyRound,
+  Mail,
+  MoreHorizontal,
+  Search,
+  UserCheck,
+  UserX,
+} from 'lucide-react';
 import { useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { Link } from 'react-router-dom';
@@ -53,7 +64,7 @@ import {
 } from '@/components/ui/select';
 import { haceTiempo } from '@/features/admin/hace-tiempo';
 import { ApiError } from '@/lib/api-client';
-import { formatearSoloFecha } from '@/lib/format';
+import { formatearFecha, formatearSoloFecha } from '@/lib/format';
 
 import {
   useCorregirCorreoCliente,
@@ -94,6 +105,7 @@ const CONFIRMACIONES: Record<
 const COLUMNAS: ColumnaLista[] = [
   { clave: 'cliente', encabezado: 'Cliente', oculta: 'medio' },
   { clave: 'estado', encabezado: 'Estado' },
+  { clave: 'ultimoIngreso', encabezado: 'Último ingreso', oculta: 'medio' },
   { clave: 'alta', encabezado: 'Alta', oculta: 'escritorio' },
   { clave: 'acciones', encabezado: 'Acciones', alineacion: 'derecha' },
 ];
@@ -205,13 +217,14 @@ function DialogoCorregirCorreoCliente({
 }
 
 /**
- * HU-60: gestión de cuentas CLIENTE del portal (solo ADMIN).
- * No muestra «Último ingreso» (pertenece a HU-62 en S8).
+ * HU-60 / HU-62: gestión de cuentas CLIENTE del portal (solo ADMIN), con último ingreso y ordenamiento.
  */
 export function CuentasClientesTab() {
   const [pagina, setPagina] = useState(1);
   const [busqueda, setBusqueda] = useState('');
   const [estadoFiltro, setEstadoFiltro] = useState<FiltroEstado>('TODAS');
+  const [ordenarPor, setOrdenarPor] = useState<OrdenarUsuariosPor>('createdAt');
+  const [direccion, setDireccion] = useState<DireccionOrden>('desc');
   const [cuentaCorreoEnEdicion, setCuentaCorreoEnEdicion] = useState<CuentaClienteItem | null>(
     null,
   );
@@ -233,6 +246,8 @@ export function CuentasClientesTab() {
     pageSize: 8,
     q: qLimpia,
     activo: activoParam,
+    ordenarPor,
+    direccion,
   });
   const restablecer = useRestablecerContrasenaCliente();
   const desactivar = useDesactivarCuentaCliente();
@@ -286,7 +301,8 @@ export function CuentasClientesTab() {
     },
     resumen: (
       <span className="cifra">
-        {cuenta.clienteIdentificacion} · Alta {haceTiempo(cuenta.createdAt)}
+        {cuenta.clienteIdentificacion} · Último ingreso:{' '}
+        {cuenta.ultimoIngresoEn ? formatearFecha(cuenta.ultimoIngresoEn) : 'Nunca'}
       </span>
     ),
     celdas: [
@@ -303,6 +319,14 @@ export function CuentasClientesTab() {
         </span>
       </div>,
       <EstadoInsignia dominio="cuenta" estado={estadoDe(cuenta)} />,
+      cuenta.ultimoIngresoEn ? (
+        <span className="grid text-caption text-muted-foreground">
+          <span className="cifra text-foreground">{formatearFecha(cuenta.ultimoIngresoEn)}</span>
+          <span>{haceTiempo(cuenta.ultimoIngresoEn)}</span>
+        </span>
+      ) : (
+        <span className="text-caption text-muted-foreground">Nunca</span>
+      ),
       <span className="grid text-caption text-muted-foreground">
         <span className="cifra text-foreground">Alta {formatearSoloFecha(cuenta.createdAt)}</span>
         <span>{haceTiempo(cuenta.createdAt)}</span>
@@ -405,6 +429,53 @@ export function CuentasClientesTab() {
                 </SelectContent>
               </Select>
             </div>
+
+            <div className="grid w-full gap-1.5 sm:w-52">
+              <Label htmlFor="ordenar-cuentas-clientes">Ordenar por</Label>
+              <Select
+                value={ordenarPor}
+                onValueChange={(valor) => {
+                  setOrdenarPor(valor as OrdenarUsuariosPor);
+                  setPagina(1);
+                }}
+              >
+                <SelectTrigger id="ordenar-cuentas-clientes">
+                  <SelectValue placeholder="Ordenar por" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="createdAt">Fecha de alta</SelectItem>
+                  <SelectItem value="ultimoIngresoEn">Último ingreso</SelectItem>
+                  <SelectItem value="nombre">Nombre</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+
+            <Button
+              type="button"
+              variant="secondary"
+              aria-label={
+                direccion === 'asc'
+                  ? 'Orden ascendente; cambiar a descendente'
+                  : 'Orden descendente; cambiar a ascendente'
+              }
+              data-testid="boton-direccion-clientes"
+              onClick={() => {
+                setDireccion((actual) => (actual === 'asc' ? 'desc' : 'asc'));
+                setPagina(1);
+              }}
+            >
+              {direccion === 'asc' ? (
+                <>
+                  <ArrowUp aria-hidden="true" />
+                  Ascendente
+                </>
+              ) : (
+                <>
+                  <ArrowDown aria-hidden="true" />
+                  Descendente
+                </>
+              )}
+            </Button>
           </div>
         </div>
 

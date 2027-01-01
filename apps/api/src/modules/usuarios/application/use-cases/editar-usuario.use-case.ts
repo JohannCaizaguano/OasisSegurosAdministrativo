@@ -1,21 +1,28 @@
 import type { ActualizarUsuarioInput } from '@oasis/shared';
 
+import type { ClockPort } from '../../../../shared-kernel/clock.port';
 import {
   ConflictoError,
   NoEncontradoError,
   ReglaNegocioError,
 } from '../../../../shared-kernel/domain-error';
 import type { AlmacenSesionesPort } from '../../../auth/application/ports/almacen-sesiones.port';
+import { formatearFechaHoraCorreo } from '../../../auth/domain/hash-sha256';
+import type { ColaNotificacionesPort } from '../../../notificaciones/application/ports/cola-notificaciones.port';
 import type { Usuario } from '../../domain/usuario';
 import type {
   DatosActualizarUsuario,
   UsuariosRepositoryPort,
 } from '../ports/usuarios.repository.port';
 
+const RELOJ_SISTEMA: ClockPort = { ahora: () => new Date() };
+
 export class EditarUsuarioUseCase {
   constructor(
     private readonly usuarios: UsuariosRepositoryPort,
     private readonly sesiones: AlmacenSesionesPort,
+    private readonly cola?: ColaNotificacionesPort,
+    private readonly clock: ClockPort = RELOJ_SISTEMA,
   ) {}
 
   async ejecutar(actorId: string, id: string, datos: ActualizarUsuarioInput): Promise<Usuario> {
@@ -57,6 +64,18 @@ export class EditarUsuarioUseCase {
         });
       }
       await this.sesiones.cerrarTodas(id);
+      const actualizado = await this.releer(id);
+      await this.cola?.encolar({
+        plantilla: 'aviso-cambio-rol',
+        para: actualizado.email,
+        datos: {
+          nombre: actualizado.nombre,
+          rolAnterior: existente.rol,
+          rolNuevo: actualizado.rol,
+          fechaHora: formatearFechaHoraCorreo(this.clock.ahora()),
+        },
+      });
+      return actualizado;
     } else {
       await this.usuarios.actualizar(id, datosActualizar);
       if (cambiaEmail) {

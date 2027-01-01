@@ -1,6 +1,8 @@
+import { ThrottlerStorageRedisService } from '@nest-lab/throttler-storage-redis';
 import { type MiddlewareConsumer, Module, type NestModule } from '@nestjs/common';
 import { APP_FILTER, APP_GUARD, APP_INTERCEPTOR } from '@nestjs/core';
-import { ThrottlerGuard, ThrottlerModule } from '@nestjs/throttler';
+import { ThrottlerGuard, ThrottlerModule, ThrottlerStorageService } from '@nestjs/throttler';
+import Redis from 'ioredis';
 import { LoggerModule } from 'nestjs-pino';
 import { randomUUID } from 'node:crypto';
 
@@ -21,7 +23,7 @@ import { MetricsModule } from './infrastructure/metrics/metrics.module';
 
 import { PrismaModule } from './infrastructure/prisma/prisma.module';
 import { QueueModule } from './infrastructure/queue/queue.module';
-import { RedisModule } from './infrastructure/redis/redis.module';
+import { REDIS_CLIENT, RedisModule } from './infrastructure/redis/redis.module';
 import { AseguradorasModule } from './modules/aseguradoras/aseguradoras.module';
 import { AuditoriaModule } from './modules/auditoria/auditoria.module';
 import { AuthModule } from './modules/auth/auth.module';
@@ -85,13 +87,17 @@ export function opcionesLogger() {
   imports: [
     AppConfigModule,
     opcionesLogger(),
-    // Límite global por IP/min, configurable para las pruebas de carga
-    // (`.env.example`); `forRootAsync` porque el decorador se evalúa antes de DI.
+    // Límite global por IP/min respaldado por Redis (HT-08, D6), configurable para las pruebas
+    // de carga (`.env.example`); `forRootAsync` porque el decorador se evalúa antes de DI.
     ThrottlerModule.forRootAsync({
-      imports: [AppConfigModule],
-      inject: [AppConfig],
-      useFactory: (config: AppConfig) => ({
+      imports: [AppConfigModule, RedisModule],
+      inject: [AppConfig, REDIS_CLIENT],
+      useFactory: (config: AppConfig, redis: Redis) => ({
         throttlers: [{ name: 'default', ttl: 60_000, limit: config.throttle.global }],
+        storage:
+          redis instanceof Redis
+            ? new ThrottlerStorageRedisService(redis)
+            : new ThrottlerStorageService(),
         errorMessage: 'Demasiadas solicitudes. Espere un minuto e intente de nuevo.',
       }),
     }),

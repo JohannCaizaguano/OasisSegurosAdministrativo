@@ -244,12 +244,14 @@ describe('UsuariosPage · paginación', () => {
     montar();
 
     await screen.findByText('Operador Oasis');
-    expect(listar).toHaveBeenCalledWith(1, 8);
+    expect(listar).toHaveBeenCalledWith(1, 8, { ordenarPor: 'createdAt', direccion: 'desc' });
     expect(screen.getByText(/Mostrando/)).toHaveTextContent('Mostrando 1–8 de 12');
 
     fireEvent.click(screen.getByRole('button', { name: 'Página siguiente' }));
 
-    await waitFor(() => expect(listar).toHaveBeenCalledWith(2, 8));
+    await waitFor(() =>
+      expect(listar).toHaveBeenCalledWith(2, 8, { ordenarPor: 'createdAt', direccion: 'desc' }),
+    );
     expect(await screen.findByText(/Mostrando/)).toHaveTextContent('Mostrando 9–12 de 12');
   });
 });
@@ -275,7 +277,7 @@ describe('UsuariosPage · Cuentas de clientes (HU-60)', () => {
     });
   });
 
-  it('cambia a la vista «Cuentas de clientes», lista sin «Último ingreso» y permite restablecer contraseña', async () => {
+  it('cambia a la vista «Cuentas de clientes», muestra «Último ingreso» y permite restablecer contraseña', async () => {
     vi.mocked(usuariosApi.restablecerContrasenaCliente).mockResolvedValue({
       contrasenaTemporal: 'Cliente.Temp9',
       correoEnviado: false,
@@ -286,7 +288,9 @@ describe('UsuariosPage · Cuentas de clientes (HU-60)', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Cuentas de clientes' }));
 
     expect(await screen.findByText('ana@example.com')).toBeInTheDocument();
-    expect(screen.queryByText(/Último ingreso/i)).not.toBeInTheDocument();
+    const tabla = screen.getByRole('table', { name: 'Cuentas de clientes' });
+    expect(within(tabla).getByRole('columnheader', { name: 'Último ingreso' })).toBeInTheDocument();
+    expect(within(tabla).getByText('Nunca')).toBeInTheDocument();
 
     const menu = screen.getByTestId(`menu-cuenta-cliente-${CUENTA_CLIENTE.id}`);
     fireEvent.pointerDown(menu, { button: 0 });
@@ -416,6 +420,67 @@ describe('UsuariosPage · cargo y corrección de correo (HU-55 y HU-61)', () => 
         email: 'operador.nuevo@oasis.com',
         cargo: 'Analista',
       }),
+    );
+  });
+});
+
+describe('UsuariosPage · Último ingreso y ordenamiento (HU-62)', () => {
+  it('muestra la fecha formateada en Guayaquil o «Nunca» y envía ordenarPor/direccion al cambiar dirección en personal', async () => {
+    listar.mockResolvedValue(
+      respuesta([
+        { ...ADMIN, ultimoIngresoEn: '2026-10-15T18:30:00.000Z' },
+        { ...OPERADOR, ultimoIngresoEn: null },
+      ]),
+    );
+    montar();
+
+    await screen.findByText('Operador Oasis');
+    const tabla = screen.getByRole('table', { name: 'Usuarios del personal' });
+    expect(within(tabla).getByRole('columnheader', { name: 'Último ingreso' })).toBeInTheDocument();
+    expect(within(tabla).getAllByText(/15\/10\/2026/).length).toBeGreaterThanOrEqual(1);
+    expect(within(tabla).getByText('Nunca')).toBeInTheDocument();
+
+    fireEvent.click(screen.getByTestId('boton-direccion-personal'));
+
+    await waitFor(() =>
+      expect(listar).toHaveBeenCalledWith(1, 8, { ordenarPor: 'createdAt', direccion: 'asc' }),
+    );
+  });
+
+  it('muestra último ingreso formateado en cuentas de clientes y envía direccion al cambiar orden', async () => {
+    vi.mocked(usuariosApi.listarCuentasCliente).mockResolvedValue({
+      data: [
+        {
+          id: '33333333-3333-4333-8333-333333333333',
+          email: 'ana@example.com',
+          nombre: 'Ana Pérez',
+          activo: true,
+          debeCambiarContrasena: false,
+          clienteId: '44444444-4444-4444-8444-444444444444',
+          clienteNombre: 'Ana Pérez',
+          clienteIdentificacion: '1710034065',
+          clienteActivo: true,
+          ultimoIngresoEn: '2026-10-20T15:00:00.000Z',
+          createdAt: '2026-10-05T12:00:00.000Z',
+        },
+      ],
+      meta: { page: 1, pageSize: 8, total: 1, totalPages: 1 },
+    });
+    montar();
+    await screen.findByText('Operador Oasis');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Cuentas de clientes' }));
+    await screen.findByText('ana@example.com');
+
+    const tabla = screen.getByRole('table', { name: 'Cuentas de clientes' });
+    expect(within(tabla).getAllByText(/20\/10\/2026/).length).toBeGreaterThanOrEqual(1);
+
+    fireEvent.click(screen.getByTestId('boton-direccion-clientes'));
+
+    await waitFor(() =>
+      expect(usuariosApi.listarCuentasCliente).toHaveBeenCalledWith(
+        expect.objectContaining({ ordenarPor: 'createdAt', direccion: 'asc' }),
+      ),
     );
   });
 });

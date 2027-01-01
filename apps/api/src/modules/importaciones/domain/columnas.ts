@@ -140,6 +140,52 @@ export const COLUMNAS_POLIZAS: readonly ColumnaImportacion[] = [
   },
 ];
 
+/** HU-50 (D2): plantilla de pagos notificados por la aseguradora, en el orden de la hoja. */
+export const COLUMNAS_PAGOS_ASEGURADORA: readonly ColumnaImportacion[] = [
+  {
+    campo: 'identificacionCliente',
+    encabezado: 'identificacionCliente',
+    ejemplo: '1710034065',
+    obligatoria: true,
+    alias: ['identificacion', 'cedula', 'ci', 'ruc', 'documento', 'identificacion cliente'],
+  },
+  {
+    campo: 'ramo',
+    encabezado: 'ramo',
+    ejemplo: 'VIDA',
+    obligatoria: true,
+    alias: ['ramo seguro', 'ramo de seguro'],
+  },
+  {
+    campo: 'fechaCobro',
+    encabezado: 'fechaCobro',
+    ejemplo: '15/06/2026',
+    obligatoria: true,
+    alias: ['fecha cobro', 'fecha de cobro', 'fecha pago', 'fecha de pago', 'fecha'],
+  },
+  {
+    campo: 'monto',
+    encabezado: 'monto',
+    ejemplo: '100.00',
+    obligatoria: true,
+    alias: ['valor', 'importe', 'monto cobrado'],
+  },
+  {
+    campo: 'referencia',
+    encabezado: 'referencia',
+    ejemplo: 'DEB-2026-0001',
+    obligatoria: true,
+    alias: ['nro referencia', 'numero referencia', 'referencia pago', 'comprobante'],
+  },
+];
+
 export function columnasDe(tipo: TipoImportacion): readonly ColumnaImportacion[] {
-  return tipo === 'CLIENTES' ? COLUMNAS_CLIENTES : COLUMNAS_POLIZAS;
+  switch (tipo) {
+    case 'CLIENTES':
+      return COLUMNAS_CLIENTES;
+    case 'POLIZAS':
+      return COLUMNAS_POLIZAS;
+    case 'PAGOS_ASEGURADORA':
+      return COLUMNAS_PAGOS_ASEGURADORA;
+  }
 }

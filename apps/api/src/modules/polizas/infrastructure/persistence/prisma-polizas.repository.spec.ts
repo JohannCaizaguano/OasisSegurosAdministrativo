@@ -928,4 +928,54 @@ describe('PrismaPolizasRepository: vencimiento automático (HU-66) y por vencer 
     const consulta = findMany.mock.calls[0][0] as { where: { ramoId?: string } };
     expect(consulta.where.ramoId).toBeUndefined();
   });
+
+  it('enMora es false cuando la póliza está CANCELADA aunque tenga cuotas vencidas (deuda S8)', async () => {
+    const prisma = {
+      poliza: {
+        findUnique: jest
+          .fn()
+          .mockResolvedValue({ ...FILA, estado: 'CANCELADA', _count: { pagos: 0, cuotas: 2 } }),
+      },
+      pago: pagoSinValidados(),
+    };
+    const repositorio = crearRepositorio(prisma);
+
+    const poliza = await repositorio.buscarPorId('1');
+
+    expect(poliza?.enMora).toBe(false);
+  });
+
+  it('crear con polizaAnteriorId enlaza la renovación y traduce P2002 a 409 POLIZA_YA_RENOVADA (HU-68)', async () => {
+    const create = jest.fn().mockResolvedValue({
+      ...FILA,
+      id: '2',
+      numero: 'POL-2026-00008',
+      polizaAnterior: { id: '1', numero: 'POL-001' },
+      renovacion: null,
+    });
+    const tx = {
+      $queryRaw: jest.fn().mockResolvedValue([{ ultimoNumero: 8 }]),
+      poliza: { create },
+    };
+    const prisma = enTransaccion(tx);
+    const repositorio = crearRepositorio(prisma);
+
+    const poliza = await repositorio.crear({ ...DATOS, polizaAnteriorId: '1' });
+    expect(poliza.polizaAnterior).toEqual({ id: '1', numero: 'POL-001' });
+    expect(create).toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: expect.objectContaining({ polizaAnteriorId: '1' }),
+      }),
+    );
+
+    const p2002 = new Prisma.PrismaClientKnownRequestError('único', {
+      code: 'P2002',
+      clientVersion: 'test',
+    });
+    tx.poliza.create.mockRejectedValueOnce(p2002);
+    await expect(repositorio.crear({ ...DATOS, polizaAnteriorId: '1' })).rejects.toMatchObject({
+      codigo: 'CONFLICTO',
+      detalles: { campo: 'polizaId', motivo: 'POLIZA_YA_RENOVADA' },
+    });
+  });
 });

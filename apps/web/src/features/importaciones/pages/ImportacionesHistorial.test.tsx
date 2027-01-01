@@ -87,6 +87,24 @@ describe('ImportarPage · historial (HU-80)', () => {
     expect(within(lista).getByText('polizas.csv')).toBeInTheDocument();
   });
 
+  it('muestra la etiqueta «Pagos de aseguradora» para cargas HU-50', async () => {
+    listar.mockResolvedValueOnce(
+      paginado([
+        {
+          ...SIN_ERRORES,
+          id: '33333333-3333-4333-8333-333333333333',
+          tipo: 'PAGOS_ASEGURADORA',
+          nombreArchivo: 'notificacion-unidos.xlsx',
+        },
+      ]),
+    );
+    montar();
+
+    const lista = await screen.findByRole('list', { name: 'Historial de importaciones' });
+    expect(within(lista).getByText('notificacion-unidos.xlsx')).toBeInTheDocument();
+    expect(within(lista).getByText(/Pagos de aseguradora/)).toBeInTheDocument();
+  });
+
   it('solo ofrece descargar los errores de las importaciones con errores', async () => {
     montar();
 

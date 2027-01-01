@@ -43,20 +43,50 @@ const INSTRUCCIONES: Record<TipoImportacion, string[][]> = {
     ['Máximo 5 MB y 5 000 filas por archivo.'],
     ['El número de póliza se asigna automáticamente con formato POL-AAAA-NNNNN.'],
   ],
+  PAGOS_ASEGURADORA: [
+    ['Instrucciones — pagos notificados por la aseguradora'],
+    ['No cambie los encabezados de la hoja: son los que el sistema reconoce.'],
+    ['Escriba una fila por pago a partir de la fila 2; la fila 1 es la cabecera.'],
+    ['Seleccione primero la aseguradora en pantalla antes de subir el archivo.'],
+    ['identificacionCliente y ramo identifican la póliza vigente de esa aseguradora (RN-23).'],
+    [
+      'Si un cliente tiene varias pólizas vigentes en el mismo ramo, podrá elegir cuál corresponde en la vista previa.',
+    ],
+    ['fechaCobro: dd/mm/aaaa, aaaa-mm-dd o número de serie de Excel.'],
+    [
+      'monto: 1234.50 o 1.234,50; la suma acumulada por póliza no puede superar su saldo pendiente (RN-02).',
+    ],
+    ['referencia: obligatoria y única por póliza (RN-22).'],
+    [
+      'Los pagos se registran con el método Débito bancario en estado REGISTRADO para su validación posterior.',
+    ],
+  ],
+};
+
+const NOMBRES_HOJA: Record<TipoImportacion, string> = {
+  CLIENTES: 'Clientes',
+  POLIZAS: 'Polizas',
+  PAGOS_ASEGURADORA: 'PagosAseguradora',
+};
+
+const SLUGS_PLANTILLA: Record<TipoImportacion, string> = {
+  CLIENTES: 'clientes',
+  POLIZAS: 'polizas',
+  PAGOS_ASEGURADORA: 'pagos-aseguradora',
 };
 
 /** D11: encabezados, una fila de ejemplo y, en .xlsx, la hoja «Instrucciones». */
 export function plantillaDe(tipo: TipoImportacion, formato: FormatoPlantilla): Plantilla {
   const columnas = columnasDe(tipo);
   const principal: HojaPlantilla = {
-    nombre: tipo === 'CLIENTES' ? 'Clientes' : 'Polizas',
+    nombre: NOMBRES_HOJA[tipo],
     filas: [
       columnas.map((columna) => columna.encabezado),
       columnas.map((columna) => columna.ejemplo),
     ],
   };
   return {
-    nombre: `plantilla-${tipo === 'CLIENTES' ? 'clientes' : 'polizas'}.${formato}`,
+    nombre: `plantilla-${SLUGS_PLANTILLA[tipo]}.${formato}`,
     tipoMime: formato === 'xlsx' ? TIPO_MIME_XLSX : TIPO_MIME_CSV,
     hojas:
       formato === 'xlsx'

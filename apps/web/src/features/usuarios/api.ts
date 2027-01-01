@@ -4,7 +4,9 @@ import type {
   CorregirCorreoInput,
   CrearUsuarioInput,
   CuentaClienteItem,
+  DireccionOrden,
   ListarCuentasClienteRespuesta,
+  OrdenarUsuariosPor,
   RespuestaPaginada,
   RestablecerContrasenaClienteRespuesta,
   Usuario,
@@ -14,7 +16,12 @@ import type {
 import { api } from '@/lib/api-client';
 import { construirQuery } from '@/lib/utils';
 
-export interface FiltrosCuentasCliente {
+export interface OrdenUsuarios {
+  ordenarPor?: OrdenarUsuariosPor;
+  direccion?: DireccionOrden;
+}
+
+export interface FiltrosCuentasCliente extends OrdenUsuarios {
   page?: number;
   pageSize?: number;
   q?: string;
@@ -22,8 +29,8 @@ export interface FiltrosCuentasCliente {
 }
 
 export const usuariosApi = {
-  listar: (page = 1, pageSize = 20) =>
-    api.get<RespuestaPaginada<Usuario>>(`/usuarios?page=${page}&pageSize=${pageSize}`),
+  listar: (page = 1, pageSize = 20, orden?: OrdenUsuarios) =>
+    api.get<RespuestaPaginada<Usuario>>(`/usuarios${construirQuery({ page, pageSize, ...orden })}`),
   crear: (datos: CrearUsuarioInput) => api.post<UsuarioCreado>('/usuarios', datos),
   actualizar: (id: string, datos: ActualizarUsuarioInput) =>
     api.patch<Usuario>(`/usuarios/${id}`, datos),

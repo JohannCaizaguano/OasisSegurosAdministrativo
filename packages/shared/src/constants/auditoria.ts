@@ -17,6 +17,11 @@ export const ACCIONES_AUDITORIA = [
   'RESOLVER',
   'ANONIMIZAR',
   'EJECUTAR',
+  'VALIDAR_CARGA',
+  'ACTIVAR_TOTP',
+  'DESACTIVAR_TOTP',
+  'REGENERAR_CODIGOS_TOTP',
+  'RENOVAR',
 ] as const;
 export type AccionAuditoria = (typeof ACCIONES_AUDITORIA)[number];
 

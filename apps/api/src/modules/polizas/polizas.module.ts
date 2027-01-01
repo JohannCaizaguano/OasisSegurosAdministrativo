@@ -41,6 +41,7 @@ import {
   ListarRamosUseCase,
   ObtenerPolizaDeClienteUseCase,
   ObtenerPolizaUseCase,
+  RenovarPolizaUseCase,
 } from './application/use-cases/polizas.use-cases';
 import {
   ActualizarRamoUseCase,
@@ -122,6 +123,11 @@ import { RamosController } from './presentation/http/ramos.controller';
       provide: CambiarEstadoPolizaUseCase,
       inject: [POLIZAS_REPOSITORY],
       useFactory: (repo: PrismaPolizasRepository) => new CambiarEstadoPolizaUseCase(repo),
+    },
+    {
+      provide: RenovarPolizaUseCase,
+      inject: [POLIZAS_REPOSITORY],
+      useFactory: (repo: PrismaPolizasRepository) => new RenovarPolizaUseCase(repo),
     },
     {
       provide: ListarRamosUseCase,

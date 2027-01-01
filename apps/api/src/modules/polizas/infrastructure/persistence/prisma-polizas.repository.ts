@@ -57,6 +57,8 @@ interface FilaPoliza {
   bienAsegurado: string | null;
   beneficiarios: string | null;
   deducible: string | null;
+  polizaAnterior?: { id: string; numero: string } | null;
+  renovacion?: { id: string; numero: string } | null;
   createdAt: Date;
   updatedAt: Date;
   _count: { pagos: number; cuotas: number };
@@ -82,6 +84,8 @@ const INCLUIR_POLIZA = {
   cliente: true,
   aseguradora: true,
   ramo: true,
+  polizaAnterior: { select: { id: true, numero: true } },
+  renovacion: { select: { id: true, numero: true } },
   _count: {
     select: {
       pagos: { where: { estado: { in: ESTADOS_CON_APLICACIONES } } },
@@ -136,42 +140,53 @@ export class PrismaPolizasRepository implements PolizasRepositoryPort {
 
   async crear(datos: DatosCrearPoliza): Promise<Poliza> {
     const anio = Number(fechaEnGuayaquil(this.clock.ahora()).slice(0, 4));
-    const fila = await this.prisma.$transaction(async (tx) => {
-      const [{ ultimoNumero }] = await tx.$queryRaw<Array<{ ultimoNumero: number }>>`
+    try {
+      const fila = await this.prisma.$transaction(async (tx) => {
+        const [{ ultimoNumero }] = await tx.$queryRaw<Array<{ ultimoNumero: number }>>`
         INSERT INTO "secuencia_poliza" ("anio", "ultimo_numero")
         VALUES (${anio}, 1)
         ON CONFLICT ("anio")
         DO UPDATE SET "ultimo_numero" = "secuencia_poliza"."ultimo_numero" + 1
         RETURNING "ultimo_numero" AS "ultimoNumero"`;
-      const numero = formatearNumeroPoliza(anio, ultimoNumero);
+        const numero = formatearNumeroPoliza(anio, ultimoNumero);
 
-      return tx.poliza.create({
-        data: {
-          numero,
-          clienteId: datos.clienteId,
-          aseguradoraId: datos.aseguradoraId,
-          ramoId: datos.ramoId,
-          primaTotal: datos.primaTotal,
-          fechaInicio: aFecha(datos.fechaInicio),
-          fechaFin: aFecha(datos.fechaFin),
-          cobertura: datos.cobertura,
-          condiciones: datos.condiciones,
-          bienAsegurado: datos.bienAsegurado,
-          beneficiarios: datos.beneficiarios,
-          deducible: datos.deducible,
-          // D11: pago único por defecto, creado en la misma escritura que la póliza.
-          cuotas: {
-            create: {
-              numero: 1,
-              valor: datos.primaTotal,
-              fechaVencimiento: aFecha(datos.fechaInicio),
+        return tx.poliza.create({
+          data: {
+            numero,
+            clienteId: datos.clienteId,
+            aseguradoraId: datos.aseguradoraId,
+            ramoId: datos.ramoId,
+            primaTotal: datos.primaTotal,
+            fechaInicio: aFecha(datos.fechaInicio),
+            fechaFin: aFecha(datos.fechaFin),
+            cobertura: datos.cobertura,
+            condiciones: datos.condiciones,
+            bienAsegurado: datos.bienAsegurado,
+            beneficiarios: datos.beneficiarios,
+            deducible: datos.deducible,
+            ...(datos.polizaAnteriorId ? { polizaAnteriorId: datos.polizaAnteriorId } : {}),
+            // D11: pago único por defecto, creado en la misma escritura que la póliza.
+            cuotas: {
+              create: {
+                numero: 1,
+                valor: datos.primaTotal,
+                fechaVencimiento: aFecha(datos.fechaInicio),
+              },
             },
           },
-        },
-        include: INCLUIR_POLIZA,
+          include: INCLUIR_POLIZA,
+        });
       });
-    });
-    return this.mapear(fila, datos.primaTotal);
+      return this.mapear(fila, datos.primaTotal);
+    } catch (error: unknown) {
+      if (datos.polizaAnteriorId && esConflictoUnico(error)) {
+        throw new ConflictoError('Esta póliza ya fue renovada', {
+          campo: 'polizaId',
+          motivo: 'POLIZA_YA_RENOVADA',
+        });
+      }
+      throw error;
+    }
   }
 
   async listar(filtros: FiltrosPolizas): Promise<PaginaPolizas> {
@@ -760,6 +775,10 @@ export class PrismaPolizasRepository implements PolizasRepositoryPort {
     return this.prisma.cliente.findUnique({ where: { id }, select: { activo: true } });
   }
 
+  async buscarAseguradoraParaPoliza(id: string): Promise<{ activo: boolean } | null> {
+    return this.prisma.aseguradora.findUnique({ where: { id }, select: { activo: true } });
+  }
+
   async existeAseguradora(id: string): Promise<boolean> {
     const fila = await this.prisma.aseguradora.findUnique({ where: { id }, select: { id: true } });
     return fila !== null;
@@ -938,9 +957,11 @@ export class PrismaPolizasRepository implements PolizasRepositoryPort {
       beneficiarios: fila.beneficiarios,
       deducible: fila.deducible,
       tienePagosValidados: fila._count.pagos > 0,
-      enMora: fila._count.cuotas > 0,
+      enMora: fila.estado !== 'CANCELADA' && fila._count.cuotas > 0,
       diasParaVencer:
         fila.estado === 'VIGENTE' ? diasEntre(hoy, fila.fechaFin.toISOString().slice(0, 10)) : null,
+      polizaAnterior: fila.polizaAnterior ?? null,
+      renovacion: fila.renovacion ?? null,
       clienteNombre: fila.cliente ? this.nombreCliente(fila.cliente) : undefined,
       aseguradoraNombre: fila.aseguradora?.nombre,
       createdAt: fila.createdAt.toISOString(),

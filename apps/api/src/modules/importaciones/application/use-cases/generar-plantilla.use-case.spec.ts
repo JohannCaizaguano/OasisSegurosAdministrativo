@@ -60,4 +60,27 @@ describe('GenerarPlantillaUseCase (HU-34, D11)', () => {
     ]);
     expect(jest.mocked(lector.escribir).mock.calls[0][1]).toBe('csv');
   });
+
+  it('genera la plantilla de pagos notificados por la aseguradora en .xlsx con 5 columnas e instrucciones (HU-50)', async () => {
+    const lector = lectorFalso();
+    const caso = new GenerarPlantillaUseCase(lector);
+
+    const generada = await caso.ejecutar('PAGOS_ASEGURADORA', 'xlsx');
+
+    expect(generada.nombre).toBe('plantilla-pagos-aseguradora.xlsx');
+    expect(generada.tipoMime).toBe(
+      'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+    );
+    const hojas = jest.mocked(lector.escribir).mock.calls[0][0] as HojaPlantilla[];
+    expect(hojas).toHaveLength(2);
+    expect(hojas[0].filas[0]).toEqual([
+      'identificacionCliente',
+      'ramo',
+      'fechaCobro',
+      'monto',
+      'referencia',
+    ]);
+    expect(hojas[0].filas[1]).toHaveLength(5);
+    expect(hojas[1].nombre).toBe('Instrucciones');
+  });
 });

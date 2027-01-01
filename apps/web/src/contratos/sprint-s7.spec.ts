@@ -249,7 +249,7 @@ describe('HU-60: administración de cuentas de clientes', () => {
     expect(listarCuentasClienteQuerySchema.safeParse({ activo: 'talvez' }).success).toBe(false);
   });
 
-  it('cuentaClienteItemSchema y listarCuentasClienteRespuestaSchema validan la respuesta sin ultimoIngresoEn', () => {
+  it('cuentaClienteItemSchema y listarCuentasClienteRespuestaSchema validan la respuesta con o sin ultimoIngresoEn', () => {
     const item = {
       id: ID,
       email: 'cliente@oasis.com',
@@ -263,7 +263,10 @@ describe('HU-60: administración de cuentas de clientes', () => {
       createdAt: '2026-11-20T10:00:00.000Z',
     };
     expect(cuentaClienteItemSchema.safeParse(item).success).toBe(true);
-    expect('ultimoIngresoEn' in cuentaClienteItemSchema.shape).toBe(false);
+    expect(
+      cuentaClienteItemSchema.safeParse({ ...item, ultimoIngresoEn: '2026-11-21T10:00:00.000Z' })
+        .success,
+    ).toBe(true);
     expect(
       listarCuentasClienteRespuestaSchema.safeParse({
         data: [item],

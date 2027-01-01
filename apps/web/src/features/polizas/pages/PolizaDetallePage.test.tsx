@@ -10,9 +10,10 @@ import { polizasApi } from '../api';
 import { PolizaDetallePage } from './PolizaDetallePage';
 
 vi.mock('../api', () => ({
-  polizasApi: { obtener: vi.fn(), cuotas: vi.fn(), documentos: vi.fn() },
+  polizasApi: { obtener: vi.fn(), cuotas: vi.fn(), documentos: vi.fn(), renovar: vi.fn() },
 }));
 vi.mock('@/features/pagos/api', () => ({ pagosApi: { listar: vi.fn(), obtener: vi.fn() } }));
+vi.mock('sonner', () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
 
 const POLIZA_ID = '55555555-5555-4555-8555-555555555555';
 const PAGO_ID = '7c1e5a90-2b3d-4f6a-9e8c-1d2b3a4c5d6e';
@@ -199,5 +200,86 @@ describe('PolizaDetallePage (HU-51, HU-36)', () => {
       `/pagos/${PAGO_ID}`,
     );
     expect(pagosApi.obtener).toHaveBeenCalledWith(PAGO_ID);
+  });
+
+  it('muestra enlaces recíprocos a la póliza anterior y a la renovación (HU-68)', async () => {
+    const ANTERIOR_ID = '11111111-1111-4111-8111-111111111111';
+    const RENOVACION_ID = '22222222-2222-4222-8222-222222222222';
+    vi.mocked(polizasApi.obtener).mockResolvedValue({
+      ...POLIZA,
+      polizaAnterior: { id: ANTERIOR_ID, numero: 'POL-2025-00099' },
+      renovacion: { id: RENOVACION_ID, numero: 'POL-2027-00001' },
+    });
+    montar();
+
+    expect(
+      await screen.findByRole('link', { name: /Renovación de POL-2025-00099/ }),
+    ).toHaveAttribute('href', `/polizas/${ANTERIOR_ID}`);
+    expect(screen.getByRole('link', { name: /Renovada por POL-2027-00001/ })).toHaveAttribute(
+      'href',
+      `/polizas/${RENOVACION_ID}`,
+    );
+    // Ya tiene renovación: no muestra el botón «Renovar póliza».
+    expect(screen.queryByRole('button', { name: /Renovar póliza/ })).not.toBeInTheDocument();
+  });
+
+  it('oculta «Renovar póliza» en pólizas canceladas y lo muestra en vencidas sin renovación (HU-68)', async () => {
+    vi.mocked(polizasApi.obtener).mockResolvedValueOnce({ ...POLIZA, estado: 'CANCELADA' });
+    montar();
+    expect(await screen.findByRole('heading', { name: 'Póliza POL-0001' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Renovar póliza/ })).not.toBeInTheDocument();
+
+    cleanup();
+    vi.mocked(polizasApi.obtener).mockResolvedValueOnce({ ...POLIZA, estado: 'VENCIDA' });
+    montar();
+    expect(await screen.findByRole('button', { name: /Renovar póliza/ })).toBeInTheDocument();
+  });
+
+  it('abre el modal de renovación con datos precargados, vigencia propuesta y navega a la nueva póliza (HU-68)', async () => {
+    const NUEVA_ID = '99999999-9999-4999-8999-999999999999';
+    const polizaConDetalles: Poliza = {
+      ...POLIZA,
+      bienAsegurado: 'Vehículo PBA-1234',
+      beneficiarios: 'María Pérez',
+      deducible: '10 %',
+    };
+    const nuevaPoliza: Poliza = {
+      ...polizaConDetalles,
+      id: NUEVA_ID,
+      numero: 'POL-2027-00001',
+      fechaInicio: '2027-01-01',
+      fechaFin: '2028-01-01',
+      polizaAnterior: { id: POLIZA_ID, numero: 'POL-0001' },
+    };
+    vi.mocked(polizasApi.obtener).mockImplementation(async (id) =>
+      id === NUEVA_ID ? nuevaPoliza : polizaConDetalles,
+    );
+    vi.mocked(polizasApi.renovar).mockResolvedValue(nuevaPoliza);
+
+    montar();
+    fireEvent.click(await screen.findByRole('button', { name: /Renovar póliza/ }));
+
+    const dialogo = await screen.findByRole('dialog', { name: 'Renovar póliza POL-0001' });
+    expect(within(dialogo).getByLabelText('Prima total')).toHaveValue('240.00');
+    expect(within(dialogo).getByLabelText('Fecha de inicio')).toHaveValue('2027-01-01');
+    expect(within(dialogo).getByLabelText('Fecha de fin')).toHaveValue('2028-01-01');
+    expect(within(dialogo).getByLabelText('Bien o persona asegurada')).toHaveValue(
+      'Vehículo PBA-1234',
+    );
+
+    fireEvent.click(within(dialogo).getByRole('button', { name: 'Confirmar renovación' }));
+
+    expect(
+      await screen.findByRole('heading', { name: 'Póliza POL-2027-00001' }),
+    ).toBeInTheDocument();
+    expect(polizasApi.renovar).toHaveBeenCalledWith(
+      POLIZA_ID,
+      expect.objectContaining({
+        primaTotal: '240.00',
+        fechaInicio: '2027-01-01',
+        fechaFin: '2028-01-01',
+        bienAsegurado: 'Vehículo PBA-1234',
+      }),
+    );
   });
 });

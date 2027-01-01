@@ -93,6 +93,28 @@ export const cambiarEstadoPolizaSchema = z.object({
 });
 export type CambiarEstadoPolizaInput = z.infer<typeof cambiarEstadoPolizaSchema>;
 
+/** HU-68: enlace entre una póliza y su versión anterior o su renovación. */
+export const polizaEnlaceSchema = z.object({
+  id: z.uuid(),
+  numero: z.string(),
+});
+export type PolizaEnlace = z.infer<typeof polizaEnlaceSchema>;
+
+/** HU-68: renovación de una póliza con nueva vigencia, prima y detalles opcionales. */
+export const renovarPolizaSchema = z
+  .strictObject({
+    primaTotal: montoPositivoSchema,
+    fechaInicio: z.iso.date(),
+    fechaFin: z.iso.date(),
+    cobertura: textoAlCrear(MAX_TEXTO_POLIZA, MENSAJE_COBERTURA),
+    condiciones: textoAlCrear(MAX_TEXTO_POLIZA, MENSAJE_CONDICIONES),
+    bienAsegurado: textoAlCrear(MAX_BIEN_ASEGURADO, MENSAJE_BIEN_ASEGURADO),
+    beneficiarios: textoAlCrear(MAX_BENEFICIARIOS, MENSAJE_BENEFICIARIOS),
+    deducible: textoAlCrear(MAX_DEDUCIBLE, MENSAJE_DEDUCIBLE),
+  })
+  .superRefine(validarFechas);
+export type RenovarPolizaInput = z.infer<typeof renovarPolizaSchema>;
+
 export const polizaSchema = z.object({
   id: z.uuid(),
   numero: z.string().min(1),
@@ -119,6 +141,9 @@ export const polizaSchema = z.object({
   enMora: z.boolean(),
   /** HU-67: días calendario hasta `fechaFin` en Guayaquil (`null` si no está VIGENTE). */
   diasParaVencer: z.number().int().nullable().optional(),
+  /** HU-68: enlaces a la póliza anterior y a la renovación resultante. */
+  polizaAnterior: polizaEnlaceSchema.nullable().optional(),
+  renovacion: polizaEnlaceSchema.nullable().optional(),
   createdAt: z.iso.datetime(),
   updatedAt: z.iso.datetime(),
 });

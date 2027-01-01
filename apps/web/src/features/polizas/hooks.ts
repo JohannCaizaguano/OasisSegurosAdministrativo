@@ -3,6 +3,7 @@ import type {
   CambiarEstadoPolizaInput,
   CrearPolizaInput,
   DefinirPlanCuotasInput,
+  RenovarPolizaInput,
   ReprogramarCuotasInput,
 } from '@oasis/shared';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
@@ -69,6 +70,19 @@ export function useCambiarEstadoPoliza() {
       toast.success(
         variables.datos.estado === 'CANCELADA' ? 'Póliza cancelada' : 'Póliza marcada como vencida',
       );
+      invalidarPolizas(queryClient);
+    },
+  });
+}
+
+/** HU-68: crea una póliza renovada encadenada a la anterior y refresca las listas. */
+export function useRenovarPoliza() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, datos }: { id: string; datos: RenovarPolizaInput }) =>
+      polizasApi.renovar(id, datos),
+    onSuccess: () => {
+      toast.success('Póliza renovada');
       invalidarPolizas(queryClient);
     },
   });

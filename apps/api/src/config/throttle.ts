@@ -9,11 +9,14 @@ type Limites = {
 let cache: Limites | null = null;
 
 /**
- * HU-28 (D4): consultas de verificación por usuario y minuto.
- * ponytail: techo, contadores en memoria de una sola instancia del API; salida, storage de Redis
- * en HT-08 (S8).
+ * HU-28 (D4) / HT-08 (D6): consultas de verificación por usuario y minuto, respaldadas por
+ * el `ThrottlerStorage` compartido en Redis.
  */
 export const LIMITE_VERIFICACION = { limite: 30, ventanaMs: 60_000 } as const;
+
+/** HU-31 (D4): límites de recuperación y restablecimiento de contraseña por ventana de 15 min. */
+export const LIMITE_RECUPERAR = { limit: 5, ttl: 15 * 60_000 } as const;
+export const LIMITE_RESTABLECER = { limit: 10, ttl: 15 * 60_000 } as const;
 
 /**
  * Límites del rate limiter para `@Throttle`, que se evalúa antes de que exista

@@ -1,6 +1,7 @@
-import type { Cuota } from '@oasis/shared';
+import type { Cuota, RenovarPolizaInput } from '@oasis/shared';
 
 import {
+  ConflictoError,
   NoEncontradoError,
   ProhibidoError,
   ReglaNegocioError,
@@ -209,6 +210,61 @@ export class CambiarEstadoPolizaUseCase {
       });
     }
     return this.polizas.cambiarEstado(id, estado);
+  }
+}
+
+export class RenovarPolizaUseCase {
+  constructor(private readonly polizas: PolizasRepositoryPort) {}
+
+  /** HU-68: crea una póliza VIGENTE nueva vinculada 1:1 con una póliza VIGENTE o VENCIDA. */
+  async ejecutar(id: string, datos: RenovarPolizaInput): Promise<Poliza> {
+    const original = await this.polizas.buscarPorId(id);
+    if (!original) {
+      throw new NoEncontradoError('Póliza', id);
+    }
+    if (original.estado === 'CANCELADA') {
+      throw new ReglaNegocioError('Una póliza cancelada no puede renovarse', {
+        campo: 'estado',
+        motivo: 'POLIZA_NO_RENOVABLE',
+      });
+    }
+    if (original.renovacion !== null) {
+      throw new ConflictoError('Esta póliza ya fue renovada', {
+        campo: 'polizaId',
+        motivo: 'POLIZA_YA_RENOVADA',
+      });
+    }
+
+    const cliente = await this.polizas.buscarClienteParaPoliza(original.clienteId);
+    if (!cliente || !cliente.activo) {
+      throw new ReglaNegocioError('El cliente está inactivo y no admite renovaciones', {
+        campo: 'clienteId',
+        motivo: 'CLIENTE_INACTIVO',
+      });
+    }
+
+    const aseguradora = await this.polizas.buscarAseguradoraParaPoliza(original.aseguradoraId);
+    if (!aseguradora || !aseguradora.activo) {
+      throw new ReglaNegocioError('La aseguradora está inactiva y no admite renovaciones', {
+        campo: 'aseguradoraId',
+        motivo: 'ASEGURADORA_INACTIVA',
+      });
+    }
+
+    return this.polizas.crear({
+      clienteId: original.clienteId,
+      aseguradoraId: original.aseguradoraId,
+      ramoId: original.ramoId,
+      primaTotal: datos.primaTotal,
+      fechaInicio: datos.fechaInicio,
+      fechaFin: datos.fechaFin,
+      cobertura: datos.cobertura ?? original.cobertura ?? undefined,
+      condiciones: datos.condiciones ?? original.condiciones ?? undefined,
+      bienAsegurado: datos.bienAsegurado ?? original.bienAsegurado ?? undefined,
+      beneficiarios: datos.beneficiarios ?? original.beneficiarios ?? undefined,
+      deducible: datos.deducible ?? original.deducible ?? undefined,
+      polizaAnteriorId: original.id,
+    });
   }
 }
 

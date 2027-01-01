@@ -5,6 +5,7 @@ import {
   CambiarEstadoPolizaUseCase,
   CrearPolizaUseCase,
   ListarPolizasUseCase,
+  RenovarPolizaUseCase,
 } from './polizas.use-cases';
 
 const POLIZA_ID = '11111111-1111-1111-1111-111111111111';
@@ -64,6 +65,7 @@ function crearDobles(poliza: Poliza | null = crearPoliza()) {
     buscarPorId: jest.fn().mockResolvedValue(poliza),
     actualizar: jest.fn().mockResolvedValue(poliza),
     buscarClienteParaPoliza: jest.fn().mockResolvedValue({ activo: true }),
+    buscarAseguradoraParaPoliza: jest.fn().mockResolvedValue({ activo: true }),
     existeAseguradora: jest.fn().mockResolvedValue(true),
     buscarRamoActivoPorId: jest.fn().mockResolvedValue({
       id: RAMO_ID,
@@ -423,5 +425,117 @@ describe('Bien asegurado, beneficiarios y deducible (HU-69)', () => {
       deducible: null,
     });
     expect(deps.polizas.listarCuotas).not.toHaveBeenCalled();
+  });
+});
+
+describe('RenovarPolizaUseCase (HU-68)', () => {
+  const DATOS_RENOVAR = {
+    primaTotal: '1800.00',
+    fechaInicio: '2027-01-01',
+    fechaFin: '2027-12-31',
+  };
+
+  it('404 si la póliza original no existe', async () => {
+    const deps = crearDobles(null);
+    const caso = new RenovarPolizaUseCase(deps.polizas);
+
+    await expect(caso.ejecutar(POLIZA_ID, DATOS_RENOVAR)).rejects.toMatchObject({
+      codigo: 'NO_ENCONTRADO',
+    });
+    expect(deps.polizas.crear).not.toHaveBeenCalled();
+  });
+
+  it('422 POLIZA_NO_RENOVABLE si la póliza está CANCELADA', async () => {
+    const deps = crearDobles(crearPoliza({ estado: 'CANCELADA' }));
+    const caso = new RenovarPolizaUseCase(deps.polizas);
+
+    await expect(caso.ejecutar(POLIZA_ID, DATOS_RENOVAR)).rejects.toMatchObject({
+      codigo: 'REGLA_NEGOCIO',
+      detalles: { campo: 'estado', motivo: 'POLIZA_NO_RENOVABLE' },
+    });
+    expect(deps.polizas.crear).not.toHaveBeenCalled();
+  });
+
+  it('409 POLIZA_YA_RENOVADA si ya tiene una renovación asociada', async () => {
+    const deps = crearDobles(
+      crearPoliza({
+        estado: 'VENCIDA',
+        renovacion: { id: '99999999-9999-9999-9999-999999999999', numero: 'POL-2027-00001' },
+      }),
+    );
+    const caso = new RenovarPolizaUseCase(deps.polizas);
+
+    await expect(caso.ejecutar(POLIZA_ID, DATOS_RENOVAR)).rejects.toMatchObject({
+      codigo: 'CONFLICTO',
+      detalles: { campo: 'polizaId', motivo: 'POLIZA_YA_RENOVADA' },
+    });
+    expect(deps.polizas.crear).not.toHaveBeenCalled();
+  });
+
+  it('422 CLIENTE_INACTIVO si el cliente fue desactivado', async () => {
+    const deps = crearDobles(crearPoliza({ estado: 'VENCIDA' }));
+    jest.mocked(deps.polizas.buscarClienteParaPoliza).mockResolvedValue({ activo: false });
+    const caso = new RenovarPolizaUseCase(deps.polizas);
+
+    await expect(caso.ejecutar(POLIZA_ID, DATOS_RENOVAR)).rejects.toMatchObject({
+      codigo: 'REGLA_NEGOCIO',
+      detalles: { campo: 'clienteId', motivo: 'CLIENTE_INACTIVO' },
+    });
+    expect(deps.polizas.crear).not.toHaveBeenCalled();
+  });
+
+  it('422 ASEGURADORA_INACTIVA si la aseguradora fue desactivada', async () => {
+    const deps = crearDobles(crearPoliza({ estado: 'VIGENTE' }));
+    jest.mocked(deps.polizas.buscarAseguradoraParaPoliza).mockResolvedValue({ activo: false });
+    const caso = new RenovarPolizaUseCase(deps.polizas);
+
+    await expect(caso.ejecutar(POLIZA_ID, DATOS_RENOVAR)).rejects.toMatchObject({
+      codigo: 'REGLA_NEGOCIO',
+      detalles: { campo: 'aseguradoraId', motivo: 'ASEGURADORA_INACTIVA' },
+    });
+    expect(deps.polizas.crear).not.toHaveBeenCalled();
+  });
+
+  it('renueva una póliza VENCIDA copiando datos por defecto, sobrescribiendo los enviados y enlazando polizaAnteriorId', async () => {
+    const original = crearPoliza({
+      estado: 'VENCIDA',
+      cobertura: 'Cobertura original',
+      condiciones: 'Condiciones originales',
+      bienAsegurado: 'Toyota Corolla 2024',
+      beneficiarios: 'Ana Pérez',
+      deducible: 'USD 250',
+    });
+    const renovada = crearPoliza({
+      id: '99999999-9999-9999-9999-999999999999',
+      numero: 'POL-2027-00001',
+      estado: 'VIGENTE',
+      primaTotal: '1800.00',
+      polizaAnterior: { id: POLIZA_ID, numero: 'POL-001' },
+      renovacion: null,
+    });
+    const deps = crearDobles(original);
+    jest.mocked(deps.polizas.crear).mockResolvedValue(renovada);
+    const caso = new RenovarPolizaUseCase(deps.polizas);
+
+    const resultado = await caso.ejecutar(POLIZA_ID, {
+      ...DATOS_RENOVAR,
+      cobertura: 'Cobertura ampliada 2027',
+    });
+
+    expect(deps.polizas.crear).toHaveBeenCalledWith({
+      clienteId: CLIENTE_ID,
+      aseguradoraId: ASEGURADORA_ID,
+      ramoId: RAMO_ID,
+      primaTotal: '1800.00',
+      fechaInicio: '2027-01-01',
+      fechaFin: '2027-12-31',
+      cobertura: 'Cobertura ampliada 2027',
+      condiciones: 'Condiciones originales',
+      bienAsegurado: 'Toyota Corolla 2024',
+      beneficiarios: 'Ana Pérez',
+      deducible: 'USD 250',
+      polizaAnteriorId: POLIZA_ID,
+    });
+    expect(resultado.polizaAnterior).toEqual({ id: POLIZA_ID, numero: 'POL-001' });
   });
 });

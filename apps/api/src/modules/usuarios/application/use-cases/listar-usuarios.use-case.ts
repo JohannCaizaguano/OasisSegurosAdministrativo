@@ -1,9 +1,13 @@
-import type { PaginaUsuarios, UsuariosRepositoryPort } from '../ports/usuarios.repository.port';
+import type {
+  FiltrosUsuarios,
+  PaginaUsuarios,
+  UsuariosRepositoryPort,
+} from '../ports/usuarios.repository.port';
 
 export class ListarUsuariosUseCase {
   constructor(private readonly usuarios: UsuariosRepositoryPort) {}
 
-  ejecutar(filtros: { pagina: number; porPagina: number }): Promise<PaginaUsuarios> {
+  ejecutar(filtros: FiltrosUsuarios): Promise<PaginaUsuarios> {
     return this.usuarios.listar(filtros);
   }
 }

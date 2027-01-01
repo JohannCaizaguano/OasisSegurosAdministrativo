@@ -1,4 +1,5 @@
 import type { AlmacenSesionesPort } from '../../../auth/application/ports/almacen-sesiones.port';
+import type { ColaNotificacionesPort } from '../../../notificaciones/application/ports/cola-notificaciones.port';
 import { Usuario } from '../../domain/usuario';
 import type { UsuariosRepositoryPort } from '../ports/usuarios.repository.port';
 import { EditarUsuarioUseCase } from './editar-usuario.use-case';
@@ -166,5 +167,25 @@ describe('EditarUsuarioUseCase', () => {
 
     expect(deps.usuarios.existeCorreo).not.toHaveBeenCalled();
     expect(deps.sesiones.cerrarTodas).not.toHaveBeenCalled();
+  });
+
+  it('al cambiar el rol encola aviso-cambio-rol con rol anterior y nuevo (HU-52)', async () => {
+    const deps = crearDobles();
+    jest
+      .mocked(deps.usuarios.buscarPorId)
+      .mockResolvedValueOnce(crearUsuario({ rol: 'OPERADOR' }))
+      .mockResolvedValueOnce(crearUsuario({ rol: 'ADMIN' }));
+    const cola: ColaNotificacionesPort = { encolar: jest.fn().mockResolvedValue(undefined) };
+    const caso = new EditarUsuarioUseCase(deps.usuarios, deps.sesiones, cola);
+
+    await caso.ejecutar(ACTOR_ID, USUARIO_ID, { rol: 'ADMIN' });
+
+    expect(cola.encolar).toHaveBeenCalledWith(
+      expect.objectContaining({
+        plantilla: 'aviso-cambio-rol',
+        para: 'operador@oasis.com',
+        datos: expect.objectContaining({ rolAnterior: 'OPERADOR', rolNuevo: 'ADMIN' }),
+      }),
+    );
   });
 });

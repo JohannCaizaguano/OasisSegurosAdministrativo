@@ -26,6 +26,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { FormularioContrasena } from '@/features/auth/components/FormularioContrasena';
+import { SegundoFactorCard } from '@/features/auth/components/SegundoFactorCard';
 import { SesionesActivasCard } from '@/features/auth/components/SesionesActivasCard';
 import { useActualizarMiPerfil } from '@/features/auth/hooks';
 import { ApiError } from '@/lib/api-client';
@@ -229,6 +230,8 @@ function FormularioMiPerfil() {
  * formulario de contraseña.
  */
 export function MiCuentaPage() {
+  const esAdmin = useAuthStore((estado) => estado.usuario?.rol === 'ADMIN');
+
   return (
     <div className="grid gap-5">
       <Encabezado
@@ -264,6 +267,8 @@ export function MiCuentaPage() {
               <FormularioContrasena />
             </CardContent>
           </Card>
+
+          {esAdmin ? <SegundoFactorCard /> : null}
 
           <SesionesActivasCard />
         </div>

@@ -28,6 +28,7 @@ function crearDependencias(
     buscarPorId: jest.fn().mockResolvedValue(usuario),
     actualizarPasswordHash: jest.fn(),
     actualizarPerfil: jest.fn(),
+    registrarUltimoIngreso: jest.fn(),
   };
   const emisor: EmisorTokensPort = {
     emitir: jest.fn().mockImplementation((_payload, familia) =>

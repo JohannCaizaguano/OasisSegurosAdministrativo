@@ -6,6 +6,7 @@ import type {
   CrearPolizaUseCase,
   ListarPolizasUseCase,
   ObtenerPolizaUseCase,
+  RenovarPolizaUseCase,
 } from '../../application/use-cases/polizas.use-cases';
 import { PolizasController } from './polizas.controller';
 
@@ -30,6 +31,7 @@ function controlador() {
     {} as unknown as ObtenerPolizaUseCase,
     {} as unknown as ActualizarPolizaUseCase,
     {} as unknown as CambiarEstadoPolizaUseCase,
+    {} as unknown as RenovarPolizaUseCase,
   );
   return { controller, listar };
 }

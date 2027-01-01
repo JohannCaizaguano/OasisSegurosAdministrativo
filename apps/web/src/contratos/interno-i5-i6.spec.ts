@@ -90,9 +90,8 @@ describe('listarRecibosQuerySchema: «En proceso» con dos estados (I-4)', () =>
 });
 
 describe('acción de auditoría de la ejecución manual (HU-56, m4)', () => {
-  it('EJECUTAR es la última acción válida y el filtro de la bitácora la acepta', () => {
+  it('EJECUTAR es una acción válida y el filtro de la bitácora la acepta', () => {
     expect(ACCIONES_AUDITORIA).toContain('EJECUTAR');
-    expect(ACCIONES_AUDITORIA.at(-1)).toBe('EJECUTAR');
     expect(listarBitacoraQuerySchema.safeParse({ accion: 'EJECUTAR' }).success).toBe(true);
   });
 });
