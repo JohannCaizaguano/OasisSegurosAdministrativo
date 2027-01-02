@@ -1,9 +1,9 @@
 # Sprint S8 — Pagos notificados, aceptación y entrega
 
 - **Fechas planificadas:** 14/12/2026 – 25/12/2026 (tabla 6-1, cierre objetivo 23/12/2026).
-- **Fechas reales (código, seguridad y despliegue `v1.1.0`):** 14/12/2026 – 01/01/2027 (evaluación oficial `HT-10` sobre `v1.0.0` `35ef1e5` el 16/12/2026; PR `#21` fusionado en `25aca77`, etiqueta `v1.1.0` desplegada en el VPS y escaneo OWASP ZAP ejecutado el 01/01/2027).
-- **Estado:** **Código, seguridad (`HT-08`), pruebas automatizadas en 3 navegadores (`HT-09`) y despliegue `v1.1.0` completados; `HT-11` reportada como lista por el autor.** Quedan pendientes las sesiones presenciales/remotas con Oasis Seguros (importación de datos reales, sesión de aceptación con acta firmada y paso definitivo a producción con Brevo, Backblaze B2 y billetera fría `HT-15`).
-- **Horas de backlog:** 56 h (sección 6). El informe reporta solo horas de backlog (D21).
+- **Fechas reales:** 14/12/2026 – 01/01/2027 (evaluación oficial `HT-10` sobre `v1.0.0` `35ef1e5` el 16/12/2026; sesión de aceptación con Oasis Seguros el **31/12/2026**; PR `#21` fusionado en `25aca77`, etiqueta `v1.1.0` desplegada en el VPS y escaneo OWASP ZAP ejecutado el **01/01/2027**).
+- **Estado:** **Cerrado** — código, seguridad (`HT-08`, OWASP ZAP y ASVS 5.0 L2), pruebas en 3 navegadores (`HT-09`), sesión de aceptación aprobada por José Khipo el 31/12/2026 (16 clientes reales cargados, sin incidencias bloqueantes), `HT-11` completada y despliegue `v1.1.0` en `https://www.oasisseguros.dev`.
+- **Horas de backlog:** 56 h (esfuerzo real estimado del sprint: 49,0 h; 87,5 %). El informe de cierre reporta las horas de backlog conforme a D21.
 - **Rama y versión:** `feat/sprint-s8-aceptacion-entrega`, integrada en `main` mediante PR `#21` (`25aca77`), etiquetada y desplegada como **`v1.1.0`**.
 - **Historias (8):** HU-50, HU-31, HU-52, HU-62, HU-68, HT-08, HT-09 y HT-11.
 
@@ -50,19 +50,19 @@ Conforme a la revisión del director del 24/12/2026, el resultado oficial de `HT
 
 ## 6. Horas de backlog
 
-| Historia  |  Horas | Estado técnico                                                                     |
-| --------- | -----: | ---------------------------------------------------------------------------------- |
-| HU-50     |      8 | Completada (`v1.1.0`)                                                              |
-| HU-31     |      4 | Completada (`v1.1.0`)                                                              |
-| HU-52     |      5 | Completada (`v1.1.0`)                                                              |
-| HU-62     |      2 | Completada (`v1.1.0`)                                                              |
-| HU-68     |      6 | Completada (`v1.1.0`)                                                              |
-| HT-08     |      9 | Completada (`v1.1.0` + ZAP + ASVS)                                                 |
-| HT-09     |     12 | Pruebas 3 navegadores y guion listos; pendiente sesión presencial/remota con Oasis |
-| HT-11     |     10 | Reportada como lista por el autor; pendiente acta de entrega firmada si aplica     |
-| **Total** | **56** |                                                                                    |
+| Historia  |  Horas | Estado técnico                                                                              |
+| --------- | -----: | ------------------------------------------------------------------------------------------- |
+| HU-50     |      8 | Completada (`v1.1.0`)                                                                       |
+| HU-31     |      4 | Completada (`v1.1.0`)                                                                       |
+| HU-52     |      5 | Completada (`v1.1.0`)                                                                       |
+| HU-62     |      2 | Completada (`v1.1.0`)                                                                       |
+| HU-68     |      6 | Completada (`v1.1.0`)                                                                       |
+| HT-08     |      9 | Completada (`v1.1.0` + ZAP + ASVS)                                                          |
+| HT-09     |     12 | Completada: 3 navegadores en CI + sesión de aceptación aprobada el 31/12/2026 (16 clientes) |
+| HT-11     |     10 | Completada (manuales y entrega)                                                             |
+| **Total** | **56** |                                                                                             |
 
-## 7. Aceptación y entrega (pendiente con Oasis Seguros)
+## 7. Aceptación y resumen de cierre del proyecto
 
-- **Aceptación (`HT-09`):** pendiente ejecutar la importación de datos reales guiada con el ADMIN de Oasis y la sesión de 2 horas según `docs/evaluacion/guion-aceptacion.md` para registrar el acta firmada.
-- **Paso a producción definitivo (`T26`):** pendiente activar credenciales productivas definitivas de Brevo y Backblaze B2, transferir la administración del contrato a billetera fría (`HT-15`), probar alerta de correo (`HT-07.5`) y detener `compose.monitoring.yaml` al entregar.
+- **Sesión de aceptación (`HT-09`, 31/12/2026):** ejecutada con **José Khipo** (Product Owner de Oasis Seguros) sobre los flujos de `docs/evaluacion/guion-aceptacion.md` con **16 clientes reales** cargados. Dictamen: **Aprobado** sin incidencias bloqueantes (`docs/evaluacion/acta-aceptacion-2026-12-31.md`).
+- **Resumen del proyecto (S1 a S8):** 67 de 68 elementos cerrados en el repositorio (`402 h` de `405 h`, `99,3 %`; `HT-15` billetera fría de 3 h y credenciales productivas definitivas de Brevo y Backblaze B2 quedan como tarea operativa de paso final del cliente). Esfuerzo real acumulado S1–S8: **330,8 h** sobre **405 h** estimadas (**81,7 %**).
